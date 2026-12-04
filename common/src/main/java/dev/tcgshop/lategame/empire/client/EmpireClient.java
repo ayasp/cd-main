@@ -33,7 +33,6 @@ public final class EmpireClient {
         // 1.3 (C3 items 6-9)
         registerPanel("gradinglab", dev.tcgshop.lategame.labs.client.GradingLabPanel::new);
         registerPanel("restorelab", dev.tcgshop.lategame.labs.client.RestorationLabPanel::new);
-        registerPanel("museum", dev.tcgshop.lategame.museum.client.MuseumPanel::new);
         // 1.3 (C3b items 10, 11, 12, 43, 44, 52, 63, 72)
         registerPanel("cases", dev.tcgshop.lategame.cases.client.CasesPanel::new);
         registerPanel("popbounty", dev.tcgshop.lategame.bounty.client.PopBountyPanel::new);
@@ -42,7 +41,6 @@ public final class EmpireClient {
         registerPanel("bounties", dev.tcgshop.lategame.bounty.client.BountyPanel::new);
         // 1.3 (C4a items 13-18, 40, 45)
         registerPanel("luxury", dev.tcgshop.lategame.luxury.client.LuxuryPanel::new);
-        registerPanel("viplounge", dev.tcgshop.lategame.vip.client.VipPanel::new);
         registerPanel("halloffame", dev.tcgshop.lategame.halloffame.client.HallOfFamePanel::new);
         registerPanel("giantcards", dev.tcgshop.lategame.giantcards.client.GiantCardsPanel::new);
         registerPanel("celebrations", dev.tcgshop.lategame.celebrate.client.CelebrationsPanel::new);

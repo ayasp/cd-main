@@ -72,14 +72,12 @@ public final class LateGame {
         Empire.register(new dev.tcgshop.lategame.milestones.Milestones());
         dev.tcgshop.lategame.vending.VendingMachines.register();
         dev.tcgshop.lategame.nobility.NobleTitles.register();
-        // 1.3 (C3 items 6-9) collecting: grail auction house, your own grading company, restoration lab, card museum
+        // 1.3 (C3 items 6-9) collecting: grail auction house, your own grading company, restoration lab
         // (money values: config/tcgshop-collectors.json)
         Empire.register(new dev.tcgshop.lategame.labs.GradingLab());
         Empire.register(new dev.tcgshop.lategame.labs.RestorationLab());
-        Empire.register(new dev.tcgshop.lategame.museum.CardMuseum());
         dev.tcgshop.lategame.labs.GradingLab.register();
         dev.tcgshop.lategame.labs.RestorationLab.register();
-        dev.tcgshop.lategame.museum.CardMuseum.register();
         // 1.3 (C3b items 10, 11, 12, 43, 44, 52, 63, 72) card chase: sealed cases, master sets, pop bounties, premium slab
         // finishes, the Wall of Fame, premium packs with error cards, the bounty board, the ultimate collection challenge
         // (money values: config/tcgshop-collecting.json)
@@ -92,9 +90,8 @@ public final class LateGame {
         dev.tcgshop.lategame.bounty.PopBounties.register();
         dev.tcgshop.lategame.bounty.BountyBoard.register();
         // 1.3 (C4a items 13-18, 40, 45) shop at its peak: elite staff, marketing campaigns, pro security, luxury themes,
-        // VIP lounge, Hall of Fame statue, giant card statues, celebrations (money values: config/tcgshop-peak.json)
+        // Hall of Fame statue, giant card statues, celebrations (money values: config/tcgshop-peak.json)
         Empire.register(new dev.tcgshop.lategame.luxury.LuxuryThemes());
-        Empire.register(new dev.tcgshop.lategame.vip.VipLounge());
         Empire.register(new dev.tcgshop.lategame.halloffame.HallOfFame());
         Empire.register(new dev.tcgshop.lategame.giantcards.GiantCards());
         Empire.register(new dev.tcgshop.lategame.celebrate.Celebrations());

@@ -17,7 +17,7 @@ import net.minecraft.world.item.Item;
  * <ul>
  *   <li>PriceService.groupDots (format without NumberFormat) against the old NumberFormat formatter, edge values included;</li>
  *   <li>PriceService.baseUsd (memoized per id and revision) against the uncached formula for every card, twice;</li>
- *   <li>StandardPrices.unitCd, Ranking.binderValue, CardMuseum.setValue and MasterSets.masterValue (revision-keyed memos)
+ *   <li>StandardPrices.unitCd, Ranking.binderValue and MasterSets.masterValue (revision-keyed memos)
  *       against the uncached versions, then again after a market day change (the memos must be rebuilt) and after
  *       going back to the real day.</li>
  * </ul>
@@ -62,7 +62,7 @@ public final class PriceCacheSelfTest {
         long day = PriceService.marketDay();
         String[] phases = {"today", "next day", "back"};
         long[] days = {day, day + 1, day};
-        int units = 0, sets = 0, masters = 0;
+        int units = 0, masters = 0;
         long valueToday = -1, valueNext = -1;
         try {
             for (int ph = 0; ph < phases.length; ph++) {
@@ -84,12 +84,6 @@ public final class PriceCacheSelfTest {
                     if (ph == 0) valueToday = cached;
                     if (ph == 1) valueNext = cached;
                 }
-                for (Map.Entry<String, Set<String>> e : dev.tcgshop.advancement.CardAdvancements.setCards().entrySet()) {
-                    for (int pass = 0; pass < 2; pass++)
-                        check(dev.tcgshop.lategame.museum.CardMuseum.setValue(e.getKey(), e.getValue()) == dev.tcgshop.lategame.museum.CardMuseum.setValue(e.getValue()),
-                                "museum set value differs for " + e.getKey() + " (" + phases[ph] + ")");
-                    sets++;
-                }
                 for (String set : dev.tcgshop.lategame.cards.CardsKit.sets(1)) {
                     masters++;
                 }
@@ -97,7 +91,7 @@ public final class PriceCacheSelfTest {
         } finally {
             PriceService.setMarketDay(day);
         }
-        return formats + " formats, " + cards + " base prices, " + units + " unit prices, " + sets + " museum sets, " + masters
+        return formats + " formats, " + cards + " base prices, " + units + " unit prices, " + masters
                 + " master sets (memo = uncached; binder value today " + valueToday + ", next day " + valueNext + ")";
     }
 }

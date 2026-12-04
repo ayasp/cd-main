@@ -198,7 +198,7 @@ public final class ShopLife {
             }
         // placed Pokeblocks plushies (band at the shop's floor height)
         // (in the same pass: furniture seats -chairs, benches, sofas- for the play area and the capacity)
-        int dolls = 0, seats = 0, statues = 0, statueBest = 0, vipSofas = 0; // 1.3 (C4a): VIP sofas (lategame.vip)
+        int dolls = 0, seats = 0, statues = 0, statueBest = 0;
         // 1.1: decoration liking (DecorScore): points of every decor object, repeated copies count less
         double decorPts = 0;
         java.util.Map<ResourceLocation, Integer> decorCopies = new java.util.HashMap<>();
@@ -229,7 +229,6 @@ public final class ShopLife {
                                 if (info.secondaryPart) continue; // a 2-block bed / tall furniture counts once
                                 ResourceLocation id = info.id;
                                 int dp = info.points + dev.tcgshop.lategame.peak.ShopPeak.statePoints(bs); // 1.3 (C4a): a gold-plated register
-                                if (dev.tcgshop.lategame.peak.ShopPeak.vipSofa(bs)) vipSofas++;
                                 if (dp > 0) decorPts += dp * DecorScore.copyWeight(decorCopies.merge(id, 1, Integer::sum));
                                 if (info.statue != null) { // 1.0 missions: luxury statues in the shop
                                     statues++;
@@ -292,7 +291,6 @@ public final class ShopLife {
         z.factors.put("m_decor_pct", decorPct);
         z.factors.put("m_decor_pts", (int) Math.round(decorPts * 10));
         z.factors.put("m_statue", statueBest);
-        if (vipSofas > 0) z.factors.put("m_vip", vipSofas); // 1.3 (C4a): the VIP lounge needs a sofa inside (ShopPeak.vip)
         z.factors.put("security", sec);
         z.factors.put("service", serv);
         z.factors.put("satisfaction", sat);
@@ -354,14 +352,12 @@ public final class ShopLife {
         double baseNoEvent = (aestBase * cfg.repWeightAesthetics + value * cfg.repWeightValue + safetyBase * cfg.repWeightSafety) / wsum;
         int charity = Math.max(-10, Math.min(10, z.charity));
         if (charity != 0) z.factors.put("charity", charity);
-        int museum = dev.tcgshop.lategame.museum.CardMuseum.repBonus(world.getServer(), z.owner); // 1.3 (C3): the owner's card museum
-        if (museum != 0) z.factors.put("museum", museum);
         int fame = dev.tcgshop.lategame.walloffame.WallOfFame.repBonus(world, z); // 1.3 (C3b): the owner's Grade 10 slabs on Walls of Fame in this shop
         if (fame != 0) z.factors.put("walloffame", fame);
         int peak = dev.tcgshop.lategame.peak.ShopPeak.repFactors(world, z, z.factors); // 1.3 (C4a): Hall of Fame statue, giant card statues
         peak += dev.tcgshop.lategame.compete.CompeteHub.repFactors(world, z, z.factors); // 1.3 (C5): leagues, sponsor, arena, worlds, celebrity, rivalry
         peak += dev.tcgshop.lategame.life.LifeHub.repFactors(world, z, z.factors); // 1.3 (C6): charity ranks and patronages
-        double rest = sat + buzz + serv * 0.6 + unatt + charity + museum + fame + peak;
+        double rest = sat + buzz + serv * 0.6 + unatt + charity + fame + peak;
         int rep = (int) Math.round(base + rest);
         int repNoEvent = (int) Math.round(baseNoEvent + rest);
         // the real reputation only with the shop without events; what the event's lighting and decoration add / subtract
