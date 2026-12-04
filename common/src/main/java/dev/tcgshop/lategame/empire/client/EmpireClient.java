@@ -58,7 +58,6 @@ public final class EmpireClient {
         registerPanel("giantcards", dev.tcgshop.lategame.giantcards.client.GiantCardsPanel::new);
         registerPanel("celebrations", dev.tcgshop.lategame.celebrate.client.CelebrationsPanel::new);
         // 1.3 (C4b items 46-50, 54)
-        registerPanel("academy", dev.tcgshop.lategame.staff.client.AcademyPanel::new);
         registerPanel("happiness", dev.tcgshop.lategame.staff.client.HappinessPanel::new);
         registerPanel("gmanager", dev.tcgshop.lategame.staff.client.ManagerPanel::new);
         registerPanel("nightshift", dev.tcgshop.lategame.staff.client.NightShiftPanel::new);

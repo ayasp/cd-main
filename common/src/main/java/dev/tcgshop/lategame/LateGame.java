@@ -117,7 +117,6 @@ public final class LateGame {
         dev.tcgshop.lategame.celebrate.Celebrations.register();
         // 1.3 (C4b items 46-50, 54) staff: training academy, staff happiness, general manager, night shift, delivery drones,
         // card expert (counterfeit sellers) (money values: config/tcgshop-staff.json)
-        Empire.register(new dev.tcgshop.lategame.staff.Academy());
         Empire.register(new dev.tcgshop.lategame.staff.Happiness());
         Empire.register(new dev.tcgshop.lategame.staff.GeneralManager());
         Empire.register(new dev.tcgshop.lategame.staff.NightShift());

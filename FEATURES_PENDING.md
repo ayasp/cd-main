@@ -245,5 +245,7 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
   `DroneEntity`, `DroneRenderer`, `DronesPanel`, the DRONE entity and its attributes, and their registrations.
   Left for cleanup: `StaffConfig` drone settings (`dronePrice`, `maxDrones`, `droneOrderSeconds`), the lang keys
   for drones and delivery, and `SalesHistory.CLERK_DRONE`.
-- TODO: staff academy (H7: `lategame/staff/Academy`), the seal system (H5: `lategame/mastersets` and the seal part of
+- DONE: staff academy (H7): `lategame/staff/Academy`, `AcademyPanel`, its registrations and the course step in
+  `StaffHub`. Left for cleanup: `StaffConfig` academy settings and lang keys.
+- TODO: the seal system (H5: `lategame/mastersets` and the seal part of
   `lategame/ultimate`), prestige (H9: `lategame/prestige`).

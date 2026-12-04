@@ -59,7 +59,6 @@ public final class StaffHub {
         int t = s.getTickCount();
         try {
             if (t % 100 == 41) {
-                Academy.finishCourses(s);
                 NightShift.nightfall(s);
                 ensureNpcs(s);
             }
