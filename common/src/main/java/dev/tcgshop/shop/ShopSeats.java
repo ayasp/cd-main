@@ -216,7 +216,6 @@ public final class ShopSeats {
                                 DecorScore.StateInfo info = DecorScore.info(s);
                                 if (info.air) continue;
                                 boolean vanilla = info.vanilla;
-                                if (info.statue != null) statues.add(new BlockPos(x, y, zz));
                                 if (info.playTable) tables.add(new BlockPos(x, y, zz));
                                 if (!vanilla && info.seat) {
                                     BlockPos ip = new BlockPos(x, y, zz);

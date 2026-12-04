@@ -55,8 +55,7 @@ public final class CustomerSelfTest {
             int edge = z.size() / 2;
             boolean eaves = ShopZones.isShopRoof(w, origin.offset(edge + ShopZones.ROOF_OVERHANG - 1, 5, 0));
             boolean beyond = ShopZones.isShopRoof(w, origin.offset(edge + ShopZones.ROOF_OVERHANG + 2, 5, 0));
-            // decor: a gold statue, posters and a pedestal inside the room
-            w.setBlockAndUpdate(origin.offset(-2, 1, -2), LuxuryBlocks.BLOCKS.get(StatueTier.GOLD).defaultBlockState());
+            // decor: posters and a pedestal inside the room
             for (int i = 0; i < 3; i++) w.setBlockAndUpdate(origin.offset(-3, 2, -1 + i), TcgBlocks.POSTER.defaultBlockState());
             w.setBlockAndUpdate(origin.offset(2, 1, 2), TcgBlocks.PEDESTAL.defaultBlockState());
             w.setBlockAndUpdate(origin.offset(0, 5, 0), TcgBlocks.PEDESTAL.defaultBlockState()); // decor high up (above the old y band)
@@ -165,14 +164,7 @@ public final class CustomerSelfTest {
                 || CustomerEntity.isGreedy(DealOpenPayload.SELL, DealAnswerPayload.ACCEPT, 1, 800))
             throw new IllegalStateException("greedy detection");
         // decoration
-        int prev = 0;
-        for (StatueTier t : StatueTier.values()) {
-            int pts = DecorScore.points(LuxuryBlocks.BLOCKS.get(t).asItem().getDefaultInstance());
-            if (pts <= prev) throw new IllegalStateException("statue decor points must grow with the tier: " + t);
-            prev = pts;
-        }
-        if (DecorScore.points(ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "statue_part")) != 0
-                || DecorScore.points(new ItemStack(TcgBlocks.PEDESTAL_ITEM)) != 3 || DecorScore.points(new ItemStack(TcgBlocks.HOME_PEDESTAL_ITEM)) != 0
+        if (DecorScore.points(new ItemStack(TcgBlocks.PEDESTAL_ITEM)) != 3 || DecorScore.points(new ItemStack(TcgBlocks.HOME_PEDESTAL_ITEM)) != 0
                 || DecorScore.points(new ItemStack(TcgBlocks.CASH_REGISTER_ITEM)) != 0 || DecorScore.points(new ItemStack(Items.FLOWER_POT)) != 0
                 || DecorScore.points(ResourceLocation.fromNamespaceAndPath("pokeblocks", "pikachu_pokedoll")) != 2)
             throw new IllegalStateException("decor points of single objects");

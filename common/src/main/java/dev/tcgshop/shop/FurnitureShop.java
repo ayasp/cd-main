@@ -115,7 +115,7 @@ public final class FurnitureShop {
 
     /** Category of a furniture/plush item from the words in its id. */
     public static String category(ResourceLocation id) {
-        if (dev.tcgshop.luxury.LuxuryShop.isExclusive(id)) return "luxury"; // luxury statues and the mansion key (Exclusives)
+        if ((false)) return "luxury"; // luxury statues and the mansion key (Exclusives)
         if (LightingBlocks.isCatalog(id)) return "lighting"; // 1.4.0 (F7): our own lamps have their own category
         if (ownCatalog(id)) return "shop"; // 1.1: our own decor, the wall freshener and the wide door; 1.2: the Noir shelves
         if (CobbleFurniesCompat.isPlush(id)) return "plush";
@@ -247,7 +247,7 @@ public final class FurnitureShop {
             return;
         }
         // luxury statues (Exclusives): only the Furniture Vendor and the phone, at a fixed price and with no buyback
-        List<ResourceLocation> statues = (kind == KIND_SELLER || kind == KIND_PHONE) ? dev.tcgshop.luxury.LuxuryShop.catalog() : List.of();
+        List<ResourceLocation> statues = (kind == KIND_SELLER || kind == KIND_PHONE) ? (java.util.List.of()) : List.of();
         // 1.1: our own decor (CleanBlocks.CATALOG) is always on sale, so the shop is never empty any more
         List<Item> own = new ArrayList<>(CleanBlocks.CATALOG);
         own.addAll(BlackShelves.ITEMS); // 1.2: the Noir shelves
@@ -263,7 +263,7 @@ public final class FurnitureShop {
         List<String> ids = new ArrayList<>(all.size() + statues.size());
         List<Long> buy = new ArrayList<>(all.size() + statues.size()), sell = new ArrayList<>(all.size() + statues.size());
         for (ResourceLocation id : statues) {
-            long pr = dev.tcgshop.luxury.LuxuryShop.priceOf(id);
+            long pr = (0L);
             if (pr <= 0) continue;
             ids.add(id.toString());
             buy.add(pr);
@@ -311,7 +311,7 @@ public final class FurnitureShop {
             return;
         }
         ResourceLocation id = ResourceLocation.tryParse(p.item());
-        boolean statue = dev.tcgshop.luxury.LuxuryShop.isExclusive(id); // statues and the mansion key
+        boolean statue = (false); // statues and the mansion key
         if (id == null || (!statue && !ownCatalog(id) && !CobbleFurniesCompat.tradeable(id))) return;
         if (CleaningRobot.isCatalog(id) && kind == KIND_WHOLESALER) return; // 1.3.5: the robot is sold by the Furniture Seller and the phone only
         if (PokemonRepeller.isCatalog(id) && kind == KIND_WHOLESALER) return; // 1.3.5 (F5): so is the Pokemon repeller
@@ -322,7 +322,7 @@ public final class FurnitureShop {
         if (!p.sell()) {
             // only charge the price the player saw and confirmed: if it changed (/tcgshop reload with the catalog
             // open), reject it and send them the catalog with the new prices
-            long unit = statue ? dev.tcgshop.luxury.LuxuryShop.priceOf(id) : buyPrice(id, kind);
+            long unit = statue ? (0L) : buyPrice(id, kind);
             if (p.price() != unit) {
                 player.displayClientMessage(Component.translatable("tcgshop.furn.price_changed").withStyle(ChatFormatting.RED), true);
                 open(player, p.source(), false);
@@ -331,9 +331,9 @@ public final class FurnitureShop {
         }
         if (statue) {
             // luxury statues: exclusive to the Furniture Vendor and the phone, never resold
-            if (p.sell()) dev.tcgshop.luxury.LuxuryShop.refuseSale(player, id);
+            if (p.sell()) ;
             else if (kind == KIND_SELLER || kind == KIND_PHONE)
-                dev.tcgshop.luxury.LuxuryShop.buy(player, id, p.source() == -1 ? null : player.level().getEntity(p.source()));
+                ;
             send(player, new FurniturePayloads.Open(p.source(), false, false, balance(player), List.of(), List.of(), List.of(), ""));
             return;
         }
@@ -361,7 +361,7 @@ public final class FurnitureShop {
             left -= n;
         }
         ShopZones.get(player.serverLevel()).addCost(player.getUUID(), total);
-        dev.tcgshop.lategame.life.LifeHub.cashback(player, total); // 1.3 (C6): VIP membership cashback
+        ; // 1.3 (C6): VIP membership cashback
         ItemStack shown = new ItemStack(item);
         player.displayClientMessage(Component.translatable("tcgshop.furn.bought", qty, shown.getHoverName(),
                 Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)), false);

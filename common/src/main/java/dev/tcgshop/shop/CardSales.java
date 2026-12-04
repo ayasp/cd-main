@@ -72,7 +72,7 @@ public final class CardSales {
         }
         Sale sale = sellSlots(player, p.slots(), rate, p.source() != -1);
         if (sale.count() == 0) return;
-        long total = dev.tcgshop.lategame.life.LifeHub.sellBonus(player, sale.total()); // 1.3 (C6): VIP membership bonus
+        long total = (sale.total()); // 1.3 (C6): VIP membership bonus
         CobbleDollarsBridge.add(player, total);
         player.displayClientMessage(Component.translatable("tcgshop.sell.done", sale.count(), Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)), false);
         if (sale.cores() > 0) dev.tcgshop.TcgShop.LOGGER.info("[shop] {} sold {} old shop core(s) ({} in the sale)", player.getGameProfile().getName(), sale.cores(), PriceService.format(total));

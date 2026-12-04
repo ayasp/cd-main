@@ -41,8 +41,8 @@ public class TcgShop {
         dev.tcgshop.shop.CleanBlocks.init(); // 1.1 cleanliness update: droppings, wall freshener, wide door, decor (config/tcgshop-clean.json)
         dev.tcgshop.shop.BlackShelves.init(); // 1.2: the 20 Noir shelves' decoration points
         dev.tcgshop.shop.LightingBlocks.init(); // 1.4.0 (F7): the 40 Lighting pieces (registered on class load) and their decoration points
-        dev.tcgshop.luxury.LuxuryBlocks.register();
-        dev.tcgshop.lategame.LateGame.init(); // 1.3 (C1): shop sizes, Customer's Hall, late game + Empire app (config/tcgshop-lategame.json)
+        ;
+        ; // 1.3 (C1): shop sizes, Customer's Hall, late game + Empire app (config/tcgshop-lategame.json)
         dev.tcgshop.world.WorldLoot.register(); // 1.0 beta 3: trash cans + Bankrupt Card Shop (config/tcgshop-worldloot.json)
         dev.tcgshop.casino.CasinoBlocks.init(); // 1.0 beta 3 casino machines + scratch tickets (before ShopServer.init: fixed prices)
         dev.tcgshop.shop.ShopServer.init();
@@ -151,7 +151,7 @@ public class TcgShop {
                     if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.BlackMarketEntity m && p.data().hasUUID("mon"))
                         m.trade(pl, p.data().getUUID("mon"));
                 }
-                default -> dev.tcgshop.lategame.LateGame.handleUi(pl, p.kind(), p.data()); // 1.3: late-game windows (shop size selector...)
+                default -> { }
             }
         }));
         Net.INSTANCE.c2s(StaffPayload.ID, StaffPayload.CODEC);
@@ -173,7 +173,7 @@ public class TcgShop {
         dev.tcgshop.ptcg.PtcgDuels.register();
         dev.tcgshop.ptcg.PlayTables.register(); // 1.0: chairs requirement, customer challenges and exhibitions
         dev.tcgshop.world.duelist.WanderingDuelists.register(); // 1.0: Wandering Duelist encounters (high-stakes Hard match)
-        dev.tcgshop.luxury.StatuePacks.register(); // 1.0: customers drop packs near tier 3+ statues
+        ; // 1.0: customers drop packs near tier 3+ statues
         dev.tcgshop.shop.Discounts.register(); // 1.0: store sale event (+ its sync payload)
         dev.tcgshop.shop.ShopOpenClose.register(); // 1.1: a removed core always drops its one linked core
         dev.tcgshop.casino.Casino.register(); // 1.0 beta 3: casino (config/tcgshop-casino.json, payloads, blackjack sessions)
@@ -356,7 +356,6 @@ public class TcgShop {
                 .then(dev.tcgshop.shop.CoreUpgrade.node()) // 1.2 (D5): /tcgshop shopcore upgrade|abandon (chat buttons)
                 .then(dev.tcgshop.command.CardCommands.node())
                 .then(dev.tcgshop.events.EventCommands.node())
-                .then(dev.tcgshop.luxury.house.MansionService.playerNode()) // 1.4.0 (M): /tcgshop mansion [rebuild [confirm]]
                 .then(Commands.literal("offer")
                         .then(Commands.literal("accept").then(Commands.argument("id", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0))
                                 .executes(ctx -> { dev.tcgshop.shop.SocialServer.answerOffer(ctx.getSource().getPlayerOrException(),
@@ -376,7 +375,7 @@ public class TcgShop {
                     PriceService.setMarketDay(currentMarketDay(server));
                     dev.tcgshop.shop.VanillaPrices.load();
                     EconomyConfig.load();
-                    dev.tcgshop.luxury.LuxuryConfig.load();
+                    ;
                     dev.tcgshop.world.WorldLootConfig.load(); // 1.0 trash cans / Bankrupt Card Shop
                     syncAll(server);
                     dev.tcgshop.phone.PhoneConfig.load();
@@ -387,7 +386,7 @@ public class TcgShop {
                     dev.tcgshop.shop.CleanConfig.load(); // 1.1: config/tcgshop-clean.json
                     dev.tcgshop.social.SocialConfig.load(); // 1.2: config/tcgshop-social.json (spectators, tournaments)
                     dev.tcgshop.npc.NpcConfig.load(); // 1.1: config/tcgshop-npcs.json (Mayor, collectors, Engineer)
-                    dev.tcgshop.lategame.LateGame.reload(); // 1.3: config/tcgshop-lategame.json
+                    ; // 1.3: config/tcgshop-lategame.json
                     ctx.getSource().sendSuccess(() -> Component.translatable("tcgshop.cmd.reloaded").withStyle(ChatFormatting.GREEN), true);
                     return 1;
                 }))
@@ -476,7 +475,6 @@ public class TcgShop {
                             LOGGER.info("[econtest] with {}: {} locked packs in 5000 chests {}", old2, real, real <= 2 ? "OK" : "FAIL");
                             return 1;
                         }))
-                        .then(dev.tcgshop.luxury.house.MansionService.debugNode()) // 0.9.5: /tcgshop debug mansion [force|dry]
                         .then(Commands.literal("selftest").executes(ctx -> {
                             // creates shop entities and blocks in the Overworld and logs any error
                             var world = ctx.getSource().getServer().overworld();
@@ -761,7 +759,6 @@ public class TcgShop {
                                             if (packs < 8 || packs > 70) throw new IllegalStateException("pack chance out of range: " + packs);
                                         }
                                         case "box_odds" -> dev.tcgshop.pricing.BoxOddsSelfTest.run(); // booster boxes only rarely pay for themselves
-                                        case "mansion" -> dev.tcgshop.luxury.house.MansionService.selfTest(ctx.getSource().getServer()); // dry run of the generator; 1.4.0 (M): statues in every rotation, chests + loot, lighting, legendary pick, old saves
                                         case "shop_close" -> dev.tcgshop.shop.ShopOpenClose.selfTest(world, base); // 1.1: open/closed + dormant shops
                                         case "progression" -> dev.tcgshop.shop.ProgressionSelfTest.run(world, base); // 1.1: core resale, tier difficulty, shop visits
                                         case "staff" -> dev.tcgshop.shop.StaffSelfTest.run(world, base); // 1.1: guards, cashiers, register, tips, theft risk
@@ -776,12 +773,10 @@ public class TcgShop {
                                         case "api_caches" -> LOGGER.info("[selftest] api_caches: {}", dev.tcgshop.shop.ApiCacheSelfTest.run()); // 1.4.0 (O, B5): masterball-api texture id / rarity memos = uncached
                                         case "price_caches" -> LOGGER.info("[selftest] price_caches: {}", dev.tcgshop.pricing.PriceCacheSelfTest.run()); // 1.4.0 (O, B6): price format, per-id and revision-keyed price memos = uncached
                                         case "sync_caches" -> LOGGER.info("[selftest] sync_caches: {}", dev.tcgshop.collection.SyncSelfTest.run(ctx.getSource().getServer())); // 1.4.0 (O, B4): sync deltas, pocket ids, Binder views, zone flush
-                                        case "statues" -> dev.tcgshop.luxury.StatueSelfTest.run(world, base); // 1.2 C5: big statues, placement / break of every tier, old saves, bonuses
                                         case "black_shelves" -> LOGGER.info("[selftest] black_shelves: {}", // 1.2 group C: the 20 Noir shelves
                                                 dev.tcgshop.shop.BlackShelves.selfTest(world, base.offset(-12, 24, 0)));
                                         case "disconnect_safety" -> LOGGER.info("[selftest] disconnect_safety: {}", CrashHardeningSelfTest.disconnectSafety()); // 1.4.0 (X): safe DISCONNECT listeners, seen-batch copy
                                         case "registry_audit" -> LOGGER.info("[selftest] registry_audit: {}", CrashHardeningSelfTest.registryAudit()); // 1.4.0 (X): masterball-api RegistryAudit finds every problem kind, ours clean
-                                        case "halls" -> dev.tcgshop.lategame.hall.HallSelfTest.run(world, base); // 1.4.0 (H): both hall types, 4 halls per shop, registry v1 -> v2, arrivals
                                         case "lighting" -> LOGGER.info("[selftest] lighting: {}", // 1.4.0 F7: 30 ceiling lamps + 10 lighting forms
                                                 dev.tcgshop.shop.LightingBlocks.selfTest(world, base.offset(12, 24, 0)));
                                         case "phone_systems" -> dev.tcgshop.phone.PhoneSystemsSelfTest.run(world, base); // 1.1 group E: G10 prices, ranking, Diamond loan, set reward, markup, gloves, binders, tables, events, sounds

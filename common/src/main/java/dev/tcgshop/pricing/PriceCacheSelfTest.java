@@ -84,7 +84,7 @@ public final class PriceCacheSelfTest {
                     if (ph == 0) valueToday = cached;
                     if (ph == 1) valueNext = cached;
                 }
-                for (String set : dev.tcgshop.lategame.cards.CardsKit.sets(1)) {
+                for (String set : java.util.List.<String>of()) {
                     masters++;
                 }
             }

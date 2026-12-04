@@ -261,7 +261,7 @@ public class EmployeeEntity extends PathfinderMob implements TcgNpc {
         getNavigation().stop();
         getLookControl().setLookAt(serving);
         serveTicks += 10;
-        if (serveTicks < Math.round(40 * CashierUpgrades.serviceMult(lv) * mods.serviceMult * dev.tcgshop.lategame.peak.ShopPeak.cashierService(world.getServer(), z) / morale)) return; // 1.3 (C4a): master cashier
+        if (serveTicks < Math.round(40 * CashierUpgrades.serviceMult(lv) * mods.serviceMult * (1.0) / morale)) return; // 1.3 (C4a): master cashier
         swing(InteractionHand.MAIN_HAND);
         if (servingHaggle) serving.closeByCashier(this);
         else serving.serveByStaff(this);

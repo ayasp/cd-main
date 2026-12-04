@@ -222,15 +222,12 @@ public final class Grading {
     /**
      * One copy of the card without grade, certificate, damage or the names they add (print variant and the rest kept).
      * An anvil name (CUSTOM_NAME) is dropped too: it would hide the "[Damaged]" / "[CG x]" name and could fake a grade.
-     * 1.3: a grading-lab brand (LabBrand.BRAND) belongs to the slab and is dropped too.
      */
     public static ItemStack plain(ItemStack card) {
         ItemStack out = card.copyWithCount(1);
         out.remove(GRADE);
         out.remove(CERT);
         out.remove(DAMAGED);
-        out.remove(dev.tcgshop.lategame.labs.LabBrand.BRAND);
-        out.remove(dev.tcgshop.lategame.cards.CardExtras.FINISH); // 1.3 (C3b): a premium finish belongs to the slab (an error card keeps its misprint)
         out.remove(DataComponents.CUSTOM_NAME);
         Component proto = out.getItem().components().get(DataComponents.ITEM_NAME);
         if (proto != null) out.set(DataComponents.ITEM_NAME, proto);

@@ -138,7 +138,7 @@ public final class PackOpener {
             if (pk.tier == 3) {
                 col.godPacks++;
                 CardAdvancements.grant(player, "god_pack");
-                dev.tcgshop.lategame.celebrate.Celebrations.onGodPack(player); // 1.3 (C4a): automatic celebration
+                ; // 1.3 (C4a): automatic celebration
             }
             if (pk.tier >= 2) CardAdvancements.grant(player, "semigod_pack");
             if (bad) {
@@ -212,7 +212,7 @@ public final class PackOpener {
                 col.godPacks++;
                 god++;
                 CardAdvancements.grant(player, "god_pack");
-                dev.tcgshop.lategame.celebrate.Celebrations.onGodPack(player); // 1.3 (C4a): automatic celebration
+                ; // 1.3 (C4a): automatic celebration
             }
             if (tier >= 2) CardAdvancements.grant(player, "semigod_pack");
             for (ItemStack st : cards) {

@@ -775,11 +775,10 @@ public class EconomyConfig {
     /** Copies the values into each system's constants (server and, on receiving the sync, client). */
     private static void apply(EconomyConfig c) {
         // 1.3 (C1): the difficulty of tcgshop.json scales the values in use (never the file); NORMAL = all x1
-        dev.tcgshop.lategame.difficulty.Difficulty df = dev.tcgshop.lategame.difficulty.Difficulty.active();
         ShopServer.applyEconomy(c);
         CardSales.PHONE_RATE = c.phoneSellRate;
         CardSales.WHOLESALER_RATE = c.wholesalerSellRate;
-        dev.tcgshop.shop.FurnitureShop.PRICE_MULT = Math.max(0.01, c.furniturePriceMultiplier) * df.costs;
+        dev.tcgshop.shop.FurnitureShop.PRICE_MULT = Math.max(0.01, c.furniturePriceMultiplier) * 1.0;
         dev.tcgshop.shop.FurnitureShop.SELLER_FACTOR = Math.max(0.01, c.furnitureSellerFactor);
         dev.tcgshop.shop.FurnitureShop.WHOLESALER_FACTOR = Math.max(0.01, c.furnitureWholesalerFactor);
         dev.tcgshop.shop.FurnitureShop.PHONE_FACTOR = Math.max(0.01, c.furniturePhoneFactor);
@@ -787,8 +786,8 @@ public class EconomyConfig {
         dev.tcgshop.shop.FurnitureShop.OTHER_BUYBACK = Math.max(0, c.furnitureOtherBuyback);
         dev.tcgshop.shop.FurnitureShop.SELLER_CHANCE = Math.max(0, Math.min(1, c.furnitureSellerChance));
         PtcgDuels.LEVEL_REWARD = c.houseDuelRewards.clone();
-        for (int i = 0; i < PtcgDuels.LEVEL_REWARD.length; i++) PtcgDuels.LEVEL_REWARD[i] = dev.tcgshop.lategame.difficulty.Difficulty.prize(PtcgDuels.LEVEL_REWARD[i]);
-        PtcgDuels.PVP_HOUSE_BONUS = dev.tcgshop.lategame.difficulty.Difficulty.prize(c.pvpHouseBonus);
+        for (int i = 0; i < PtcgDuels.LEVEL_REWARD.length; i++) PtcgDuels.LEVEL_REWARD[i] = (PtcgDuels.LEVEL_REWARD[i]);
+        PtcgDuels.PVP_HOUSE_BONUS = (c.pvpHouseBonus);
         PtcgDuels.PVP_HOUSE_BONUS_DAILY = c.pvpHouseBonusDailyWins;
         PtcgDuels.PVP_HOUSE_BONUS_PER_OPPONENT = c.pvpHouseBonusPerOpponent;
         PtcgDuels.PVP_HOUSE_BONUS_MIN_TURNS = c.pvpHouseBonusMinTurns;
@@ -798,11 +797,11 @@ public class EconomyConfig {
         PtcgDuels.PVP_PENALTY = c.pvpPenalty;
         Grading.Service[] sv = Grading.Service.values();
         for (int i = 0; i < sv.length && i < 3; i++) {
-            sv[i].baseFee = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.gradingBaseFees[i]);
-            sv[i].pct = c.gradingValuePct[i] * df.costs;
+            sv[i].baseFee = (c.gradingBaseFees[i]);
+            sv[i].pct = c.gradingValuePct[i] * 1.0;
         }
-        Grading.RESTORE_BASE_FEE = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.restoreBaseFee);
-        Grading.RESTORE_PCT = c.restoreValuePct * df.costs;
+        Grading.RESTORE_BASE_FEE = (c.restoreBaseFee);
+        Grading.RESTORE_PCT = c.restoreValuePct * 1.0;
         Grading.RESTORE_TICKS = c.restoreHours * 1_000L;
         Grading.RESTORE_SPEED_TICKS = new long[]{c.restoreEconomyHours * 1_000L, c.restoreHours * 1_000L, c.restoreExpressHours * 1_000L};
         Grading.RESTORE_SPEED_FEE = c.restoreSpeedFeeMult.clone();
@@ -811,7 +810,7 @@ public class EconomyConfig {
         Grading.DAMAGED_VALUE = c.damagedValueFactor;
         ChestLoot.CHANCE = (float) c.chestPackChance;
         Cosmetics.LOOT_CHANCE = c.lootCoinChancePerPack;
-        ShopLife.DEMAND = c.customerDemand * df.income;
+        ShopLife.DEMAND = c.customerDemand * 1.0;
         dev.tcgshop.entity.NpcProtection.enabled = c.npcsIgnoredByMobs;
         dev.tcgshop.pricing.PriceService.sealedConfigChanged(); // 1.3.5 (F6): fixed box prices / pack links
     }
@@ -820,7 +819,7 @@ public class EconomyConfig {
     public static String toJson() {
         com.google.gson.JsonObject o = new com.google.gson.JsonObject();
         o.add("economy", GSON.toJsonTree(INSTANCE));
-        o.addProperty("difficulty", dev.tcgshop.lategame.difficulty.Difficulty.active().key); // 1.3: the server's mode
+        o.addProperty("difficulty", "normal");
         o.add("vanilla", GSON.toJsonTree(dev.tcgshop.shop.VanillaPrices.table()));
         return GSON.toJson(o);
     }
@@ -835,7 +834,7 @@ public class EconomyConfig {
     public static void restoreLocal() {
         if (!remoteSynced) return;
         remoteSynced = false;
-        dev.tcgshop.lategame.difficulty.Difficulty.set(dev.tcgshop.lategame.difficulty.Difficulty.parse(TcgShopConfig.INSTANCE.difficulty));
+        ;
         dev.tcgshop.shop.VanillaPrices.load();
         load();
     }
@@ -848,7 +847,7 @@ public class EconomyConfig {
             com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
             if (o.has("vanilla")) dev.tcgshop.shop.VanillaPrices.applySync(o.getAsJsonObject("vanilla"));
             // 1.3: the server's difficulty (an older server sends none = normal)
-            dev.tcgshop.lategame.difficulty.Difficulty.set(dev.tcgshop.lategame.difficulty.Difficulty.parse(o.has("difficulty") ? o.get("difficulty").getAsString() : null));
+            ;
             EconomyConfig c = GSON.fromJson(o.has("economy") ? o.get("economy") : o, EconomyConfig.class);
             if (c == null) return;
             c.sanitize();

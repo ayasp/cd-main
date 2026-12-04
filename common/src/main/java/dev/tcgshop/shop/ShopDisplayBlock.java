@@ -260,8 +260,8 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
         }
         if (!z.canManage(player.getUUID())) return Put.PASS;
         if (slot >= 0 && !be.getItem(slot).isEmpty() && !ShopServer.canMerge(be.getItem(slot), stack)) return Put.PASS; // buy / edit what's there
-        if (dev.tcgshop.lategame.park.ParkRules.isParkItem(stack)) { // 1.3 (C7) park items are never sold in shops
-            dev.tcgshop.lategame.park.ParkRules.tellNotForSale(player);
+        if ((false)) { // 1.3 (C7) park items are never sold in shops
+            ;
             return Put.FAIL;
         }
         ShopServer.stock(player, be, stack, slot);

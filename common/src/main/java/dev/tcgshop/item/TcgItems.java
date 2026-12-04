@@ -85,16 +85,6 @@ public final class TcgItems {
                         e.accept(dev.tcgshop.shop.TcgBlocks.ROULETTE_ITEM);
                         for (Item it : dev.tcgshop.casino.CasinoBlocks.ITEMS) e.accept(it); // 1.0 beta 3 casino
                         e.accept(dev.tcgshop.shop.TcgBlocks.MYSTERY_BOX);
-                        for (Item it : dev.tcgshop.luxury.LuxuryBlocks.items()) e.accept(it);
-                        e.accept(dev.tcgshop.lategame.hall.HallBlocks.ITEM); // 1.3 (C1) Customer's Hall
-                        e.accept(dev.tcgshop.lategame.hall.HallBlocks.WIDE_ITEM); // 1.4.0 (H) Customer's Hall (Wide)
-                        e.accept(dev.tcgshop.lategame.vending.VendingBlocks.ITEM); // 1.3 (C2) village vending machine
-                        for (Item it : dev.tcgshop.lategame.milestones.MilestoneItems.TROPHIES) e.accept(it); // 1.3 (C2) trillionaire trophies
-                        for (Item it : dev.tcgshop.lategame.cards.CardItems.items()) e.accept(it); // 1.3 (C3b) cases, premium pack, crown, walls, board
-                        for (Item it : dev.tcgshop.lategame.peak.PeakBlocks.items()) e.accept(it); // 1.3 (C4a) luxury cosmetics, VIP sofa, statues
-                        for (Item it : dev.tcgshop.lategame.life.LifeBlocks.items()) e.accept(it); // 1.3 (C6) shuttle stop, high-roller table, membership card
-                        // 1.3 (C7) theme park structures, path, lamp: operator-items view only (park content is licence-gated)
-                        if (ctx.hasPermissions()) for (Item it : dev.tcgshop.lategame.park.ParkBlocks.items()) e.accept(it);
                         e.accept(dev.tcgshop.world.WorldLoot.TRASH_CAN_ITEM); // 1.0 decorative trash can
                         for (Item it : dev.tcgshop.shop.CleanBlocks.CATALOG) e.accept(it); // 1.1 wall freshener, wide door, decor
                         for (Item it : dev.tcgshop.shop.BlackShelves.ITEMS) e.accept(it); // 1.2 Noir shelves

@@ -456,16 +456,6 @@ public class PhoneScreen extends Screen {
                 topBar(ctx, def("ranking"), mouseX, mouseY);
                 rankingApp.render(ctx, sx + 8, sy + 41, sw - 16, sh - 52, mouseX, mouseY);
             }
-            case EMPIRE -> {
-                topBar(ctx, def("empire"), mouseX, mouseY);
-                // "‹" goes back from a system to the hub first (later areas win the click)
-                areas.add(new Area(sx + 10, sy + 16, 16, 16, () -> { if (!empireApp.back()) open(App.HOME); }));
-                empireApp.render(ctx, sx + 8, sy + 41, sw - 16, sh - 52, mouseX, mouseY, (x, y, w, h, r) -> areas.add(new Area(x, y, w, h, r)));
-            }
-            case PARK -> { // 1.3 (C7)
-                topBar(ctx, def("park"), mouseX, mouseY);
-                parkApp.render(ctx, sx + 8, sy + 41, sw - 16, sh - 52, mouseX, mouseY, (x, y, w, h, r) -> areas.add(new Area(x, y, w, h, r)));
-            }
         }
         // 1.0: notices (purchase done, not enough money...) on their own opaque layer above the app
         int nw = Math.min(sw - 16, 260);
@@ -873,14 +863,6 @@ public class PhoneScreen extends Screen {
             case "tourney" -> {
                 tourneyApp.onEnter();
                 open(App.TOURNEY);
-            }
-            case "empire" -> { // 1.3: always opens; before the late game it shows the capital still needed
-                empireApp.onEnter();
-                open(App.EMPIRE);
-            }
-            case "park" -> { // 1.3 (C7): theme park
-                parkApp.onEnter();
-                open(App.PARK);
             }
             case "upgrades" -> {
                 listScroll = 0;
@@ -1571,8 +1553,6 @@ public class PhoneScreen extends Screen {
         if (app == App.MESSAGES) { messagesApp.scroll(v); return true; }
         if (app == App.STATS) { statsApp.scroll(v); return true; }
         if (app == App.RANKING) { rankingApp.scroll(v); return true; }
-        if (app == App.EMPIRE) { empireApp.scroll(v); return true; }
-        if (app == App.PARK) { parkApp.scroll(v); return true; } // 1.3 (C7)
         if (app == App.TOURNEY) { tourneyApp.scroll(mouseX, v, dev.tcgshop.client.phone.TournamentApp.split(sx + 8, sw - 16)); return true; }
         if (app == App.SELL) { quickSell.scroll(v); return true; }
         if (app == App.SHOP && shopTab.equals("history")) { historyPanel.scroll(v); return true; } // 1.3.5 (F4)
@@ -1604,18 +1584,6 @@ public class PhoneScreen extends Screen {
         if (mine.size() > 1) {
             ctx.drawString(font, "›", selX + selW - 8, barY + 7, 0xFFFFFFFF, true);
             areas.add(new Area(selX, barY + 4, selW, 15, () -> { zoneIndex++; abandonArmed = null; }));
-        }
-        if (!z.dormant() && z.ext() != null && z.ext().contains("sz_min")) { // 1.3 (C1): from Iron up the side is chosen (ShopSizes)
-            Component szl = Component.translatable("tcgshop.size.phone_btn", z.size(), z.size());
-            int szw = font.width(szl) + 12, szx = selX - szw - 6;
-            if (szx > sx + 39 + font.width(Component.translatable("tcgshop.phone.shop")) + 6) {
-                Ui.button(ctx, szx, barY + 4, szw, 15, szl, mouseX, mouseY, true, 0xFF2E8A8A);
-                if (Ui.in(mouseX, mouseY, szx, barY + 4, szw, 15))
-                    setTooltipForNextRenderPass(font.split(Component.translatable("tcgshop.size.phone_tip", z.ext().getInt("sz_min"), z.ext().getInt("sz_max")), 220));
-                areas.add(new Area(szx, barY + 4, szw, 15, () -> {
-                    if (scr != null && minecraft != null) minecraft.setScreen(scr);
-                }));
-            }
         }
         if (z.dormant()) { // 1.1: core removed: only the till and abandoning are possible until it is restored
             dormantPanel(ctx, z, sx + 12, sy + 41, sw - 24, sh - 52, mouseX, mouseY);
@@ -2425,7 +2393,7 @@ public class PhoneScreen extends Screen {
             boolean on = restoreSpeed == k;
             String mult = String.format(Locale.ROOT, "x%s", trimMult(dev.tcgshop.grading.Grading.RESTORE_SPEED_FEE[k]));
             Component lbl = Component.translatable("tcgshop.restore.speed", Component.translatable("tcgshop.grade.service." + dev.tcgshop.grading.Grading.RESTORE_SPEEDS[k]),
-                    dev.tcgshop.client.ClientGrading.duration(dev.tcgshop.lategame.labs.client.LabClient.restoreTicks(dev.tcgshop.grading.Grading.restoreTicks(k))), mult);
+                    dev.tcgshop.client.ClientGrading.duration((dev.tcgshop.grading.Grading.restoreTicks(k))), mult);
             Ui.round(ctx, bx, y, sw3, 16, on ? 0xF0332349 : SURF2);
             Ui.outline(ctx, bx, y, sw3, 16, on ? 0xFFB07CFF : LINE);
             String t = font.plainSubstrByWidth(lbl.getString(), sw3 - 6);
@@ -2433,18 +2401,13 @@ public class PhoneScreen extends Screen {
             areas.add(new Area(bx, y, sw3, 16, () -> restoreSpeed = speedK));
         }
         y += 20;
-        int[] lab = dev.tcgshop.lategame.labs.client.LabClient.note(); // 1.3 (C3): the player's own Restoration lab
-        if (lab != null) {
-            ctx.drawString(font, font.plainSubstrByWidth(Component.translatable("tcgshop.restore.lab_note", lab[0], lab[1], lab[2]).getString(), pw - 4), px + 2, y, 0xFFB07CFF, false);
-            y += 12;
-        }
         long fee = 0;
         for (int slot : restoreSel) fee += dev.tcgshop.grading.Grading.restoreFee(ShopServer.priceOf(
                 dev.tcgshop.grading.Grading.plain(player.getInventory().getItem(slot)), 1.0), restoreSpeed);
-        fee = dev.tcgshop.lategame.labs.client.LabClient.restoreFee(fee);
+        fee = (fee);
         boolean any = !restoreSel.isEmpty();
         Ui.button(ctx, px, y, pw, 18, any ? Component.translatable("tcgshop.restore.send", restoreSel.size(), PriceService.format(fee),
-                dev.tcgshop.client.ClientGrading.duration(dev.tcgshop.lategame.labs.client.LabClient.restoreTicks(dev.tcgshop.grading.Grading.restoreTicks(restoreSpeed)))) : Component.translatable("tcgshop.restore.pick"),
+                dev.tcgshop.client.ClientGrading.duration((dev.tcgshop.grading.Grading.restoreTicks(restoreSpeed)))) : Component.translatable("tcgshop.restore.pick"),
                 mouseX, mouseY, any, 0xFF8A4FD8);
         if (any) {
             List<Integer> sel = new ArrayList<>(restoreSel);
@@ -2474,7 +2437,7 @@ public class PhoneScreen extends Screen {
             ctx.drawString(font, font.plainSubstrByWidth(dev.tcgshop.grading.Grading.plain(st).getHoverName().getString(), pw - tw - 100), tx, ry + 4, 0xFFFFFFFF, false);
             ctx.drawString(font, Component.translatable("tcgshop.damaged.tooltip", dev.tcgshop.grading.Grading.format(dev.tcgshop.grading.Grading.damagedFrom(st))),
                     tx, ry + 15, 0xFFFF7A7A, false);
-            String f = PriceService.format(dev.tcgshop.lategame.labs.client.LabClient.restoreFee(dev.tcgshop.grading.Grading.restoreFee(ShopServer.priceOf(dev.tcgshop.grading.Grading.plain(st), 1.0), restoreSpeed)));
+            String f = PriceService.format((dev.tcgshop.grading.Grading.restoreFee(ShopServer.priceOf(dev.tcgshop.grading.Grading.plain(st), 1.0), restoreSpeed)));
             ctx.drawString(font, f, px + pw - 6 - font.width(f), ry + 9, Ui.GOLD, false);
             int cy = Math.max(ry, y), ch = Math.min(ry + rowH - 3, y + listH) - cy;
             if (ch > 0) areas.add(new Area(px, cy, pw, ch, () -> { if (!restoreSel.remove(slot) && restoreSel.size() < dev.tcgshop.grading.Grading.MAX_PER_ORDER) restoreSel.add(slot); }));
@@ -2569,9 +2532,6 @@ public class PhoneScreen extends Screen {
         ctx.enableScissor(px, py, px + pw, py + ph);
         int ny = paragraph(ctx, Component.translatable("tcgshop.grade.odds_note", dev.tcgshop.grading.Grading.OLD_YEAR), px + 2, y + 3, pw - 4, 0xFFAAB0C8);
         // 1.3 (C1): on Easy / Hard the server's difficulty rolls some cards twice (lategame.difficulty.Difficulty.gradeLuck)
-        var diff = dev.tcgshop.lategame.difficulty.Difficulty.active();
-        if (diff.gradeLuck != 0)
-            paragraph(ctx, Component.translatable("tcgshop.difficulty.grade_note." + diff.key, Math.round(Math.abs(diff.gradeLuck) * 100)), px + 2, ny + 3, pw - 4, 0xFFFFD34D);
         ctx.disableScissor();
     }
 

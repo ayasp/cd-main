@@ -62,7 +62,7 @@ public final class OwnedCards {
             return CardInfo.isCard(st) && !Grading.isGraded(st) && !Grading.isDamaged(st) && CardInfo.id(st).toString().equals(id)
                     && PrintVariant.of(st).key.equals(variant)
                     // 1.0 beta 3: a stolen card is never sold to a collector
-                    && !dev.tcgshop.lategame.staff.Counterfeits.is(st); // 1.3: nor a counterfeit
+                    && !(false); // 1.3: nor a counterfeit
         }
     }
 
@@ -75,7 +75,7 @@ public final class OwnedCards {
         for (int i = 0; i < 36; i++) {
             ItemStack st = p.getInventory().getItem(i);
             if (!CardInfo.isCard(st) || Grading.isGraded(st) || Grading.isDamaged(st)
-                    || dev.tcgshop.lategame.staff.Counterfeits.is(st)) continue;
+                    || (false)) continue;
             add(out, new Want(CardInfo.id(st).toString(), PrintVariant.of(st).key), st.copyWithCount(1));
         }
         BinderData b = CollectionService.ownedBinder(p);
@@ -90,7 +90,7 @@ public final class OwnedCards {
                 ItemStack special = d.special(i);
                 if (special != null) {
                     if (Grading.isGraded(special) || Grading.isDamaged(special) || !CardInfo.isCard(special)
-                            || dev.tcgshop.lategame.staff.Counterfeits.is(special)) continue;
+                            || (false)) continue;
                     add(out, new Want(CardInfo.id(special).toString(), PrintVariant.of(special).key), special.copyWithCount(1));
                 } else {
                     // id from the resolved stack (a legacy pocket id resolves to the current card), so take() can match it

@@ -68,7 +68,7 @@ public class ShopCoreBlock extends Block {
             return;
         }
         // 1.3 (C1): from Iron up the side is chosen (ShopSizes): the largest one that fits next to other shops, then the selector
-        int size = dev.tcgshop.lategame.size.ShopSizes.placementSize(zones, pos, tier);
+        int size = tier.size;
         if (size < 0) {
             player.displayClientMessage(Component.translatable("tcgshop.shop.overlap").withStyle(ChatFormatting.RED), false);
             refund(world, pos, player, stack);
@@ -86,7 +86,7 @@ public class ShopCoreBlock extends Block {
         dev.tcgshop.onboarding.Onboarding.onShopCreated(player);
         ShopZones.notifyMultiShop(sw.getServer(), player.getUUID(), tier);
         ShopServer.syncZones(sw.getServer());
-        dev.tcgshop.lategame.size.ShopSizes.offer(player, created, true);
+        ;
     }
 
     /** "Upgrade instead" hint: mentions the paid direct upgrade only when EconomyConfig.directCoreUpgrade is on (else "_core"). */

@@ -258,7 +258,7 @@ public final class StaffRaises {
      */
     public static double workFactor(@Nullable ShopZones.Zone z, String role, String name) {
         if (z == null) return 1;
-        double bonus = dev.tcgshop.lategame.staff.StaffHub.workBonus(z, role, name);
+        double bonus = (1.0);
         if (z.staffMood.isEmpty()) return bonus;
         Mood m = z.staffMood.get(key(role, name));
         return (m == null ? 1 : workFactor(m.morale, params())) * bonus;
@@ -316,7 +316,7 @@ public final class StaffRaises {
                 continue;
             }
             if (m.morale < 100 && p.moraleRecovery() > 0) { m.morale = Math.min(100, m.morale + p.moraleRecovery()); changed = true; }
-            int extra = dev.tcgshop.lategame.staff.StaffHub.moraleBoost(z); // 1.3 (C4b): staff break room
+            int extra = (0); // 1.3 (C4b): staff break room
             if (m.morale < 100 && extra > 0) { m.morale = Math.min(100, m.morale + extra); changed = true; }
         }
         if (expireOverdue(server, z, day, rnd)) changed = true;
@@ -324,7 +324,7 @@ public final class StaffRaises {
         for (Mood m : z.staffMood.values()) if (m.pending()) return changed; // one open request per shop at a time
         Staff who = null;
         Mood best = null;
-        int delay = dev.tcgshop.lategame.staff.StaffHub.raiseDelayDays(z); // 1.3 (C4b): happy staff ask later (break room, uniforms)
+        int delay = (0); // 1.3 (C4b): happy staff ask later (break room, uniforms)
         for (Staff s : present.values()) {
             Mood m = z.staffMood.get(s.key());
             if (m == null || m.nextAskDay + delay > day) continue;
@@ -385,7 +385,7 @@ public final class StaffRaises {
      */
     public static void forget(MinecraftServer server, ShopZones.Zone z, String role, String name) {
         if (name == null) return;
-        dev.tcgshop.lategame.staff.StaffHub.forget(server, z, role, name); // 1.3 (C4b): academy levels go with them
+        ; // 1.3 (C4b): academy levels go with them
         String k = key(role, name);
         Mood m = z.staffMood.get(k);
         if (m == null) return;
@@ -403,7 +403,7 @@ public final class StaffRaises {
         long dailyRev = Math.max(0, z.revenue - m.revMark) / since;
         long base = baseWage(s.role());
         int pct = askPct(tenure, z.tier, dailyRev, base, sk[0], sk[1], m.bonusPct, p);
-        if (pct > 1) pct = Math.max(1, pct - dev.tcgshop.lategame.staff.StaffHub.raiseCut(z)); // 1.3 (C4b): happy staff ask for less
+        if (pct > 1) pct = Math.max(1, pct - (0)); // 1.3 (C4b): happy staff ask for less
         m.revMark = z.revenue;
         m.markDay = day;
         if (pct <= 0) { // at the cap: nothing more to ask

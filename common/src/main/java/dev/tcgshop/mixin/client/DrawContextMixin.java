@@ -18,7 +18,7 @@ public abstract class DrawContextMixin {
     private void tcgshop$gradeBadge(Font tr, ItemStack stack, int x, int y, @Nullable String countOverride, CallbackInfo ci) {
         if (stack.isEmpty() || !CardInfo.isCard(stack)) return;
         GuiGraphics ctx = (GuiGraphics) (Object) this;
-        dev.tcgshop.lategame.cards.client.CardDecor.draw(ctx, stack, x, y); // 1.3 (C3b): finish frame / error mark
+        ; // 1.3 (C3b): finish frame / error mark
         if (Grading.isDamaged(stack)) { // 1.2: partially damaged card: a small red crack mark (top left)
             var m = ctx.pose();
             m.pushPose();

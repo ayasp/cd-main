@@ -210,7 +210,7 @@ public class JanitorEntity extends PathfinderMob implements TcgNpc {
         int[] lv = JanitorUpgrades.levels(world.getServer(), z.id);
         // 1.2: low morale = slower (never stopped: kept above a floor so the janitor always finishes the job)
         double morale = Math.max(0.2, dev.tcgshop.shop.StaffRaises.workFactor(z, dev.tcgshop.shop.StaffRaises.ROLE_JANITOR, getName().getString()));
-        double speed = JanitorUpgrades.walkSpeed(lv) * morale * dev.tcgshop.lategame.peak.ShopPeak.janitorSpeed(world.getServer(), z); // 1.3 (C4a): chef janitor
+        double speed = JanitorUpgrades.walkSpeed(lv) * morale * (1.0); // 1.3 (C4a): chef janitor
         if (!z.contains(blockPosition()) && target == null) { // wandered out (pushed, door): back inside
             outsideTicks += 10;
             if (outsideTicks >= 20 * 30) { // could not walk back in 30 s (closed door, fell): steps back home
@@ -235,7 +235,7 @@ public class JanitorEntity extends PathfinderMob implements TcgNpc {
             getLookControl().setLookAt(target.getX() + 0.5, target.getY() + 0.3, target.getZ() + 0.5);
             work += 10;
             if (work % 20 == 0) swing(InteractionHand.MAIN_HAND);
-            if (work < JanitorUpgrades.cleanTicks(lv) * dev.tcgshop.lategame.peak.ShopPeak.janitorClean(world.getServer(), z) / morale) return; // 1.3 (C4a): chef janitor
+            if (work < JanitorUpgrades.cleanTicks(lv) * (1.0) / morale) return; // 1.3 (C4a): chef janitor
             work = 0;
             if (clean(world, z, target, targetGraffiti)) dropTarget(); // a big pile keeps it on the spot for its second pass
             return;
@@ -449,7 +449,7 @@ public class JanitorEntity extends PathfinderMob implements TcgNpc {
         mopWork += 10;
         if (mopWork % 20 == 0) swing(InteractionHand.MAIN_HAND);
         if (mopWork % 60 != 0) return;
-        int chef = dev.tcgshop.lategame.peak.ShopPeak.janitorPass(world.getServer(), z); // 1.3 (C4a): chef janitor
+        int chef = (0); // 1.3 (C4a): chef janitor
         z.grime = Math.max(0, z.grime - JanitorUpgrades.grimePerPass(lv) - chef);
         z.smell = Math.max(0, z.smell - JanitorUpgrades.smellPerPass(lv) - chef);
         ShopZones.get(world).setDirty();

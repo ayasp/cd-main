@@ -68,8 +68,7 @@ public final class PriceService {
         else if (dev.tcgshop.grading.Grading.isDamaged(stack)) usd *= dev.tcgshop.grading.Grading.DAMAGED_VALUE; // 1.2: cracked slab
         // 1.3 (C3b): error card (misprint) and premium slab finish, multipliers stored on the stack
         // 1.3 (C4b): a counterfeit (lategame.staff.Counterfeits) is worth 1
-        return dev.tcgshop.lategame.staff.Counterfeits.adjustValue(stack,
-                dev.tcgshop.lategame.cards.CardExtras.adjustValue(stack, toCd(usd * marketMultiplier(id, r, marketDay))));
+        return ((toCd(usd * marketMultiplier(id, r, marketDay))));
     }
 
     /**

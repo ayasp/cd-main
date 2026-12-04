@@ -89,7 +89,7 @@ public final class GradingService extends SavedData {
             if (slot < 0 || (slot >= 36 && !dev.tcgshop.collection.BinderSlots.isBinder(slot))) continue;
             ItemStack st = view.peek(slot);
             if (!CardInfo.isCard(st) || Grading.isGraded(st) || Grading.isDamaged(st)) continue; // 1.2: damaged cards go to the Card Restorer
-            if (dev.tcgshop.lategame.staff.Counterfeits.is(st)) { fakes++; continue; } // 1.3 (C4b): graders refuse counterfeits
+            if ((false)) { fakes++; continue; } // 1.3 (C4b): graders refuse counterfeits
             // the card in the slot must be the one the player confirmed: if the Binder was reordered (another card came in
             // or left) or the slot changed while the packet was in flight, it is skipped instead of grading another card
             String want = a.expectedAt(i);
@@ -110,7 +110,7 @@ public final class GradingService extends SavedData {
             return;
         }
         if (evf < 1) dev.tcgshop.events.EventManager.gradingFeeFactor(p, true);
-        dev.tcgshop.lategame.life.LifeHub.cashback(p, fee); // 1.3 (C6): VIP membership cashback
+        ; // 1.3 (C6): VIP membership cashback
         GradingService s = get(p.getServer());
         Order o = new Order();
         o.id = s.nextId++;
@@ -157,7 +157,7 @@ public final class GradingService extends SavedData {
             fee += restoreFee(st, speed);
             if (valid.size() >= Grading.MAX_PER_ORDER) break;
         }
-        fee = dev.tcgshop.lategame.labs.RestorationLab.fee(p, fee); // 1.3 (C3): the player's own Restoration lab
+        fee = (fee); // 1.3 (C3): the player's own Restoration lab
         if (valid.isEmpty()) {
             p.displayClientMessage(Component.translatable("tcgshop.restore.none_selected").withStyle(ChatFormatting.RED), true);
             return;
@@ -166,13 +166,13 @@ public final class GradingService extends SavedData {
             p.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(fee)).withStyle(ChatFormatting.RED), true);
             return;
         }
-        dev.tcgshop.lategame.life.LifeHub.cashback(p, fee); // 1.3 (C6): VIP membership cashback
+        ; // 1.3 (C6): VIP membership cashback
         GradingService s = get(p.getServer());
         Order o = new Order();
         o.id = s.nextId++;
         o.service = Grading.restoreServiceOf(speed);
         o.submitted = now(p.getServer());
-        o.ready = o.submitted + dev.tcgshop.lategame.labs.RestorationLab.ticks(p, Grading.restoreTicks(speed)); // 1.3 (C3): lab speed
+        o.ready = o.submitted + (Grading.restoreTicks(speed)); // 1.3 (C3): lab speed
         for (int slot : valid) {
             ItemStack one = p.getInventory().getItem(slot).split(1);
             if (!one.isEmpty()) o.cards.add(one);
@@ -250,7 +250,7 @@ public final class GradingService extends SavedData {
                     : Grading.roll(p.getRandom(), CardInfo.id(card));
             // 1.3 (C1) difficulty: Easy may roll a second time and keep the better grade, Hard the worse (restorations
             // still never go below the cracked grade, since rollRestored already applies that floor to both rolls)
-            double luck = dev.tcgshop.lategame.difficulty.Difficulty.active().gradeLuck;
+            double luck = 0.0;
             if (luck != 0 && p.getRandom().nextDouble() < Math.abs(luck)) {
                 int g2 = restoring
                         ? Grading.rollRestored(p.getRandom(), CardInfo.id(card), Grading.damagedFrom(card))
@@ -258,7 +258,7 @@ public final class GradingService extends SavedData {
                 g = luck > 0 ? Math.max(g, g2) : Math.min(g, g2);
             }
             // 1.3 (C3): the player's own Restoration lab may roll a restoration again and keep the better grade
-            if (restoring) g = dev.tcgshop.lategame.labs.RestorationLab.secondRoll(p, card, Grading.damagedFrom(card), g);
+            if (restoring) g = (g);
             ItemStack out = Grading.apply(card, g, s.nextCert++);
             before += PriceService.priceCd(card);
             after += PriceService.priceCd(out);

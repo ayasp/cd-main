@@ -76,13 +76,12 @@ public final class CoreUpgrade {
      * below, it is the tier's side as before.
      */
     public static int newSize(ShopZones.Zone z, ShopTier to) {
-        return dev.tcgshop.lategame.size.ShopSizes.upgradeNeed(z, to);
+        return to.size;
     }
 
     /** 1.3 (C1): the side the shop really gets when upgraded now (largest that fits; {@link #newSize} when none does). */
     public static int sizeAfter(ShopZones zones, ShopZones.Zone z, ShopTier to) {
-        int s = dev.tcgshop.lategame.size.ShopSizes.upgradeSize(zones, z, to);
-        return s > 0 ? s : newSize(z, to);
+        return newSize(z, to);
     }
 
     /** Can z (active, in zones) be upgraded in place to that tier? Null = yes, otherwise the reason key. */
@@ -91,7 +90,6 @@ public final class CoreUpgrade {
         if (z.dormant) return DORMANT;
         if (to == null) return MAX_TIER;
         if (to.rank() <= z.tierInfo().rank()) return NOT_HIGHER;
-        if (dev.tcgshop.lategame.size.ShopSizes.upgradeSize(zones, z, to) < 0) return OVERLAP; // 1.3: not even the smallest allowed side fits
         return null;
     }
 
@@ -123,7 +121,7 @@ public final class CoreUpgrade {
         }
         ShopZones.notifyMultiShop(sw.getServer(), z.owner, to); // the owner's limits (a partner may do the upgrade)
         ShopServer.syncZones(sw.getServer());
-        if (by != null) dev.tcgshop.lategame.size.ShopSizes.offer(by, z, false); // 1.3 (C1): pick a smaller side if wanted
+        if (by != null) ; // 1.3 (C1): pick a smaller side if wanted
     }
 
     // ------------------------------------------------------------------ direct upgrade
@@ -238,15 +236,6 @@ public final class CoreUpgrade {
                             UUID id = parse(StringArgumentType.getString(ctx, "zone"));
                             return id != null && direct(ctx.getSource().getPlayerOrException(), id, StringArgumentType.getString(ctx, "from"),
                                     LongArgumentType.getLong(ctx, "price")) ? 1 : 0;
-                        })))))
-                // 1.3 (C1) resize <zone> <side> <side seen>: the size selector's chat buttons (ShopSizes.chatOffer)
-                .then(Commands.literal("resize").then(Commands.argument("zone", StringArgumentType.word())
-                        .then(Commands.argument("size", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 1000))
-                        .then(Commands.argument("seen", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 1000)).executes(ctx -> {
-                            UUID id = parse(StringArgumentType.getString(ctx, "zone"));
-                            return id != null && dev.tcgshop.lategame.size.ShopSizes.resize(ctx.getSource().getPlayerOrException(), id,
-                                    com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "size"),
-                                    com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "seen")) ? 1 : 0;
                         })))))
                 .then(Commands.literal("abandon").then(Commands.argument("zone", StringArgumentType.word())
                         .executes(ctx -> {

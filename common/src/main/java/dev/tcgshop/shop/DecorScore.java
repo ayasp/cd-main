@@ -71,7 +71,6 @@ public final class DecorScore {
             furnitureBlock = CobbleFurniesCompat.isFurnitureBlock(id);
             plushBlock = CobbleFurniesCompat.isPlushBlock(id);
             ownDecor = ShopSeats.ownDecor(id);
-            statue = s.getBlock() instanceof dev.tcgshop.luxury.StatueBlock sb ? sb : null;
         }
     }
 
@@ -107,8 +106,6 @@ public final class DecorScore {
         if (x != null) return x;
         String ns = id.getNamespace(), path = id.getPath();
         if ("minecraft".equals(ns)) return 0;
-        StatueTier st = LuxuryShop.tierOf(id);
-        if (st != null) return STATUE_POINTS[Math.max(0, Math.min(STATUE_POINTS.length - 1, st.index()))];
         if (path.equals("statue_part") || path.startsWith("statue_") && path.endsWith("_piece")) return 0; // 1.2: big statue pieces
         if (dev.tcgshop.TcgShop.MOD_ID.equals(ns)) return ownPoints(id, path);
         if (CobbleFurniesCompat.isPlushBlock(id)) return 2;

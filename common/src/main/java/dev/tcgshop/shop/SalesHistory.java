@@ -162,12 +162,6 @@ public final class SalesHistory extends SavedData {
             for (int s = 0; s < 5; s++) if (z.hasCashier(s)) return new String[]{kind, z.cashierNameOf(s)};
             return new String[]{kind, ""};
         }
-        if (!down && dev.tcgshop.lategame.staff.StaffHub.managerOnDuty(world, z)) {
-            for (dev.tcgshop.lategame.staff.LateStaffEntity e : world.getEntitiesOfClass(dev.tcgshop.lategame.staff.LateStaffEntity.class,
-                    new AABB(at).inflate(16, 6, 16), e -> e.role() == dev.tcgshop.lategame.staff.LateStaffEntity.MANAGER))
-                if (e.hasCustomName()) return new String[]{CLERK_MANAGER, e.getName().getString()};
-            return new String[]{CLERK_MANAGER, ""};
-        }
         for (ServerPlayer p : ShopZones.onlineManagers(world.getServer(), z))
             if (p.serverLevel() == world && z.contains(p.blockPosition()) && p.blockPosition().closerThan(at, 9))
                 return new String[]{p.getUUID().equals(z.owner) ? CLERK_OWNER : CLERK_PARTNER, p.getGameProfile().getName()};
@@ -214,7 +208,7 @@ public final class SalesHistory extends SavedData {
         ArrayDeque<Entry> q = get(server).shops.get(z.id);
         Entry last = q == null ? null : q.peekLast();
         if (last == null || last.kind != SALE || System.currentTimeMillis() - last.time > 5000) return;
-        last.price = dev.tcgshop.lategame.EmpireKit.sat(last.price, tip);
+        last.price = (last.price);
         get(server).setDirty();
     }
 
@@ -268,11 +262,11 @@ public final class SalesHistory extends SavedData {
             sel.add(e);
             if (e.kind == SALE) {
                 sales++;
-                revenue = dev.tcgshop.lategame.EmpireKit.sat(revenue, e.price);
+                revenue = (revenue);
                 if (bestE == null || e.price > best) { best = e.price; bestE = e; }
             } else {
                 buys++;
-                spent = dev.tcgshop.lategame.EmpireKit.sat(spent, e.price);
+                spent = (spent);
             }
         }
         int pages = Math.max(1, (sel.size() + PAGE - 1) / PAGE);

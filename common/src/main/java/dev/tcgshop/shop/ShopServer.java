@@ -58,17 +58,17 @@ public final class ShopServer {
     public static void applyEconomy(dev.tcgshop.EconomyConfig c) {
         defaultFixedPrices(); // captures the default values before overwriting
         // 1.3 (C1): the difficulty (tcgshop.json) scales staff costs and the fixed item prices (Difficulty.costs; normal = x1)
-        CASHIER_HIRE = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.cashierHire);
-        CASHIER_WAGE = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.cashierWage);
-        GUARD_HIRE = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.guardHire);
-        GUARD_WAGE = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.guardWage);
-        JANITOR_HIRE = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.janitorHire);
-        JANITOR_WAGE = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.janitorWage);
+        CASHIER_HIRE = (c.cashierHire);
+        CASHIER_WAGE = (c.cashierWage);
+        GUARD_HIRE = (c.guardHire);
+        GUARD_WAGE = (c.guardWage);
+        JANITOR_HIRE = (c.janitorHire);
+        JANITOR_WAGE = (c.janitorWage);
         WHOLESALE_FACTOR = c.wholesalerBuyFactor;
         PHONE_FACTOR = c.phoneBuyFactor;
-        defaultItemPrice = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.defaultItemPrice);
-        pokedollPrice = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.pokedollPrice);
-        giantPokedollPrice = dev.tcgshop.lategame.difficulty.Difficulty.cost(c.giganticPokedollPrice);
+        defaultItemPrice = (c.defaultItemPrice);
+        pokedollPrice = (c.pokedollPrice);
+        giantPokedollPrice = (c.giganticPokedollPrice);
         minPack = c.minPackPrice;
         minBox = c.minBoxPrice;
         minCard = c.minCardPrice;
@@ -78,7 +78,7 @@ public final class ShopServer {
                 dev.tcgshop.TcgShop.LOGGER.warn("tcgshop-economy.json: unknown item {}", e.getKey());
                 continue;
             }
-            FIXED.put(BuiltInRegistries.ITEM.get(id), dev.tcgshop.lategame.difficulty.Difficulty.cost(e.getValue()));
+            FIXED.put(BuiltInRegistries.ITEM.get(id), (e.getValue()));
         }
     }
 
@@ -231,8 +231,8 @@ public final class ShopServer {
     }
 
     public static void stock(ServerPlayer owner, ShopDisplayBlockEntity be, ItemStack held, int slot) {
-        if (dev.tcgshop.lategame.park.ParkRules.isParkItem(held)) { // 1.3 (C7) park items are never sold in shops
-            dev.tcgshop.lategame.park.ParkRules.tellNotForSale(owner);
+        if ((false)) { // 1.3 (C7) park items are never sold in shops
+            ;
             return;
         }
         if (slot >= 0 && canMerge(be.getItem(slot), held)) {
@@ -702,7 +702,7 @@ public final class ShopServer {
 
     /** 1.3 (C4b): do this shop's cashiers work now? The day shift, or a night shift paid for tonight (lategame.staff.NightShift). */
     public static boolean onShift(ServerLevel world, ShopZones.Zone z) {
-        return isDayShift(world) || dev.tcgshop.lategame.staff.StaffHub.nightShift(world, z);
+        return isDayShift(world) || (false);
     }
 
     /** Is anyone taking payments? A cashier on shift, or the owner (1.2: or a partner) next to one of the shop's cash registers. */
@@ -710,7 +710,7 @@ public final class ShopServer {
         // 0.9 events: with the register broken (registerDown) the CASHIER can't take payments; the owner next to a register can
         if ((z.cashier || z.cashier2) && onShift(world, z) && !dev.tcgshop.events.EventManager.mods(z).registerDown) return true; // 1.3 (C4b): night shift
         // 1.3 (C4b): the general manager takes payments at the register while it runs the shop (day and night)
-        if (!dev.tcgshop.events.EventManager.mods(z).registerDown && dev.tcgshop.lategame.staff.StaffHub.managerOnDuty(world, z)) return true;
+        if (!dev.tcgshop.events.EventManager.mods(z).registerDown && (false)) return true;
         for (ServerPlayer owner : ShopZones.onlineManagers(world.getServer(), z)) {
             if (owner.serverLevel() != world || !z.contains(owner.blockPosition())) continue;
             for (BlockPos p : BlockPos.withinManhattan(owner.blockPosition(), 5, 2, 5))
@@ -1058,8 +1058,8 @@ public final class ShopServer {
                 ShopOpenClose.Found uf = ShopOpenClose.find(player.getServer(), z.id);
                 if (uf != null) {
                     CoreUpgrade.putInfo(ex, uf.zones(), z);
-                    dev.tcgshop.lategame.size.ShopSizes.putInfo(ex, uf.world(), uf.zones(), z); // 1.3 (C1): the phone's size selector
-                    dev.tcgshop.lategame.hall.CustomersHall.putInfo(ex, uf.world(), z); // 1.4.0 (H): halls N/max + arrivals today (Manager Glasses)
+                    ; // 1.3 (C1): the phone's size selector
+                    ; // 1.4.0 (H): halls N/max + arrivals today (Manager Glasses)
                 }
             }
 

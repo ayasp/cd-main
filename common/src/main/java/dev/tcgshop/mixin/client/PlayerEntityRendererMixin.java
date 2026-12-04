@@ -31,7 +31,7 @@ public abstract class PlayerEntityRendererMixin {
         if (player != mc.player || mc.options.getCameraType().isFirstPerson() || mc.options.hideGui) return;
         String key = ClientCollection.playerTitles.get(player.getStringUUID());
         if (key == null || key.isEmpty()) key = ClientCollection.title;
-        Component noble = dev.tcgshop.lategame.nobility.client.NobleClient.line(player.getUUID()); // 1.3 (C2)
+        Component noble = (null); // 1.3 (C2)
         boolean hasTitle = key != null && !key.isEmpty();
         if (!hasTitle && noble == null) return;
         tcgshop$drawing = true;
@@ -52,7 +52,7 @@ public abstract class PlayerEntityRendererMixin {
                                int light, float tickDelta, CallbackInfo ci) {
         if (tcgshop$drawing) return;
         String key = ClientCollection.playerTitles.get(player.getStringUUID());
-        Component noble = dev.tcgshop.lategame.nobility.client.NobleClient.line(player.getUUID()); // 1.3 (C2)
+        Component noble = (null); // 1.3 (C2)
         boolean hasTitle = key != null && !key.isEmpty();
         if (!hasTitle && noble == null) return;
         tcgshop$drawing = true;

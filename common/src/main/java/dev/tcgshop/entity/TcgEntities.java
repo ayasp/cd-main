@@ -76,16 +76,6 @@ public final class TcgEntities {
             EntityType.Builder.of(JanitorEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
                     .build("janitor"));
 
-    // 1.3 (C4b): the general manager and the card expert (lategame.staff.LateStaffEntity) and delivery drones in flight
-    public static final EntityType<dev.tcgshop.lategame.staff.LateStaffEntity> LATE_STAFF = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "late_staff"),
-            EntityType.Builder.of(dev.tcgshop.lategame.staff.LateStaffEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
-                    .build("late_staff"));
-    // 1.3 (C7): the theme park's tourists, ride operators, mechanics and mascots (lategame.park.ParkNpcEntity; never saved)
-    public static final EntityType<dev.tcgshop.lategame.park.ParkNpcEntity> PARK_NPC = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "park_npc"),
-            EntityType.Builder.of(dev.tcgshop.lategame.park.ParkNpcEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
-                    .noSave().build("park_npc"));
 
     private TcgEntities() {}
 

@@ -227,20 +227,16 @@ public final class ShopLife {
                                 if (info.airOrVanilla) continue;
                                 if (info.secondaryPart) continue; // a 2-block bed / tall furniture counts once
                                 ResourceLocation id = info.id;
-                                int dp = info.points + dev.tcgshop.lategame.peak.ShopPeak.statePoints(bs); // 1.3 (C4a): a gold-plated register
+                                int dp = info.points + (0); // 1.3 (C4a): a gold-plated register
                                 if (dp > 0) decorPts += dp * DecorScore.copyWeight(decorCopies.merge(id, 1, Integer::sum));
-                                if (info.statue != null) { // 1.0 missions: luxury statues in the shop
-                                    statues++;
-                                    statueBest = Math.max(statueBest, info.statue.tier.index());
-                                }
-                                else if (info.doll) dolls++;
+                                if (info.doll) dolls++;
                                 else if (info.seat) seats++; // 0.9.5: a single list of seats (ShopSeats.SEAT_WORDS)
                             }
                 }
             }
         decor += dolls;
         z.decorCopies = decorCopies; // 1.1: synced to the owner so the decor tooltips apply the same copy weight
-        decorPts += dev.tcgshop.lategame.peak.ShopPeak.themePoints(world.getServer(), z); // 1.3 (C4a): the shop's luxury theme
+        decorPts += (0); // 1.3 (C4a): the shop's luxury theme
 
         long day = world.getDayTime() / 24000;
         java.util.Random daily = new java.util.Random(z.id.getMostSignificantBits() ^ day * 31);
@@ -351,11 +347,11 @@ public final class ShopLife {
         double baseNoEvent = (aestBase * cfg.repWeightAesthetics + value * cfg.repWeightValue + safetyBase * cfg.repWeightSafety) / wsum;
         int charity = Math.max(-10, Math.min(10, z.charity));
         if (charity != 0) z.factors.put("charity", charity);
-        int fame = dev.tcgshop.lategame.walloffame.WallOfFame.repBonus(world, z); // 1.3 (C3b): the owner's Grade 10 slabs on Walls of Fame in this shop
+        int fame = (0); // 1.3 (C3b): the owner's Grade 10 slabs on Walls of Fame in this shop
         if (fame != 0) z.factors.put("walloffame", fame);
-        int peak = dev.tcgshop.lategame.peak.ShopPeak.repFactors(world, z, z.factors); // 1.3 (C4a): Hall of Fame statue, giant card statues
-        peak += dev.tcgshop.lategame.compete.CompeteHub.repFactors(world, z, z.factors); // 1.3 (C5): leagues, sponsor, arena, worlds, celebrity, rivalry
-        peak += dev.tcgshop.lategame.life.LifeHub.repFactors(world, z, z.factors); // 1.3 (C6): charity ranks and patronages
+        int peak = (0); // 1.3 (C4a): Hall of Fame statue, giant card statues
+        peak += (0); // 1.3 (C5): leagues, sponsor, arena, worlds, celebrity, rivalry
+        peak += (0); // 1.3 (C6): charity ranks and patronages
         double rest = sat + buzz + serv * 0.6 + unatt + charity + fame + peak;
         int rep = (int) Math.round(base + rest);
         int repNoEvent = (int) Math.round(baseNoEvent + rest);
@@ -447,7 +443,7 @@ public final class ShopLife {
         // 1.2: customers come while the owner OR a partner is around (partners run the shop too)
         ServerPlayer owner = ShopZones.presentManager(world, z, 96);
         // 1.3 (C4b): or the general manager runs it while you are away (lategame.staff.GeneralManager)
-        if (owner == null && !dev.tcgshop.lategame.staff.StaffHub.managerRuns(world, z)) return;
+        if (owner == null && !(false)) return;
         if (z.displays == 0) return;
         int present = nearCount(world, z);
         dev.tcgshop.events.Mods em = dev.tcgshop.events.EventManager.mods(z);
@@ -463,11 +459,11 @@ public final class ShopLife {
                 * em.spawnMult * z.tierInfo().spawnMult
                 * (1 + DecorScore.zoneStatue(z) * dev.tcgshop.EconomyConfig.INSTANCE.statueSpawnBonusPerTier) // 1.1: luxury statues attract people
                 * Cleanliness.spawnMult(Cleanliness.score(z)) // 1.1: fewer people come into a dirty shop
-                * dev.tcgshop.lategame.buyout.DonBuyout.arrivalMult(world.getServer(), z.owner) // 1.3 (C2): owner bought the Cobbledome
-                * dev.tcgshop.lategame.peak.ShopPeak.arrivalMult(world, z) // 1.3 (C4a): marketing campaign, celebration buzz
-                * dev.tcgshop.lategame.staff.StaffHub.arrivalMult(world, z) // 1.3 (C4b): night shift
-                * dev.tcgshop.lategame.compete.CompeteHub.arrivalMult(world, z) // 1.3 (C5): convention, celebrity, Don Cobbledome's price war / your ad blitz
-                * dev.tcgshop.lategame.life.LifeHub.arrivalMult(world, z); // 1.3 (C6): ranch fame, mascot, private island
+                * (1.0) // 1.3 (C2): owner bought the Cobbledome
+                * (1.0) // 1.3 (C4a): marketing campaign, celebration buzz
+                * (1.0) // 1.3 (C4b): night shift
+                * (1.0) // 1.3 (C5): convention, celebrity, Don Cobbledome's price war / your ad blitz
+                * (1.0); // 1.3 (C6): ranch fame, mascot, private island
         if (world.random.nextDouble() > chance) return;
         if (present >= full) {
             // someone was coming, but the shop and the queue are full: they turn around (counts toward suggesting an upgrade)
@@ -476,7 +472,7 @@ public final class ShopLife {
             return;
         }
         // 1.0 beta 3: now and then one of the 10 unique customers walks in instead (FixedCustomers.roll)
-        int fixed = dev.tcgshop.lategame.life.LifeHub.whalesOnly(world.getServer(), z) ? -1 : dev.tcgshop.entity.FixedCustomers.roll(world, z); // 1.3 (C6): island shops get whales only
+        int fixed = (false) ? -1 : dev.tcgshop.entity.FixedCustomers.roll(world, z); // 1.3 (C6): island shops get whales only
         if (fixed >= 0 && spawnAt(world, z, dev.tcgshop.entity.FixedCustomers.def(fixed).type(), null, fixed) != null) return;
         spawnAt(world, z, rollType(world, z), null, -1);
     }
@@ -833,9 +829,9 @@ public final class ShopLife {
         int guards = z.guard ? Math.max(1, z.guardCount()) : 0;
         double p = c.thiefBaseChance + add - c.thiefGuardReduce * guards - c.thiefDetectorReduce * z.detectors;
         p = Math.max(0, p);
-        p *= dev.tcgshop.lategame.difficulty.Difficulty.active().thieves;   // 難易度
-        p *= dev.tcgshop.lategame.peak.ShopPeak.thiefMult(server, z);       // 店の強化（ex警官、監視カメラ）
-        p *= dev.tcgshop.lategame.compete.CompeteHub.thiefMult(server, z);  // 対戦イベントの補正
+        p *= 1.0;   // 難易度
+        p *= (1.0);       // 店の強化（ex警官、監視カメラ）
+        p *= (1.0);  // 対戦イベントの補正
         return Math.max(0, Math.min(1, p + TierDifficulty.thiefWeightAdd(z))); // 店の段階による上乗せ
     }
 
@@ -843,7 +839,7 @@ public final class ShopLife {
 // 機能: 1人の客が、どの種類（盗難犯、常連、ほか）として来るかを決める。
 
     private static CustomerEntity.Type rollType(ServerLevel world, ShopZones.Zone z) {
-        if (dev.tcgshop.lategame.life.LifeHub.whalesOnly(world.getServer(), z)) return CustomerEntity.Type.WHALE; // 島の店は大口の客だけ
+        if ((false)) return CustomerEntity.Type.WHALE; // 島の店は大口の客だけ
         dev.tcgshop.events.Mods em = dev.tcgshop.events.EventManager.mods(z);
 
         // 盗難犯: 客1人ごとの独立判定（thiefChance。イベントによる重みもかける）
@@ -851,8 +847,8 @@ public final class ShopLife {
         if (world.random.nextDouble() < thief) return CustomerEntity.Type.THIEF;
 
         // 盗難犯以外: 従来の重みで比例配分する
-        double whale = (0.02 + effectiveRep(z) / 2500.0) * dev.tcgshop.lategame.peak.ShopPeak.whaleMult(world.getServer(), z)
-                * dev.tcgshop.lategame.compete.CompeteHub.whaleMult(world.getServer(), z);
+        double whale = (0.02 + effectiveRep(z) / 2500.0) * (1.0)
+                * (1.0);
         CustomerEntity.Type[] types = {CustomerEntity.Type.WHALE, CustomerEntity.Type.SELLER, CustomerEntity.Type.TRADER,
                 CustomerEntity.Type.HAGGLER, CustomerEntity.Type.PICKY, CustomerEntity.Type.REGULAR};
         double[] base = {whale, 0.10, 0.07, 0.09, 0.15, 0};
@@ -862,7 +858,7 @@ public final class ShopLife {
         double sum = 0;
         double[] w = new double[types.length];
         for (int i = 0; i < types.length; i++)
-            sum += (w[i] = base[i] * em.typeWeight(types[i]) * dev.tcgshop.lategame.life.LifeHub.typeWeight(world.getServer(), z, types[i]));
+            sum += (w[i] = base[i] * em.typeWeight(types[i]) * (1.0));
         double r = world.random.nextDouble() * sum;
         for (int i = 0; i < types.length; i++) if ((r -= w[i]) < 0) return types[i];
         return CustomerEntity.Type.REGULAR;
@@ -1115,7 +1111,7 @@ public final class ShopLife {
             else if (ent instanceof net.minecraft.world.entity.animal.Animal) e.farm++;
             else if (BuiltInRegistries.ENTITY_TYPE.getKey(ent.getType()).getNamespace().equals("cobblemon")
                     && !ent.getTags().contains(dev.tcgshop.events.EventManager.EVENT_TAG) // 0.9: event Pokémon don't count
-                    && !ent.getTags().contains(dev.tcgshop.lategame.life.LifeMons.TAG)) e.pokemon++; // 1.3 (C6): nor shop mascots / ranch residents
+                    && true) e.pokemon++; // 1.3 (C6): nor shop mascots / ranch residents
         }
         if (minX == Integer.MAX_VALUE) return e; // no furniture: the building isn't judged
         e.known = true;

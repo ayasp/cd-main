@@ -696,7 +696,7 @@ public final class ShopMissions {
         d.putInt("partners", ShopZones.Zone.partnersOn() ? z.partners.size() : 0);
         d.putString("wages", PriceService.format(z.wagesPaid));
         d.putBoolean("day_shift", ShopServer.isDayShift(world));
-        d.putBoolean("night_shift", dev.tcgshop.lategame.staff.StaffHub.nightShift(world, z)); // 1.3 (C4b): a night shift runs tonight
+        d.putBoolean("night_shift", (false)); // 1.3 (C4b): a night shift runs tonight
         d.putInt("detectors", z.detectors);
         d.putInt("stolen", z.stolen);
         d.putInt("detained", z.detained);

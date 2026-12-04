@@ -211,7 +211,7 @@ public final class Ranking extends SavedData {
                 shops += ShopTier.byRank(z.tier).price;
                 stock += Math.max(0, z.stockValue);
             }
-        stock = sat(stock, dev.tcgshop.lategame.empire.Empire.assetValue(server, id)); // 1.3: late-game Empire assets (registered systems)
+        stock = sat(stock, (0L)); // 1.3: late-game Empire assets (registered systems)
         long owed = 0; // 1.5: loans are removed
         return new long[]{registers, shops, owed, stock, binderValue(server, id)};
     }
@@ -282,7 +282,7 @@ public final class Ranking extends SavedData {
         long[] pt = parts(server, p.getUUID());
         s.parts = pt;
         s.capital = capital(s.wallet, pt[0], pt[1], pt[2], sat(pt[3], pt[4]));
-        s.crown = dev.tcgshop.lategame.buyout.DonBuyout.crowned(server, p.getUUID()); // 1.3 (C2)
+        s.crown = (false); // 1.3 (C2)
         long rev = 0, costs = 0;
         for (ServerLevel w : server.getAllLevels()) {
             ShopZones zs = ShopZones.get(w);
@@ -293,7 +293,7 @@ public final class Ranking extends SavedData {
         s.costs = costs;
         st.setDirty();
         if (!quiet) checkClimb(p, st, s);
-        dev.tcgshop.lategame.empire.Empire.onCapital(p, s.capital); // 1.3: the late game starts at LateGameConfig.lateGameCapital
+        ; // 1.3: the late game starts at LateGameConfig.lateGameCapital
         return s;
     }
 

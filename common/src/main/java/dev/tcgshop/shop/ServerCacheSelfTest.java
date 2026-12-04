@@ -50,7 +50,7 @@ public final class ServerCacheSelfTest {
         BlockState any = TcgBlocks.PLAY_TABLE.defaultBlockState();
         DecorScore.info(any);
         check(DecorScore.infoCount() > 0, "the memo did not keep a state");
-        dev.tcgshop.lategame.peak.PeakBlocks.registerDecor(); // re-registers the configured values (as /tcgshop reload does)
+        ; // re-registers the configured values (as /tcgshop reload does)
         check(DecorScore.infoCount() == 0, "DecorScore.register did not clear the per-state memo");
         int n = 0;
         for (Block b : BuiltInRegistries.BLOCK) {
@@ -58,8 +58,7 @@ public final class ServerCacheSelfTest {
             DecorScore.StateInfo a = DecorScore.info(s), f = DecorScore.infoUncached(s);
             check(a.id.equals(f.id) && a.air == f.air && a.vanilla == f.vanilla && a.airOrVanilla == f.airOrVanilla && a.stairs == f.stairs
                     && a.playTable == f.playTable && a.secondaryPart == f.secondaryPart && a.points == f.points && a.seat == f.seat
-                    && a.doll == f.doll && a.furnitureBlock == f.furnitureBlock && a.plushBlock == f.plushBlock && a.ownDecor == f.ownDecor
-                    && a.statue == f.statue, "memoized facts differ for " + s);
+                    && a.doll == f.doll && a.furnitureBlock == f.furnitureBlock && a.plushBlock == f.plushBlock && a.ownDecor == f.ownDecor, "memoized facts differ for " + s);
             if (!f.airOrVanilla) {
                 check(f.points == DecorScore.points(f.id), "memoized points differ for " + s);
                 check(f.secondaryPart == DecorScore.isSecondaryPart(s), "memoized secondary part differs for " + s);
