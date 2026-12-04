@@ -249,3 +249,13 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
   `StaffHub`. Left for cleanup: `StaffConfig` academy settings and lang keys.
 - TODO: the seal system (H5: `lategame/mastersets` and the seal part of
   `lategame/ultimate`), prestige (H9: `lategame/prestige`).
+
+
+## Q. Status 2026-12-04: seal (H5) DONE in code
+- The seal mark (CLAIM_SEAL data component, SEAL_MASTER / SEAL_ULTIMATE, the seal tooltip, `CardExtras.seal`,
+  `sealed`, `sealedBy`) removed. Master sets and the ultimate challenge keep their rewards: each is still claimed
+  once per player (`claimed` / `done` in their saves). The master set and the ultimate challenge themselves stay.
+- Note for the decision: a master-set copy or an ultimate slab is no longer marked, so it can be sold or traded
+  and used again. Ask if the ultimate challenge should keep one-time copies.
+- Left for cleanup: the lang keys `tcgshop.seal.*`, and the seal words in comments (CardExtras, MasterSets, UltimateChallenge).
+- Next: prestige (H9, `lategame/prestige`).

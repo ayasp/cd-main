@@ -53,7 +53,7 @@ public final class UltimateChallenge implements EmpireSystem {
 
     /** A Grade 10 slab that can still count for the challenge (no ultimate seal yet). */
     static boolean usable(ItemStack st) {
-        return Grading.grade(st) >= 100 && !CardExtras.sealed(st, CardExtras.SEAL_ULTIMATE);
+        return Grading.grade(st) >= 100;
     }
 
     /** Ids of the cards the player owns a usable Grade 10 slab of. */
@@ -135,17 +135,7 @@ public final class UltimateChallenge implements EmpireSystem {
         }
         // bind the claim to the slabs: seal one usable Grade 10 slab of every top card (all present, checked just above)
         String who = p.getGameProfile().getName();
-        int sealedN = 0;
-        for (String top : tops)
-            if (CollectionService.markOwnedCopy(p, st -> usable(st) && CardInfo.id(st).toString().equals(top),
-                    st -> CardExtras.seal(st, CardExtras.SEAL_ULTIMATE, who))) sealedN++;
         CollectionService.sync(p);
-        if (sealedN < tops.size()) { // should not happen: the slabs were all there a moment ago
-            TcgShop.LOGGER.warn("[ultimate] {}: only {}/{} slabs could be sealed, no reward", who, sealedN, tops.size());
-            PhoneApps.notice(p, "error", title, "tcgshop.ultimate.missing", tops.size() - sealedN);
-            Empire.send(p);
-            return;
-        }
         if (!EmpireKit.pay(p, reward)) return;
         AtomicInteger before = new AtomicInteger();
         Empire.forEachUnlocked(server, ID, (u, o) -> { if (o.getBoolean("done")) before.incrementAndGet(); });

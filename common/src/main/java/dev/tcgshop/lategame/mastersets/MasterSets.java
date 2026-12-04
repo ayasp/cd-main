@@ -123,7 +123,7 @@ public final class MasterSets implements EmpireSystem {
     static Set<String> owned(ServerPlayer p) {
         Set<String> have = new HashSet<>();
         CollectionService.forEachOwned(p, st -> {
-            if (!CardExtras.sealed(st, CardExtras.SEAL_MASTER)) have.add(entryOf(st));
+            have.add(entryOf(st));
         });
         return have;
     }
@@ -256,20 +256,7 @@ public final class MasterSets implements EmpireSystem {
             EmpireKit.pay(p, reward); // shows the "no CobbleDollars" notice
             return;
         }
-        // bind the claim to the cards: seal one copy of every required print (all present, checked just above)
-        String who = p.getGameProfile().getName();
-        int sealedN = 0;
-        for (String e : req)
-            if (CollectionService.markOwnedCopy(p, st -> !CardExtras.sealed(st, CardExtras.SEAL_MASTER) && entryOf(st).equals(e),
-                    st -> CardExtras.seal(st, CardExtras.SEAL_MASTER, who))) sealedN++;
         CollectionService.sync(p);
-        if (sealedN < req.size()) { // should not happen: the copies were all there a moment ago
-            TcgShop.LOGGER.warn("[mastersets] {}: only {}/{} copies of {} could be sealed, no reward", who, sealedN, req.size(), set);
-            CACHE.remove(p.getUUID());
-            PhoneApps.notice(p, "error", title, "tcgshop.mastersets.incomplete", CardsKit.setName(set));
-            Empire.send(p);
-            return;
-        }
         if (!EmpireKit.pay(p, reward)) return;
         ListTag l = d.getList("claimed", Tag.TAG_STRING);
         l.add(StringTag.valueOf(set));
