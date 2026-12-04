@@ -16,8 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 1.3 (C3b items 43 and 52) the two value-changing marks a card can carry (plus the claim seal, {@link #CLAIM_SEAL}, which
- * does not change the value):
+ * 1.3 (C3b items 43 and 52) the two value-changing marks a card can carry:
  * <ul>
  *   <li>tcgshop:slab_finish = "key|mult": a premium slab finish (gold-plated, holographic, black diamond) bought in the
  *       Empire app (SlabFinishes). It belongs to the slab: cracking the slab (Grading.plain) drops it. The slab's value
@@ -38,12 +37,68 @@ public final class CardExtras {
     public static final DataComponentType<String> MISPRINT = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "misprint"),
             DataComponentType.<String>builder().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
-    /**
-     * tcgshop:claim_seal = "kind=player;kind=player": the copies a one-time collection reward was claimed with
-     * ({@link #SEAL_MASTER}: one copy of every print of a master set, MasterSets; {@link #SEAL_ULTIMATE}: the Grade 10
-     * slabs of the ultimate challenge, UltimateChallenge). A sealed copy keeps its value and can be sold or traded, but
-     * never counts for that reward again, for anyone. It belongs to the printed card: grading and cracking keep it.
-     */
+    /** Finish keys (index = config order) and their colours. */
+    public static final String[] FINISHES = {"gold", "holo", "black_diamond"};
+    public static final int[] FINISH_COLORS = {0xFFFFC233, 0xFFC98BFF, 0xFF4EE2EC};
+    /** Error types (index = config order). */
+    public static final String[] ERRORS = {"miscut", "ink_smear", "missing_holo", "off_center", "double_print", "wrong_back", "upside_down", "blank_back"};
+    public static final int ERROR_COLOR = 0xFFFF5A5A;
+
+    public static void init() {
+        // class load = registration (LateGame.init)
+    }
+
+    // ---------------------------------------------------------------- finish
+
+    /** Index of the slab's finish in {@link #FINISHES}, or -1. */
+    public static int finish(ItemStack st) {
+        String v = st.isEmpty() ? null : st.get(FINISH);
+        if (v == null) return -1;
+        String k = v.split("\\|")[0];
+        for (int i = 0; i < FINISHES.length; i++) if (FINISHES[i].equals(k)) return i;
+        return -1;
+    }
+
+    public static double finishMult(ItemStack st) {
+        return part(st.isEmpty() ? null : st.get(FINISH), 1, 1);
+    }
+
+    /** Puts a finish on a slab (replacing any other one). */
+    public static ItemStack applyFinish(ItemStack slab, int finish, double mult) {
+        slab.set(FINISH, FINISHES[Math.max(0, Math.min(FINISHES.length - 1, finish))] + "|" + String.format(Locale.ROOT, "%.4f", Math.max(1, mult)));
+        return slab;
+    }
+
+    // ---------------------------------------------------------------- misprint
+
+    /** Index of the card's error type in {@link #ERRORS}, or -1. */
+    public static int misprint(ItemStack st) {
+        String v = st.isEmpty() ? null : st.get(MISPRINT);
+        if (v == null) return -1;
+        String k = v.split("\\|")[0];
+        for (int i = 0; i < ERRORS.length; i++) if (ERRORS[i].equals(k)) return i;
+        return -1;
+    }
+
+    public static boolean isMisprint(ItemStack st) {
+        return !st.isEmpty() && st.has(MISPRINT);
+    }
+
+    public static double misprintMult(ItemStack st) {
+        return part(st.isEmpty() ? null : st.get(MISPRINT), 1, 1);
+    }
+
+    public static long misprintFlat(ItemStack st) {
+        return Math.max(0, Math.round(part(st.isEmpty() ? null : st.get(MISPRINT), 2, 0)));
+    }
+
+    /** Marks the card as an error card of that type (a copy of one card). */
+    public static ItemStack makeMisprint(ItemStack card, int type, double mult, long flat) {
+        ItemStack out = card.copyWithCount(1);
+        out.set(MISPRINT, ERRORS[Math.max(0, Math.min(ERRORS.length - 1, type))] + "|" + String.format(Locale.ROOT, "%.4f", Math.max(1, mult)) + "|" + Math.max(0, flat));
+        return out;
+    }
+
     // ---------------------------------------------------------------- shared
 
     private static double part(@Nullable String v, int idx, double def) {

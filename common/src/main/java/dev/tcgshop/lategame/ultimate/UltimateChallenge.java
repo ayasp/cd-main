@@ -32,9 +32,7 @@ import net.minecraft.world.item.ItemStack;
  * Binder or inventory, except slabs that already carry the ultimate seal. Once per player, «Claim» pays ultimateReward
  * and gives a unique, numbered Ultimate Collector's Crown (the number = how many players of the server completed it
  * before, plus one); announced with announceUltimate. The claim is bound to the slabs: one Grade 10 slab of each top
- * card gets the ultimate seal (CardExtras.CLAIM_SEAL, CollectionService.markOwnedCopy). The slabs are not taken and
- * keep their value, but a sealed slab never counts for the challenge again, for anyone, so the same slabs can't be
- * lent from player to player to claim the reward again.
+ * card is recorded as done per player. The slabs are not taken and keep their value.
  * <p>
  * Save: Empire.data(player, "ultimate") = {done, n, day}.
  */

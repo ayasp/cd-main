@@ -43,9 +43,7 @@ import net.minecraft.world.item.ItemStack;
  * <p>
  * Each master set can be claimed once per player: reward = masterRewardBase + masterRewardShare x the master set's
  * market value at that moment (one copy of each required print), into the wallet; announced with announceMasterSets.
- * The claim is bound to the cards: one copy of every required print gets the master set seal (CardExtras.CLAIM_SEAL,
- * CollectionService.markOwnedCopy). Sealed copies stay with the player, keep their value and can be sold or traded,
- * but never count for a master set again, so one set of cards can't be passed around to claim the reward again.
+ * The claim is recorded per player (claimed list), so the reward is given once per player.
  * <p>
  * Save: Empire.data(player, "mastersets") = {claimed: [set ids], earned}.
  */
