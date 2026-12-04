@@ -147,3 +147,30 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
 - Build order: `masterball-api` (`gradlew.bat build` or `:common:build :neoforge:build`), then `cd-main`
   (`gradlew.bat :neoforge:build`). Gradle caches may need `gradlew.bat --stop` and deleting
   `%USERPROFILE%\.gradle\caches\fabric-loom` if a build is interrupted.
+
+
+## I. Decisions made 2026-12-04 (apply these)
+
+- **H2 collector theft**: the thief can still steal from the Wandering Collector. The collector does not fight back and
+  does not hunt. The fine is paid by the thief: `shop reputation x 1,000円`. Remove `CollectorHunt` first.
+- **H8 mansion key**: remove the Mansion key and the mansion house (`luxury/house/`, `MansionService`,
+  `MansionState`, `MansionDesign`, the key item, its shop listing and its renderer and screen parts).
+- **Statues and halls are removed too** (the Luxury statues in `luxury/`, and the Customer's Hall in
+  `lategame/hall/`). Removing the hall also removes its arrival rules from `ShopLife` (the hall
+  arrivals: `viaHall`, `hallWaitingCount`, `HALL_WAIT`, and `CustomersHall.arrivalMult`), and the statue
+  bonuses in `ShopLife` and `DecorScore`.
+- **Titles (H11)**: remove the title feature completely (`collection/Titles`, its display in the binder, the
+  player name, the phone and the pack opening, its lang keys and its config).
+- **Achievements**: not a gameplay feature any more. They are kept only as phone message texts (subject = name,
+  body = description). Remove the achievement reward (`achievementReward`), the claim on open, and the saved
+  achievement record (`Achievements` as a SavedData). The message is sent once per achievement; the "once" record
+  can stay as a plain set in the save if needed for that.
+- **Loans (H3)**, **Don Cobbledome rivalry (H4)**: unchanged from the plan (remove completely).
+
+## J. Removal work order (current plan)
+1. Titles (H11) and achievement rewards (I, Achievements)
+2. Collector hunt and the new collector theft rule (H2)
+3. Mansion key and mansion house (H8), statues and halls (I)
+4. Loans (H3), Don rivalry (H4)
+5. Seal (H5), delivery drones (H6), staff academy (H7), prestige (H9)
+6. Empire (H10), world generation (H12), then the leftover lang keys and items
