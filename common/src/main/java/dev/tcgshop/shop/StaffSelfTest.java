@@ -105,8 +105,8 @@ public final class StaffSelfTest {
         // tips: never more than the cap, whatever the multipliers
         if (TipLedger.cap(10_000_000) > 50_000 || TipLedger.cap(-5) != 0 || TipLedger.cap(1234) != Math.min(1234, EconomyConfig.INSTANCE.maxTipPerCustomer))
             throw new IllegalStateException("tip cap");
-        // theft risk: the lower the reputation, the higher (with the default influence)
-        if (EconomyConfig.INSTANCE.theftRepInfluence > 0) {
+        // theft risk: the lower the reputation, the higher (reputation bands in ShopLife.thiefChance)
+        {
             ShopZones.Zone t = new ShopZones.Zone(UUID.randomUUID(), UUID.randomUUID(), "selftest", BlockPos.ZERO, ShopTier.STONE.rank());
             t.reputation = 10;
             double low = ShopLife.theftChance(null, t);
