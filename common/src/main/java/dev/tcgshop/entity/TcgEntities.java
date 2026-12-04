@@ -64,11 +64,7 @@ public final class TcgEntities {
             EntityType.Builder.of(WanderingDuelistEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
                     .build("wandering_duelist"));
 
-    // 1.1 NPC update: the Mayor (npc/TaxOffice) and the CREATive Engineer (only with Create)
-    public static final EntityType<MayorEntity> MAYOR = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "mayor"),
-            EntityType.Builder.of(MayorEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
-                    .build("mayor"));
+    // 1.1 NPC update: the CREATive Engineer (only with Create)
     public static final EntityType<EngineerEntity> ENGINEER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "engineer"),
             EntityType.Builder.of(EngineerEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
@@ -115,7 +111,6 @@ public final class TcgEntities {
         Platform.INSTANCE.entityAttributes(UNIQUE_COLLECTOR, UniqueCollectorEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(RIVAL, RivalTaunterEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(WANDERING_DUELIST, WanderingDuelistEntity.createAttributes());
-        Platform.INSTANCE.entityAttributes(MAYOR, MayorEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(ENGINEER, EngineerEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(JANITOR, JanitorEntity.createAttributes()); // 1.2
         Platform.INSTANCE.entityAttributes(LATE_STAFF, dev.tcgshop.lategame.staff.LateStaffEntity.createAttributes()); // 1.3 (C4b)

@@ -40,7 +40,6 @@ public class TcgShopClient {
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.UNIQUE_COLLECTOR, dev.tcgshop.client.render.TcgNpcRenderer::new);
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.RIVAL, dev.tcgshop.client.render.TcgNpcRenderer::new);
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.WANDERING_DUELIST, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.0 Wandering Duelist
-        ClientPlatform.INSTANCE.entityRenderer(TcgEntities.MAYOR, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.1 Mayor (taxes)
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.ENGINEER, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.1 CREATive Engineer
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.JANITOR, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.2 janitor
         dev.tcgshop.client.ShopClient.init();
@@ -108,7 +107,6 @@ public class TcgShopClient {
                         Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.RegisterScreen(p.data().getUUID("zone"), false, null));
                 }
                 case "black_market" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.BlackMarketScreen(p.data()));
-                case "mayor" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.MayorScreen(p.data())); // 1.1 taxes
                 case "engineer" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.EngineerScreen(p.data())); // 1.1 CREATive Engineer
                 case "binder_market" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.BinderMarketScreen(p.data()));
                 case "binder_market_update" -> {

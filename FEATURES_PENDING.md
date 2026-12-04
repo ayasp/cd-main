@@ -90,7 +90,7 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
 
 ## H. Added 2026-12-04 (remove these too)
 
-### H1. NPCs and the tax / mayor systems
+### H1. NPCs and the tax / mayor systems — DONE in code (2026-12-04). Left: lang keys `tcgshop.mayor.*` / `tax*` in en_us, es_es, ja_jp (delete them), and the NpcConfig comment lines.
 - Tax office: `npc/TaxOffice`
 - Mayor: `entity/MayorEntity`, and `compat/MayorBattle`
 

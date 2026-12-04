@@ -147,7 +147,6 @@ public class TcgShop {
                 case "duelist" -> { // 1.0 Wandering Duelist: stakes window answer
                     if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.WanderingDuelistEntity d) d.answer(pl, p.data().getString("action"));
                 }
-                case "mayor" -> dev.tcgshop.npc.TaxOffice.answer(pl, p.data()); // 1.1: pay or refuse the Mayor's taxes
                 case "black_market" -> {
                     if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.BlackMarketEntity m && p.data().hasUUID("mon"))
                         m.trade(pl, p.data().getUUID("mon"));
@@ -170,8 +169,6 @@ public class TcgShop {
         dev.tcgshop.shop.PackLock.register();
         dev.tcgshop.shop.ChestLoot.register();
         dev.tcgshop.compat.NpcPokemonDuel.register();
-        dev.tcgshop.npc.TaxOffice.register(); // 1.1: Mayor + taxes (config/tcgshop-npcs.json)
-        dev.tcgshop.compat.MayorBattle.register(); // 1.1: the Mayor's real Cobblemon trainer battle
         dev.tcgshop.entity.CollectorHunt.register(); // 1.1: robbed collectors follow thieves who teleport
         // TCG competitive mode
         dev.tcgshop.ptcg.PtcgDuels.register();
@@ -484,8 +481,6 @@ public class TcgShop {
                             return 1;
                         }))
                         .then(dev.tcgshop.luxury.house.MansionService.debugNode()) // 0.9.5: /tcgshop debug mansion [force|dry]
-                        .then(dev.tcgshop.npc.NpcSelfTest.debugMayor()) // 1.1: /tcgshop debug mayor (your taxes fall due now)
-                        .then(dev.tcgshop.npc.NpcSelfTest.debugEngineer()) // 1.1: /tcgshop debug engineer (needs Create)
                         .then(Commands.literal("selftest").executes(ctx -> {
                             // creates shop entities and blocks in the Overworld and logs any error
                             var world = ctx.getSource().getServer().overworld();
@@ -793,7 +788,6 @@ public class TcgShop {
                                         case "halls" -> dev.tcgshop.lategame.hall.HallSelfTest.run(world, base); // 1.4.0 (H): both hall types, 4 halls per shop, registry v1 -> v2, arrivals
                                         case "lighting" -> LOGGER.info("[selftest] lighting: {}", // 1.4.0 F7: 30 ceiling lamps + 10 lighting forms
                                                 dev.tcgshop.shop.LightingBlocks.selfTest(world, base.offset(12, 24, 0)));
-                                        case "npcs" -> dev.tcgshop.npc.NpcSelfTest.run(world, base); // 1.1: Mayor taxes, collector hunt + trades, Engineer
                                         case "phone_systems" -> dev.tcgshop.phone.PhoneSystemsSelfTest.run(world, base); // 1.1 group E: G10 prices, ranking, Diamond loan, set reward, markup, gloves, binders, tables, events, sounds
                                         case "pack_spectate" -> dev.tcgshop.social.SocialSelfTest.spectators(); // 1.2 group D: read-only spectators
                                         case "tournaments" -> dev.tcgshop.social.SocialSelfTest.tournaments(world); // 1.2 group D: fees, escrow, brackets

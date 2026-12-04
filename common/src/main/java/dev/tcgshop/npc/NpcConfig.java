@@ -13,8 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * config/tcgshop-npcs.json (1.1, NPC update): the Mayor and his taxes (npc/TaxOffice, entity/MayorEntity,
- * compat/MayorBattle), the robbed collector's hunting AI (entity/CollectorHunt), collector trades by phone tier
+ * config/tcgshop-npcs.json (1.1, NPC update): the robbed collector's hunting AI (entity/CollectorHunt), collector trades by phone tier
  * (entity/TraderEntity) and the CREATive Engineer (entity/EngineerEntity, npc/EngineerGoods).
  * Applied with /tcgshop reload. {@link #version} marks migrations of changed defaults (a value an admin changed is kept).
  */
@@ -32,27 +31,6 @@ public class NpcConfig {
     public Map<String, String> _help = new LinkedHashMap<>();
     /** Migration marker (absent in a fresh file = 0, then raised to {@link #VERSION}). */
     public int version = 0;
-
-    // ---- Mayor and taxes
-    public boolean taxEnabled = true;
-    /** First shop tier (ShopTier key) whose owner pays taxes. */
-    public String taxMinTier = "iron";
-    /** Minecraft days between two tax visits. */
-    public int taxIntervalDays = 30;
-    /** Share of the revenue earned since the last visit, at the first taxed tier, and how much it grows per tier above it (capped). */
-    public double taxIncomeRate = 0.04, taxIncomeRatePerTier = 0.005, taxIncomeRateMax = 0.10;
-    /** Property part: this fraction of the price of every shop core you own (Iron 110,000 -> 1,100). */
-    public double taxPropertyRate = 0.01;
-    public long taxMinimum = 2_000, taxMaximum = 5_000_000;
-    /** Days the Mayor waits for an answer; after that he collects by force with taxLateFee on top (or a card if you can't pay). */
-    public int taxGraceDays = 3;
-    public double taxLateFee = 0.25;
-    /** His team's level: your best Pokémon's level + this, clamped to the range. */
-    public int mayorTeamLevelBonus = 3, mayorTeamMinLevel = 30, mayorTeamMaxLevel = 100;
-    /** Cobblemon's StrongBattleAI skill (0-5). */
-    public int mayorAiSkill = 5;
-    /** Walking this far from the Mayor during the battle counts as walking away (loss). */
-    public int mayorWalkAwayBlocks = 32;
 
     // ---- robbed collector (hunting AI)
     public boolean collectorBreakBlocks = true, collectorPlaceBlocks = true;
@@ -118,21 +96,6 @@ public class NpcConfig {
     }
 
     void sanitize() {
-        if (taxMinTier == null || dev.tcgshop.shop.ShopTier.byKey(taxMinTier) == null) taxMinTier = "iron";
-        taxIntervalDays = Math.max(1, Math.min(365, taxIntervalDays));
-        taxIncomeRate = clamp(taxIncomeRate, 0, 0.5);
-        taxIncomeRatePerTier = clamp(taxIncomeRatePerTier, 0, 0.1);
-        taxIncomeRateMax = clamp(taxIncomeRateMax, taxIncomeRate, 0.5);
-        taxPropertyRate = clamp(taxPropertyRate, 0, 0.2);
-        taxMinimum = Math.max(0, taxMinimum);
-        taxMaximum = Math.max(taxMinimum, taxMaximum);
-        taxGraceDays = Math.max(1, Math.min(30, taxGraceDays));
-        taxLateFee = clamp(taxLateFee, 0, 2);
-        mayorTeamLevelBonus = Math.max(-50, Math.min(50, mayorTeamLevelBonus));
-        mayorTeamMinLevel = Math.max(1, Math.min(100, mayorTeamMinLevel));
-        mayorTeamMaxLevel = Math.max(mayorTeamMinLevel, Math.min(100, mayorTeamMaxLevel));
-        mayorAiSkill = Math.max(0, Math.min(5, mayorAiSkill));
-        mayorWalkAwayBlocks = Math.max(12, Math.min(128, mayorWalkAwayBlocks));
         collectorMaxBlockEdits = Math.max(0, Math.min(512, collectorMaxBlockEdits));
         collectorMaxHardness = clamp(collectorMaxHardness, 0, 49);
         collectorTeleportDistance = Math.max(8, Math.min(48, collectorTeleportDistance));
@@ -154,8 +117,6 @@ public class NpcConfig {
 
     private void fillHelp() {
         _help.clear();
-        _help.put("tax*", "From taxMinTier (iron) a Mayor visits shop owners every taxIntervalDays Minecraft days. Tax = taxPropertyRate of your shop cores' value + an income share of the revenue earned since his last visit (taxIncomeRate at the first taxed tier, +taxIncomeRatePerTier per tier above, up to taxIncomeRateMax), clamped to taxMinimum..taxMaximum. Pay = left alone until the next visit. Refuse = a Cobblemon battle against his competitive team; lose, forfeit or walk away and he takes one random card from your binder. Ignored for taxGraceDays: he collects by force with taxLateFee on top (a card if you can't pay).");
-        _help.put("mayor*", "His team's level is your best Pokémon's level + mayorTeamLevelBonus, clamped to mayorTeamMinLevel..mayorTeamMaxLevel; mayorAiSkill is Cobblemon's battle AI skill (0-5); going mayorWalkAwayBlocks away from him mid-battle is walking away.");
         _help.put("collector*", "A robbed Wandering Collector hunts you: he breaks blocks in his way (never shop blocks, bedrock, containers or block entities; hardness up to collectorMaxHardness; needs the mobGriefing gamerule) and places blocks to climb, at most collectorMaxBlockEdits per hunt, and puts everything back afterwards (collectorRestoreBlocks). He flies after you with an elytra and reappears about collectorTeleportDistance blocks from you when you teleport (collectorTeleportFollows times per hunt). A boss bar shows his health.");
         _help.put("collector*PerTier", "Per phone tier (Basic..MasterBall Edition): how many of your cards fit in one collector trade, how many of his cards you can take in one trade, trades per visit, and charisma talks per visit (to talk him into a deal that is slightly below his acceptance threshold).");
         _help.put("engineer*", "CREATive Engineer (only with Create installed): every half day one online player is picked: engineerChance if they own a shop or stand near a village, engineerWanderChance for anyone else; he stays engineerStayTicks. engineerBasic: id -> price per stack of 64; engineerMachines: id -> price each. Unknown ids are skipped.");
