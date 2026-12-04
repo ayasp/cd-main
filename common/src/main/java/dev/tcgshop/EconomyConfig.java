@@ -182,6 +182,8 @@ public class EconomyConfig {
     /** Announce all of the mod's advancements in chat (not just challenges). */
     /** 1.5: reward (円) of a completed shop mission, paid when its message is opened. 0 = none. */
     public long missionReward = 1_000;
+    /** 1.5: fine for stealing from the Wandering Collector: the thief's shop reputation x this (円). */
+    public long collectorFinePerRep = 1_000;
     /** 実績の報酬（円）。実績は電話のメッセージで届き、そのメッセージを開くと1回だけ付与される。0 = 報酬なし。 */
     public long achievementReward = 1_000;
 

@@ -201,6 +201,11 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
   `PlayerEntityRendererMixin` (player title label), `TcgNpcRenderer`, `GeneralBinderScreen` (titles list),
   `PhoneScreen`, `BinderServer`, `CollectionService`, `NpcIdentity`, `TcgShop` (species reload and broadcast),
   `PackOpener`, `SealedCases`, `ErrorPacks` (`creditPulls` calls), `ClientCollection.playerTitles`, lang keys.
+- Status 2026-12-04: (2) DONE in code: collector hunt AI removed (CollectorHunt deleted, TraderEntity hunt paths removed),
+  stealing gives a normal card and the fine (shop reputation x collectorFinePerRep, paid as far as the balance goes, no debt),
+  shop reputation loses collectorTheftRepLoss. Left for a cleanup pass: unused `robber` / bossBar fields in TraderEntity,
+  the NpcConfig and EconomyConfig collector settings (collectorBreakBlocks, collectorRobbedHealth, collectorHuntVersion...),
+  and the lang keys tcgshop.collector_hunt.* / collector_theft.hot / tooltip.
 - Status: (1) stolen-card checks REMOVED from all call sites (done). Left: the unused stolen-card methods in
   `entity/CollectorTheft` (refuseHot, isHot, isStolen, sayHot) and the lang key `tcgshop.collector_theft.hot` /
   `.tooltip`: delete with step (2). Next: (2) collector hunt removal and the new fine, (3) titles.

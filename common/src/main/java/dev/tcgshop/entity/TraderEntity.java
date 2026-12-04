@@ -69,18 +69,13 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
     /** Id of the card that was stolen from him (for messages; saved with him). */
     private String stolenCard = "";
     /** Ticks hunting / ticks with the thief out of reach / ticks left before leaving (-1 = not leaving). */
-    int huntTicks, awayTicks, leaveTicks = -1;
     // ---- 1.1: visiting a shop (TcgEntities.shopCollectorSpawner). Null = a normal wandering visit.
     /** Core of the shop he came to see: he walks there and lingers around it (restrictTo). */
     @org.jetbrains.annotations.Nullable private net.minecraft.core.BlockPos shopHome;
     /** That shop's zone id: if it closes, goes dormant or disappears he stops lingering and wanders as usual. */
     @org.jetbrains.annotations.Nullable private UUID shopZone;
-    // ---- 1.1: hunting AI (entity/CollectorHunt): blocks he changed (put back later), teleports followed, arrival pause, flight
-    final List<CollectorHunt.Edit> huntEdits = new ArrayList<>();
     int followsUsed, stunTicks;
     /** Blocks broken + placed in this hunt (the collectorMaxBlockEdits budget; restores after a teleport don't reset it). */
-    int editsMade;
-    private boolean huntFlying;
     /** 1.1: his health bar while he hunts (shown to the players tracking him). */
     private final net.minecraft.server.level.ServerBossEvent bossBar = new net.minecraft.server.level.ServerBossEvent(Component.empty(),
             net.minecraft.world.BossEvent.BossBarColor.RED, net.minecraft.world.BossEvent.BossBarOverlay.NOTCHED_10);
@@ -122,10 +117,8 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
         robber = thief;
         stolenCard = cardId == null ? "" : cardId;
         endShopVisit(); // 1.1: a restriction would stop his chase (MeleeAttackGoal stays inside it)
-        huntTicks = 0;
         awayTicks = 0;
         leaveTicks = -1;
-        xpReward = CollectorTheft.ROBBED_XP;
         entityData.set(ROBBED, true);
     }
 
@@ -141,8 +134,6 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
         // 1.1: opens wooden doors only while visiting a shop (doors(true) in visitShop); otherwise his paths never use doors
         goalSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.OpenDoorGoal(this, true));
         // 1.0 beta 3: once robbed he chases the thief (CollectorTheft sets the target) and hits hard.
-        // 1.1: his own hunting AI (CollectorHunt): digs, builds, flies with an elytra
-        goalSelector.addGoal(2, new CollectorHunt.HuntGoal(this));
         // 1.1: visiting a shop he first walks to it, then strolls inside his restriction around the core
         goalSelector.addGoal(4, new net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal(this, 0.6) {
             @Override
@@ -303,7 +294,6 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (isRobbed()) { // 1.0 beta 3: no more business once robbed
-            if (player instanceof ServerPlayer sp) CollectorTheft.robbedInteract(this, sp);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         if (player instanceof ServerPlayer sp) {
@@ -487,7 +477,6 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
         }
         updateBossBar();
         if (robber != null) { // 1.0 beta 3: hunting the thief (his normal stay does not run out meanwhile)
-            CollectorTheft.huntTick(this);
             return;
         }
         if (shopZone != null && tickCount % 100 == 0 && level() instanceof net.minecraft.server.level.ServerLevel sw) { // 1.1
@@ -530,37 +519,11 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
     @org.jetbrains.annotations.Nullable public net.minecraft.core.BlockPos shopHome() { return shopHome; }
     @org.jetbrains.annotations.Nullable public UUID shopZone() { return shopZone; }
 
-    // ------------------------------------------------------------------ 1.1: hunting extras (CollectorHunt)
-
-    public boolean isHuntFlying() { return huntFlying; }
 
     /** Starts / ends the elytra flight (the elytra stays on while he hunts, so you see it coming). */
-    void setHuntFlying(boolean on) {
-        if (on == huntFlying) return;
-        huntFlying = on;
-        if (on) {
-            CollectorHunt.equipElytra(this, true);
-            getNavigation().stop();
-            setDeltaMovement(getDeltaMovement().add(0, 0.6, 0));
-            playSound(SoundEvents.ARMOR_EQUIP_ELYTRA.value(), 1f, 1f);
-        }
-        setNoGravity(on);
-        setSharedFlag(7, on); // the fall-flying pose
-        fallDistance = 0;
-    }
 
     @Override
     public void travel(net.minecraft.world.phys.Vec3 input) {
-        if (huntFlying && !level().isClientSide) { // steered by CollectorHunt.HuntGoal, no vanilla elytra physics
-            // vanilla clears the fall-flying flag every tick he is not airborne with a usable elytra (aiStep runs that
-            // before travel): keep both, so clients draw the elytra and the gliding pose for the whole flight
-            CollectorHunt.equipElytra(this, true);
-            setSharedFlag(7, true);
-            move(net.minecraft.world.entity.MoverType.SELF, getDeltaMovement());
-            setDeltaMovement(getDeltaMovement().scale(0.96));
-            fallDistance = 0;
-            return;
-        }
         super.travel(input);
     }
 
@@ -587,7 +550,6 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
     @Override
     public void remove(RemovalReason reason) {
         // killed or gone for good: his blocks go back (an unloaded chunk keeps them for later; a teleport already put them back)
-        if (!level().isClientSide && (reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED)) CollectorHunt.restore(this);
         bossBar.removeAllPlayers();
         super.remove(reason);
     }
@@ -623,17 +585,12 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
         nbt.putString("NpcTitle", npcTitle());
         nbt.putInt("NpcSkin", npcSkin());
         if (robber != null) { // 1.0 beta 3 (new keys; absent in older saves = never robbed)
-            nbt.putUUID("Robber", robber);
             nbt.putString("StolenCard", stolenCard);
-            nbt.putInt("HuntTicks", huntTicks);
             nbt.putInt("AwayTicks", awayTicks);
             nbt.putInt("LeaveTicks", leaveTicks);
             nbt.putInt("Follows", followsUsed);
             nbt.putInt("Stun", stunTicks);
-            nbt.putInt("HuntEditCount", editsMade);
         }
-        if (huntFlying) nbt.putBoolean("HuntFlying", true);
-        if (!huntEdits.isEmpty()) nbt.put("HuntEdits", CollectorHunt.saveEdits(huntEdits));
         if (shopHome != null && shopZone != null) { // 1.1 (new keys; absent = a normal wandering visit)
             nbt.putLong("ShopHome", shopHome.asLong());
             nbt.putUUID("ShopZone", shopZone);
@@ -664,28 +621,8 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
         if (nbt.contains("Life")) lifeTicks = nbt.getInt("Life");
         entityData.set(TITLE, nbt.getString("NpcTitle"));
         entityData.set(SKIN, nbt.contains("NpcSkin") ? nbt.getInt("NpcSkin") : 1);
-        if (nbt.hasUUID("Robber")) {
-            robber = nbt.getUUID("Robber");
-            stolenCard = nbt.getString("StolenCard");
-            huntTicks = nbt.getInt("HuntTicks");
-            awayTicks = nbt.getInt("AwayTicks");
-            leaveTicks = nbt.contains("LeaveTicks") ? nbt.getInt("LeaveTicks") : -1;
-            followsUsed = nbt.getInt("Follows");
-            stunTicks = nbt.getInt("Stun");
-            editsMade = nbt.getInt("HuntEditCount");
-            entityData.set(ROBBED, true);
-            xpReward = CollectorTheft.ROBBED_XP;
-        }
         // the flight state is saved with him: vanilla keeps NoGravity, so a collector saved mid-flight would otherwise
         // reload hovering with gravity off for good (older saves without the key: on the ground)
-        boolean fly = nbt.getBoolean("HuntFlying");
-        if (fly || robber != null) {
-            huntFlying = fly;
-            setNoGravity(fly);
-            if (!fly) setSharedFlag(7, false);
-        }
-        if (nbt.contains("HuntEdits")) CollectorHunt.loadEdits(level(), nbt.getList("HuntEdits", 10), huntEdits);
-        else huntEdits.clear();
         if (nbt.contains("ShopHome") && nbt.hasUUID("ShopZone") && robber == null) {
             shopHome = net.minecraft.core.BlockPos.of(nbt.getLong("ShopHome"));
             shopZone = nbt.getUUID("ShopZone");

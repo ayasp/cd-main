@@ -15190,5 +15190,6 @@
   "tcgshop.mansion.rebuild.err_expired": "No hay ninguna reconstrucción esperando confirmación; usa antes /tcgshop mansion rebuild.",
   "tcgshop.mansion.legendary_arrived_old": "✦ ¡Un Pokémon legendario se ha mudado a tu Mansión MasterBall: %s! Vive en el jardín; reconstruye la finca para darle un santuario.",
   "tcgshop.achievement.reward": "Recompensa: %s",
-  "tcgshop.achievement.claimed": "Recompensa recibida"
+  "tcgshop.achievement.claimed": "Recompensa recibida",
+  "tcgshop.collector_theft.fine": "Multa pagada: %s de %s"
 }

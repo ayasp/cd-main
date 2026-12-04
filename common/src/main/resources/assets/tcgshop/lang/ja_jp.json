@@ -15350,5 +15350,6 @@
   "tcgshop.lstaff.say.caught.5": "%s、シリアルの箱にだってもっと良い偽物がありますよ。出ていってください。",
   "tcgshop.sponsor.err.busy": "対戦中やリーグの待機列にいる間は、賭け金をロックしています（操作できません）。",
   "tcgshop.achievement.reward": "報酬: %s",
-  "tcgshop.achievement.claimed": "報酬は受け取り済み"
+  "tcgshop.achievement.claimed": "報酬は受け取り済み",
+  "tcgshop.collector_theft.fine": "罰金: %s / %s を支払い"
 }

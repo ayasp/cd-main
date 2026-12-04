@@ -169,7 +169,6 @@ public class TcgShop {
         dev.tcgshop.shop.PackLock.register();
         dev.tcgshop.shop.ChestLoot.register();
         dev.tcgshop.compat.NpcPokemonDuel.register();
-        dev.tcgshop.entity.CollectorHunt.register(); // 1.1: robbed collectors follow thieves who teleport
         // TCG competitive mode
         dev.tcgshop.ptcg.PtcgDuels.register();
         dev.tcgshop.ptcg.PlayTables.register(); // 1.0: chairs requirement, customer challenges and exhibitions
