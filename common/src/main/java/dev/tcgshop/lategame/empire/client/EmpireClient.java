@@ -30,11 +30,9 @@ public final class EmpireClient {
         registerPanel("franchises", dev.tcgshop.lategame.franchise.client.FranchisePanel::new);
         registerPanel("buyout", dev.tcgshop.lategame.buyout.client.BuyoutPanel::new);
         registerPanel("vending", dev.tcgshop.lategame.vending.client.VendingPanel::new);
-        registerPanel("contracts", dev.tcgshop.lategame.contracts.client.ContractsPanel::new);
         registerPanel("nobles", dev.tcgshop.lategame.nobility.client.NoblePanel::new);
         registerPanel("milestones", dev.tcgshop.lategame.milestones.client.MilestonesPanel::new);
         // 1.3 (C3 items 6-9)
-        registerPanel("auctions", dev.tcgshop.lategame.auction.client.AuctionPanel::new);
         registerPanel("gradinglab", dev.tcgshop.lategame.labs.client.GradingLabPanel::new);
         registerPanel("restorelab", dev.tcgshop.lategame.labs.client.RestorationLabPanel::new);
         registerPanel("museum", dev.tcgshop.lategame.museum.client.MuseumPanel::new);
@@ -42,15 +40,12 @@ public final class EmpireClient {
         registerPanel("cases", dev.tcgshop.lategame.cases.client.CasesPanel::new);
         registerPanel("mastersets", dev.tcgshop.lategame.mastersets.client.MasterSetsPanel::new);
         registerPanel("popbounty", dev.tcgshop.lategame.bounty.client.PopBountyPanel::new);
-        registerPanel("finishes", dev.tcgshop.lategame.finish.client.FinishesPanel::new);
         registerPanel("walloffame", dev.tcgshop.lategame.walloffame.client.WallOfFamePanel::new);
         registerPanel("errorpacks", dev.tcgshop.lategame.misprint.client.ErrorPacksPanel::new);
         registerPanel("bounties", dev.tcgshop.lategame.bounty.client.BountyPanel::new);
         registerPanel("ultimate", dev.tcgshop.lategame.ultimate.client.UltimatePanel::new);
         // 1.3 (C4a items 13-18, 40, 45)
         registerPanel("elite", dev.tcgshop.lategame.elite.client.ElitePanel::new);
-        registerPanel("marketing", dev.tcgshop.lategame.marketing.client.MarketingPanel::new);
-        registerPanel("prosecurity", dev.tcgshop.lategame.prosecurity.client.ProSecurityPanel::new);
         registerPanel("luxury", dev.tcgshop.lategame.luxury.client.LuxuryPanel::new);
         registerPanel("viplounge", dev.tcgshop.lategame.vip.client.VipPanel::new);
         registerPanel("halloffame", dev.tcgshop.lategame.halloffame.client.HallOfFamePanel::new);

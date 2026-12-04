@@ -70,20 +70,16 @@ public final class LateGame {
         Empire.register(new dev.tcgshop.lategame.franchise.Franchises());
         Empire.register(new dev.tcgshop.lategame.buyout.DonBuyout());
         Empire.register(new dev.tcgshop.lategame.vending.VendingMachines());
-        Empire.register(new dev.tcgshop.lategame.contracts.Contracts());
         Empire.register(new dev.tcgshop.lategame.nobility.NobleTitles());
         Empire.register(new dev.tcgshop.lategame.milestones.Milestones());
         dev.tcgshop.lategame.franchise.Franchises.register();
         dev.tcgshop.lategame.vending.VendingMachines.register();
-        dev.tcgshop.lategame.contracts.Contracts.register();
         dev.tcgshop.lategame.nobility.NobleTitles.register();
         // 1.3 (C3 items 6-9) collecting: grail auction house, your own grading company, restoration lab, card museum
         // (money values: config/tcgshop-collectors.json)
-        Empire.register(new dev.tcgshop.lategame.auction.GrailAuctions());
         Empire.register(new dev.tcgshop.lategame.labs.GradingLab());
         Empire.register(new dev.tcgshop.lategame.labs.RestorationLab());
         Empire.register(new dev.tcgshop.lategame.museum.CardMuseum());
-        dev.tcgshop.lategame.auction.GrailAuctions.register();
         dev.tcgshop.lategame.labs.GradingLab.register();
         dev.tcgshop.lategame.labs.RestorationLab.register();
         dev.tcgshop.lategame.museum.CardMuseum.register();
@@ -93,7 +89,6 @@ public final class LateGame {
         Empire.register(new dev.tcgshop.lategame.cases.SealedCases());
         Empire.register(new dev.tcgshop.lategame.mastersets.MasterSets());
         Empire.register(new dev.tcgshop.lategame.bounty.PopBounties());
-        Empire.register(new dev.tcgshop.lategame.finish.SlabFinishes());
         Empire.register(new dev.tcgshop.lategame.walloffame.WallOfFame());
         Empire.register(new dev.tcgshop.lategame.misprint.ErrorPacks());
         Empire.register(new dev.tcgshop.lategame.bounty.BountyBoard());
@@ -105,8 +100,6 @@ public final class LateGame {
         // 1.3 (C4a items 13-18, 40, 45) shop at its peak: elite staff, marketing campaigns, pro security, luxury themes,
         // VIP lounge, Hall of Fame statue, giant card statues, celebrations (money values: config/tcgshop-peak.json)
         Empire.register(new dev.tcgshop.lategame.elite.EliteStaff());
-        Empire.register(new dev.tcgshop.lategame.marketing.Marketing());
-        Empire.register(new dev.tcgshop.lategame.prosecurity.ProSecurity());
         Empire.register(new dev.tcgshop.lategame.luxury.LuxuryThemes());
         Empire.register(new dev.tcgshop.lategame.vip.VipLounge());
         Empire.register(new dev.tcgshop.lategame.halloffame.HallOfFame());
