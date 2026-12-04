@@ -8,13 +8,7 @@ import dev.tcgshop.entity.CustomerEntity;
 import dev.tcgshop.events.VisitorSpec;
 import dev.tcgshop.lategame.EmpireKit;
 import dev.tcgshop.lategame.arena.CobbledomeArena;
-import dev.tcgshop.lategame.celebrity.Celebrities;
-import dev.tcgshop.lategame.convention.Conventions;
-import dev.tcgshop.lategame.gangwar.GangWars;
-import dev.tcgshop.lategame.league.OfficialLeagues;
 import dev.tcgshop.lategame.peak.ShopPeak;
-import dev.tcgshop.lategame.sponsor.SponsoredPvp;
-import dev.tcgshop.lategame.worlds.WorldChampionship;
 import dev.tcgshop.phone.PhoneApps;
 import dev.tcgshop.phone.Ranking;
 import dev.tcgshop.pricing.PriceService;
@@ -56,10 +50,6 @@ public final class CompeteHub {
             if (s.getTickCount() % 200 == 113) process(s);
         });
         PlayerEvents.JOIN.register(p -> p.server.execute(() -> deliver(p)));
-        PtcgDuels.addListener(e -> {
-            OfficialLeagues.onMatch(e);
-            SponsoredPvp.onMatch(e);
-        });
     }
 
     @Nullable
@@ -86,36 +76,24 @@ public final class CompeteHub {
 
     /** Customer arrival multiplier of a shop: convention, celebrity visit, price war (Don Cobbledome) and your ad blitz. */
     public static double arrivalMult(ServerLevel world, ShopZones.Zone z) {
-        MinecraftServer s = world.getServer();
-        double m = 1; // 1.5: the rivalry with Don Cobbledome is removed
-        CompeteState.ZoneCompete zc = CompeteState.get(s).peek(z.id);
-        if (zc == null) return m;
-        return m * Conventions.arrivalMult(s, zc) * Celebrities.arrivalMult(s, zc);
+        return 1; // Empire systems (conventions, celebrity visits) removed
     }
 
     /** Whale weight multiplier of a shop (celebrity visit). */
     public static double whaleMult(@Nullable MinecraftServer s, @Nullable ShopZones.Zone z) {
-        if (s == null || z == null) return 1;
-        CompeteState.ZoneCompete zc = CompeteState.get(s).peek(z.id);
-        return zc == null ? 1 : Celebrities.whaleMult(s, zc);
+        return 1; // celebrity visits removed
     }
 
     /** Thief weight multiplier of a shop (the gang of gang wars). */
     public static double thiefMult(@Nullable MinecraftServer s, @Nullable ShopZones.Zone z) {
-        if (s == null || z == null) return 1;
-        return GangWars.thiefMult(s, z.owner);
+        return 1; // gang wars removed
     }
 
     /** Reputation factors of a shop: puts them into factors and returns their sum. */
     public static int repFactors(ServerLevel world, ShopZones.Zone z, Map<String, Integer> factors) {
         MinecraftServer s = world.getServer();
         int sum = 0;
-        sum += put(factors, "league", OfficialLeagues.repBonus(s, z.owner));
-        sum += put(factors, "sponsor", SponsoredPvp.repBonus(s, z.owner));
         sum += put(factors, "arena", CobbledomeArena.repBonus(s, z.owner));
-        sum += put(factors, "worlds", WorldChampionship.repBonus(s, z.owner));
-        CompeteState.ZoneCompete zc = CompeteState.get(s).peek(z.id);
-        if (zc != null) sum += put(factors, "celebrity", Celebrities.repBonus(s, zc));
         return sum;
     }
 
@@ -126,12 +104,12 @@ public final class CompeteHub {
 
     /** A thief escaped from that shop with goods worth value (market, minus what the theft insurance already covered). */
     public static void onThiefEscaped(ServerLevel world, ShopZones.Zone z, long value) {
-        GangWars.onEscape(world.getServer(), z.owner, value);
+        // gang wars removed
     }
 
     /** A thief was caught in that shop. */
     public static void onThiefCaught(ServerLevel world, ShopZones.Zone z) {
-        GangWars.onCaught(world.getServer(), z.owner);
+        // gang wars removed
     }
 
     // ---------------------------------------------------------------- payouts and deliveries
@@ -240,16 +218,12 @@ public final class CompeteHub {
         long now = now(s);
         for (Map.Entry<UUID, CompeteState.ZoneCompete> e : new ArrayList<>(st.zones.entrySet())) {
             CompeteState.ZoneCompete zc = e.getValue();
-            boolean conv = zc.conv >= 0 && zc.convUntil > now && zc.convLeft > 0;
-            boolean celeb = zc.celeb >= 0 && zc.celebUntil > now && (!zc.celebIn || zc.celebLeft > 0);
-            if (!conv && !celeb && zc.stealLeft <= 0) continue;
+            if (zc.stealLeft <= 0) continue;
             ServerLevel w = running(s, e.getKey());
             if (w == null) continue;
             ShopZones.Zone z = ShopPeak.find(s, e.getKey());
             if (z == null) continue;
             try {
-                if (conv && Conventions.wave(w, z, zc, now)) st.setDirty();
-                if (celeb && Celebrities.wave(w, z, zc, now)) st.setDirty();
                 if (zc.stealLeft > 0 && ShopLife.forceSpawnCustomer(w, z, w.random.nextDouble() < 0.15 ? "WHALE" : "REGULAR")) {
                     zc.stealLeft--;
                     st.setDirty();
@@ -264,13 +238,7 @@ public final class CompeteHub {
 
     private static void process(MinecraftServer s) {
         Runnable[] steps = {
-                () -> Conventions.process(s),
-                () -> Celebrities.process(s),
                 () -> CobbledomeArena.process(s),
-                () -> OfficialLeagues.process(s),
-                () -> SponsoredPvp.process(s),
-                () -> WorldChampionship.process(s),
-                () -> GangWars.process(s),
         };
         for (Runnable r : steps) {
             try {

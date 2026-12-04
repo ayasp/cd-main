@@ -54,13 +54,7 @@ public final class EmpireClient {
         registerPanel("nightshift", dev.tcgshop.lategame.staff.client.NightShiftPanel::new);
         registerPanel("cardexpert", dev.tcgshop.lategame.staff.client.ExpertPanel::new);
         // 1.3 (C5 items 19-22, 58, 60, 61, 64)
-        registerPanel("conventions", dev.tcgshop.lategame.convention.client.ConventionsPanel::new);
-        registerPanel("leagues", dev.tcgshop.lategame.league.client.LeaguesPanel::new);
-        registerPanel("sponsorpvp", dev.tcgshop.lategame.sponsor.client.SponsorPanel::new);
         registerPanel("arena", dev.tcgshop.lategame.arena.client.ArenaPanel::new);
-        registerPanel("worlds", dev.tcgshop.lategame.worlds.client.WorldsPanel::new);
-        registerPanel("celebrities", dev.tcgshop.lategame.celebrity.client.CelebritiesPanel::new);
-        registerPanel("gangwar", dev.tcgshop.lategame.gangwar.client.GangPanel::new);
         // 1.3 (C6 items 23-28, 65, 66, 68)
         registerPanel("ranch", dev.tcgshop.lategame.ranch.client.RanchPanel::new);
         registerPanel("travel", dev.tcgshop.lategame.travel.client.TravelPanel::new);

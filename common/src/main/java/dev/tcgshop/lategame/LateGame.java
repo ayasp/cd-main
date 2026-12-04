@@ -113,13 +113,7 @@ public final class LateGame {
         // 1.3 (C5 items 19-22, 58, 60, 61, 64) events and competition: TCG conventions, official leagues, sponsored PvP, the
         // Cobbledome arena, the world championship, celebrity visits, the rivalry with Don Cobbledome, gang wars against
         // the thieves (money values: config/tcgshop-compete.json)
-        Empire.register(new dev.tcgshop.lategame.convention.Conventions());
-        Empire.register(new dev.tcgshop.lategame.league.OfficialLeagues());
-        Empire.register(new dev.tcgshop.lategame.sponsor.SponsoredPvp());
         Empire.register(new dev.tcgshop.lategame.arena.CobbledomeArena());
-        Empire.register(new dev.tcgshop.lategame.worlds.WorldChampionship());
-        Empire.register(new dev.tcgshop.lategame.celebrity.Celebrities());
-        Empire.register(new dev.tcgshop.lategame.gangwar.GangWars());
         dev.tcgshop.lategame.compete.CompeteHub.register();
         // 1.3 (C6 items 23-28, 65, 66, 68) lifestyle and Cobblemon: the Pokémon ranch, fast travel, the VIP membership,
         // investments, charity foundations, the high-roller room and lottery, shop mascots, the Pokémon delivery service
