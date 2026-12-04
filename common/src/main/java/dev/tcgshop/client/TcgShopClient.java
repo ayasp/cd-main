@@ -13,7 +13,6 @@ import dev.tcgshop.client.binder.GeneralBinderScreen;
 import dev.tcgshop.client.binder.PersonalBinderScreen;
 import dev.tcgshop.client.screen.PackOpeningScreen;
 import dev.tcgshop.client.screen.PackSelectScreen;
-import dev.tcgshop.client.screen.ScalperOfferScreen;
 import dev.tcgshop.entity.TcgEntities;
 import dev.tcgshop.network.*;
 import dev.tcgshop.pricing.PriceService;
@@ -35,7 +34,6 @@ public class TcgShopClient {
     public static void init() {
         dev.tcgshop.client.ClientSettings.load();
         dev.tcgshop.client.options.ModOptions.init(); // 1.0: options screen (key O), card art option and its first-play notice
-        ClientPlatform.INSTANCE.entityRenderer(TcgEntities.SCALPER, dev.tcgshop.client.render.TcgNpcRenderer::new);
         // 1.0 onboarding one-time visitors
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.UNIQUE_COLLECTOR, dev.tcgshop.client.render.TcgNpcRenderer::new);
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.WANDERING_DUELIST, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.0 Wandering Duelist
@@ -51,7 +49,6 @@ public class TcgShopClient {
         dev.tcgshop.client.render.NpcSkins.initClient(); // 1.0 beta 3: re-probe NPC skin sets on resource reload
         dev.tcgshop.client.render.ToolItemRenderer.register(); // 1.0 beta 3: 3D tool items + per-tier 3D phone
         dev.tcgshop.casino.client.CasinoClient.init(); // 1.0 beta 3 casino: screens, renderer, payload receivers
-        dev.tcgshop.world.WorldLootClient.init(); // 1.0 trash can (cutout layer)
         dev.tcgshop.client.phone.PhoneClient.register();
         dev.tcgshop.client.DiscountsClient.register(); // 1.0: store sale event (Discounts.percent on the client)
         ClientPlatform.INSTANCE.receive(dev.tcgshop.network.TradePayloads.Open.ID, p -> Minecraft.getInstance().execute(() ->
@@ -199,8 +196,6 @@ public class TcgShopClient {
         }));
         ClientPlatform.INSTANCE.receive(FactPayload.ID, p -> Minecraft.getInstance().execute(() ->
                 SystemToast.add(Minecraft.getInstance().getToasts(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION, p.title(), p.body())));
-        ClientPlatform.INSTANCE.receive(ScalperOfferPayload.ID, p -> Minecraft.getInstance().execute(() ->
-                Minecraft.getInstance().setScreen(new ScalperOfferScreen(p.entityId(), p.pack(), p.price(), p.market()))));
 
         ClientPlatform.INSTANCE.receive(PriceSyncPayload.ID, p -> Minecraft.getInstance().execute(() -> {
             PriceService.applySync(p.cardsUsd(), p.sealedUsd(), p.rarityMedianUsd(), p.gradedUsd(),

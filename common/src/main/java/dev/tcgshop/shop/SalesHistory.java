@@ -208,7 +208,7 @@ public final class SalesHistory extends SavedData {
         ArrayDeque<Entry> q = get(server).shops.get(z.id);
         Entry last = q == null ? null : q.peekLast();
         if (last == null || last.kind != SALE || System.currentTimeMillis() - last.time > 5000) return;
-        last.price = (last.price);
+        last.price += tip;
         get(server).setDirty();
     }
 
@@ -262,11 +262,11 @@ public final class SalesHistory extends SavedData {
             sel.add(e);
             if (e.kind == SALE) {
                 sales++;
-                revenue = (revenue);
+                revenue += e.price;
                 if (bestE == null || e.price > best) { best = e.price; bestE = e; }
             } else {
                 buys++;
-                spent = (spent);
+                spent += e.price;
             }
         }
         int pages = Math.max(1, (sel.size() + PAGE - 1) / PAGE);

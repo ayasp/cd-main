@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 1.3.5 (F5): tells WILD Cobblemon Pokémon apart from everything else, with no compile-time dependency on Cobblemon
  * (entity type id {@code cobblemon:pokemon}; owner / battle / wild state read by reflection, cached per class).
- * Used by the Pokémon Repeller ({@link dev.tcgshop.shop.PokemonRepeller}). When in doubt it says "not wild": a Pokémon
+ * Used by the Pokémon Repeller (removed). When in doubt it says "not wild": a Pokémon
  * whose state can't be read is left alone.
  * <p>Never repellable: owned or tamed Pokémon (player or NPC owned, sent out, on a shoulder, pastured), Pokémon in or
  * joining a battle, ones being beamed in/out, ridden / riding / leashed ones, anything with a custom name (name tag) or

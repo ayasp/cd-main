@@ -31,11 +31,6 @@ import net.minecraft.world.item.component.ItemLore;
  *   packChance  (10 %)  a sealed pack of an unlocked set; cheap packs are much more likely (weight 1 / price)
  *   cardChance  (30 %)  one uniformly random card worth less than cardMaxValue (2,000)
  *   otherwise           junk (junkChance of the rest, 50 %) or nothing
- * Bankrupt Card Shop can (searched once, never refills):
- *   bankruptCardChance (50 %) one card in [bankruptMinValue, bankruptMaxValue] (300 - 20,000). The window is split
- *     into 4 geometric bands (300-857, 857-2,449, 2,449-7,000, 7,000-20,000 with the defaults) picked with weights
- *     55 / 25 / 13 / 7 %; then a uniformly random card inside the band. An empty band falls back to the cheaper ones.
- *   otherwise           the shop's "Final Notice" (a named paper)
  * </pre>
  * Cards of locked sets (PackLock) and removed sets never come out of a trash can.
  */
@@ -49,8 +44,6 @@ public final class TrashLoot {
         static Find nothing() { return new Find(Kind.NOTHING, ItemStack.EMPTY, 0); }
     }
 
-    /** Bands of the bankrupt card and their weights (cheap first). */
-    private static final double[] BANKRUPT_WEIGHTS = {0.55, 0.25, 0.13, 0.07};
     private static final int VERIFY_TRIES = 24;
 
     // ------------------------------------------------------------------ rolls
@@ -69,41 +62,6 @@ public final class TrashLoot {
         }
         if (r.nextDouble() < c.junkChance) return new Find(Kind.JUNK, junk(r), 0);
         return Find.nothing();
-    }
-
-    public static Find bankrupt(RandomSource r) {
-        WorldLootConfig c = WorldLootConfig.INSTANCE;
-        if (r.nextDouble() < c.bankruptCardChance) {
-            ItemStack card = bankruptCard(r, c.bankruptMinValue, c.bankruptMaxValue);
-            if (!card.isEmpty()) return new Find(Kind.CARD, card, ShopServer.priceOf(card, 1.0));
-        }
-        return new Find(Kind.JUNK, finalNotice(), 0);
-    }
-
-    /** Card in [lo, hi] with a strong bias to the cheap end (see the class comment). */
-    static ItemStack bankruptCard(RandomSource r, long lo, long hi) {
-        long[] edges = new long[BANKRUPT_WEIGHTS.length + 1];
-        double ratio = (double) hi / Math.max(1, lo);
-        for (int i = 0; i <= BANKRUPT_WEIGHTS.length; i++)
-            edges[i] = Math.round(lo * Math.pow(ratio, (double) i / BANKRUPT_WEIGHTS.length));
-        edges[0] = lo;
-        edges[BANKRUPT_WEIGHTS.length] = hi;
-        double roll = r.nextDouble(), acc = 0;
-        int band = BANKRUPT_WEIGHTS.length - 1;
-        for (int i = 0; i < BANKRUPT_WEIGHTS.length; i++) {
-            acc += BANKRUPT_WEIGHTS[i];
-            if (roll < acc) { band = i; break; }
-        }
-        // the chosen band, then the cheaper ones, then the pricier ones (never outside [lo, hi])
-        for (int b = band; b >= 0; b--) {
-            ItemStack s = randomCard(r, edges[b], b == BANKRUPT_WEIGHTS.length - 1 ? edges[b + 1] : edges[b + 1] - 1);
-            if (!s.isEmpty()) return s;
-        }
-        for (int b = band + 1; b < BANKRUPT_WEIGHTS.length; b++) {
-            ItemStack s = randomCard(r, edges[b], b == BANKRUPT_WEIGHTS.length - 1 ? edges[b + 1] : edges[b + 1] - 1);
-            if (!s.isEmpty()) return s;
-        }
-        return ItemStack.EMPTY;
     }
 
     // ------------------------------------------------------------------ cards
@@ -154,6 +112,11 @@ public final class TrashLoot {
             }
             return out;
         });
+    }
+
+    /** Any card of an unlocked set, whatever its price: the draw used by mob drops and structure chests. */
+    public static ItemStack randomUnlockedCard(RandomSource r) {
+        return randomCard(r, 1, Long.MAX_VALUE);
     }
 
     /**

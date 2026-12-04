@@ -86,7 +86,6 @@ public class ShopCoreBlock extends Block {
         dev.tcgshop.onboarding.Onboarding.onShopCreated(player);
         ShopZones.notifyMultiShop(sw.getServer(), player.getUUID(), tier);
         ShopServer.syncZones(sw.getServer());
-        ;
     }
 
     /** "Upgrade instead" hint: mentions the paid direct upgrade only when EconomyConfig.directCoreUpgrade is on (else "_core"). */

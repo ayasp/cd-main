@@ -2,7 +2,6 @@ package dev.tcgshop.client;
 
 import dev.masterball.api.platform.event.ClientEvents;
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.tcgshop.entity.ScalperEntity;
 import dev.tcgshop.entity.TcgNpc;
 import dev.tcgshop.entity.WholesalerEntity;
 import net.minecraft.client.Minecraft;
@@ -151,8 +150,7 @@ public final class ClientSpeech {
         int h = who.getUUID().hashCode();
         SoundEvent sound;
         float base, volume = 0.55f;
-        if (who instanceof ScalperEntity) { sound = SoundEvents.PILLAGER_AMBIENT; base = 0.95f + Math.floorMod(h, 20) / 100f; }
-        else if (who instanceof WholesalerEntity) { sound = SoundEvents.WANDERING_TRADER_AMBIENT; base = 0.95f + Math.floorMod(h, 15) / 100f; }
+        if (who instanceof WholesalerEntity) { sound = SoundEvents.WANDERING_TRADER_AMBIENT; base = 0.95f + Math.floorMod(h, 15) / 100f; }
         else if (who instanceof dev.tcgshop.entity.FurnitureSellerEntity) { sound = SoundEvents.WANDERING_TRADER_AMBIENT; base = 1.08f + Math.floorMod(h, 15) / 100f; }
         else if (!(who instanceof TcgNpc)) { sound = SoundEvents.CAT_AMBIENT; base = 1.15f; volume = 0.35f; } // the tutorial Meowth
         else {

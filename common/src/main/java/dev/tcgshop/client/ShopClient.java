@@ -258,8 +258,6 @@ public final class ShopClient {
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.FURNITURE_SELLER, dev.tcgshop.client.render.TcgNpcRenderer::new);
         // Manager Goggles in the Accessories face slot (the head slot uses the item model's "head" transform)
         dev.tcgshop.client.render.GogglesFeatureRenderer.register();
-        dev.masterball.api.platform.ClientPlatform.INSTANCE.blockRenderType(net.minecraft.client.renderer.RenderType.cutout(),
-                dev.tcgshop.shop.PokemonRepeller.BLOCK); // 1.3.5 (F5): Pokemon repeller (open model)
 
         // 1.4.0 (O, B6): the goggles check (Accessories goes through reflection) and the panel, once per client tick
         ClientEvents.TICK_END.register(mc -> {

@@ -10,7 +10,6 @@ import dev.masterball.api.card.Rarity;
 import dev.tcgshop.advancement.CardAdvancements;
 import dev.tcgshop.binder.BinderServer;
 import dev.tcgshop.collection.CollectionService;
-import dev.tcgshop.entity.ScalperEntity;
 import dev.tcgshop.entity.TcgEntities;
 import dev.tcgshop.item.TcgItems;
 import dev.tcgshop.network.*;
@@ -63,7 +62,6 @@ public class TcgShop {
         Net.INSTANCE.s2c(dev.tcgshop.network.OwnedCountsDeltaPayload.ID, dev.tcgshop.network.OwnedCountsDeltaPayload.CODEC);
         Net.INSTANCE.s2c(OpenBinderPayload.ID, OpenBinderPayload.CODEC);
         Net.INSTANCE.s2c(FactPayload.ID, FactPayload.CODEC);
-        Net.INSTANCE.s2c(ScalperOfferPayload.ID, ScalperOfferPayload.CODEC);
         Net.INSTANCE.s2c(TitlesPayload.ID, TitlesPayload.CODEC);
         Net.INSTANCE.s2c(ShopViewPayload.ID, ShopViewPayload.CODEC);
         Net.INSTANCE.s2c(ShopZonesPayload.ID, ShopZonesPayload.CODEC);
@@ -160,7 +158,6 @@ public class TcgShop {
         dev.tcgshop.entity.CollectorTheft.register(); // 1.0 beta 3: stealing from the Wandering Collector
         dev.tcgshop.compat.CobblemonBattles.register();
         dev.tcgshop.shop.PackLock.register();
-        dev.tcgshop.shop.ChestLoot.register();
         dev.tcgshop.compat.NpcPokemonDuel.register();
         // TCG competitive mode
         dev.tcgshop.ptcg.PtcgDuels.register();
@@ -243,15 +240,9 @@ public class TcgShop {
         Net.INSTANCE.c2s(OpenGroupPayload.ID, OpenGroupPayload.CODEC);
         Net.INSTANCE.c2s(GroupCutPayload.ID, GroupCutPayload.CODEC);
         Net.INSTANCE.c2s(BinderActionPayload.ID, BinderActionPayload.CODEC);
-        Net.INSTANCE.c2s(ScalperAnswerPayload.ID, ScalperAnswerPayload.CODEC);
         Net.INSTANCE.receive(OpenGroupPayload.ID, (p, player) -> player.server.execute(() -> PackOpener.onOpenGroup(p, player)));
         Net.INSTANCE.receive(GroupCutPayload.ID, (p, player) -> player.server.execute(() -> PackOpener.onCut(p, player)));
         Net.INSTANCE.receive(BinderActionPayload.ID, (p, player) -> player.server.execute(() -> BinderServer.handle(p, player)));
-        Net.INSTANCE.receive(ScalperAnswerPayload.ID, (p, player) -> player.server.execute(() -> {
-            if (player.level().getEntity(p.entityId()) instanceof ScalperEntity s && s.distanceToSqr(player) < 16 * 16) {
-                s.answer(player, p.accept());
-            }
-        }));
         PlayerEvents.LEAVE.register(player -> PackOpener.onDisconnect(player));
         dev.tcgshop.pack.PackSpectators.register(); // 1.2: pack-opening spectators (config/tcgshop-social.json)
         PlayerEvents.LEAVE.register(player -> dev.tcgshop.shop.SocialServer.snapshot(player));
@@ -456,11 +447,10 @@ public class TcgShop {
                             // creates shop entities and blocks in the Overworld and logs any error
                             var world = ctx.getSource().getServer().overworld();
                             var base = world.getSharedSpawnPos().above(2);
-                            String[] steps = {"scalper", "wholesaler", "trader", "display_case", "booster_box", "multiblock", "customer", "scalper_brawl", "grading", "rarity", "masterball_api", "duel", "chest_loot", "box_odds", "home_display", "display_slots", "mansion", "shop_close", "progression", "staff", "customers", "cleanliness", "checkout", "staff_access", "black_shelves", "lighting", "npcs", "phone_systems", "loader_parity", "pack_spectate", "tournaments", "trade_filters", "staff_raises", "shop_core", "npc_protection", "grading_odds", "pack_hits", "restorer", "shop_core_wood", "big_doors", "statues", "render_caches", "gui_caches", "server_caches", "sync_caches", "api_caches", "price_caches", "halls", "disconnect_safety", "registry_audit"};
+                            String[] steps = {"wholesaler", "trader", "display_case", "booster_box", "multiblock", "customer", "grading", "rarity", "masterball_api", "duel", "chest_loot", "box_odds", "home_display", "display_slots", "mansion", "shop_close", "progression", "staff", "customers", "cleanliness", "checkout", "staff_access", "black_shelves", "lighting", "npcs", "phone_systems", "loader_parity", "pack_spectate", "tournaments", "trade_filters", "staff_raises", "shop_core", "npc_protection", "grading_odds", "pack_hits", "restorer", "shop_core_wood", "big_doors", "statues", "render_caches", "gui_caches", "server_caches", "sync_caches", "api_caches", "price_caches", "halls", "disconnect_safety", "registry_audit"};
                             for (String step : steps) {
                                 try {
                                     switch (step) {
-                                        case "scalper" -> world.addFreshEntity(java.util.Objects.requireNonNull(TcgEntities.SCALPER.create(world)));
                                         case "wholesaler" -> world.addFreshEntity(java.util.Objects.requireNonNull(TcgEntities.WHOLESALER.create(world)));
                                         case "trader" -> {
                                             var tr = java.util.Objects.requireNonNull(TcgEntities.TRADER.create(world));
@@ -774,17 +764,6 @@ public class TcgShop {
                                             if (!(world.getBlockEntity(pos) instanceof dev.tcgshop.shop.ShopDisplayBlockEntity be) || !be.isHome())
                                                 throw new IllegalStateException("the home display is not recognized");
                                             world.removeBlock(pos, false);
-                                        }
-                                        case "scalper_brawl" -> {
-                                            var a = java.util.Objects.requireNonNull(TcgEntities.SCALPER.create(world));
-                                            var b = java.util.Objects.requireNonNull(TcgEntities.SCALPER.create(world));
-                                            a.moveTo(base.getX() - 3, base.getY(), base.getZ(), 0, 0);
-                                            b.moveTo(base.getX() - 5, base.getY(), base.getZ(), 0, 0);
-                                            world.addFreshEntity(a);
-                                            world.addFreshEntity(b);
-                                            a.startBrawl(b);
-                                            b.startBrawl(a);
-                                            if (a.mode() != dev.tcgshop.entity.ScalperEntity.Mode.BRAWL || a.getTarget() != b) throw new IllegalStateException("the brawl did not start");
                                         }
                                         default -> world.setBlockAndUpdate(base.west(), dev.tcgshop.shop.TcgBlocks.CORES.get(dev.tcgshop.shop.ShopTier.WOOD).defaultBlockState());
                                     }

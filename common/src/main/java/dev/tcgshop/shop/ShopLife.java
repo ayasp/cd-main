@@ -43,7 +43,6 @@ public final class ShopLife {
     private static void onNpcDeath(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.damagesource.DamageSource source) {
         if (!(entity instanceof dev.tcgshop.entity.TcgNpc) || !(entity.level() instanceof ServerLevel w)) return;
         if (entity instanceof CustomerEntity c && c.type() == CustomerEntity.Type.THIEF) return;
-        if (entity instanceof dev.tcgshop.entity.ScalperEntity) return;
         if (entity instanceof dev.tcgshop.entity.TraderEntity tr && tr.isRobbed()) return; // 1.0 beta 3: CollectorTheft settles it
         if (!(source.getEntity() instanceof ServerPlayer killer)) return;
         int pen = dev.tcgshop.EconomyConfig.INSTANCE.infamyPerKill;
@@ -990,11 +989,9 @@ public final class ShopLife {
         return null;
     }
 
-    /** 1.1: does this monster make the shop unsafe? A Scalper only when it is hostile or fighting (like CustomerEntity.hostileNear). */
+    /** 1.1: does this monster make the shop unsafe? */
     static boolean threat(net.minecraft.world.entity.Entity e) {
         if (!(e instanceof net.minecraft.world.entity.monster.Monster m)) return false;
-        if (m instanceof dev.tcgshop.entity.ScalperEntity sc)
-            return sc.getTarget() != null || sc.mode() == dev.tcgshop.entity.ScalperEntity.Mode.HOSTILE || sc.mode() == dev.tcgshop.entity.ScalperEntity.Mode.BRAWL;
         return true;
     }
 

@@ -45,8 +45,6 @@ public final class TcgItems {
             new SpawnEggItem(TcgEntities.FURNITURE_SELLER, 0x8D6E63, 0xFFD9A0, new Item.Properties()));
     public static final Item TRADER_SPAWN_EGG = register("trader_spawn_egg",
             new SpawnEggItem(TcgEntities.TRADER, 0x2E6B5A, 0xF5E6A8, new Item.Properties()));
-    public static final Item SCALPER_SPAWN_EGG = register("scalper_spawn_egg",
-            new SpawnEggItem(TcgEntities.SCALPER, 0x3B3F4A, 0xE0B33C, new Item.Properties()));
 
     public static final CreativeModeTab GROUP = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "main"),
             Platform.INSTANCE.creativeTab()
@@ -78,17 +76,14 @@ public final class TcgItems {
                         e.accept(dev.tcgshop.shop.TcgBlocks.ROULETTE_ITEM);
                         for (Item it : dev.tcgshop.casino.CasinoBlocks.ITEMS) e.accept(it); // 1.0 beta 3 casino
                         e.accept(dev.tcgshop.shop.TcgBlocks.MYSTERY_BOX);
-                        e.accept(dev.tcgshop.world.WorldLoot.TRASH_CAN_ITEM); // 1.0 decorative trash can
                         for (Item it : dev.tcgshop.shop.CleanBlocks.CATALOG) e.accept(it); // 1.1 wall freshener, wide door, decor
                         for (Item it : dev.tcgshop.shop.BlackShelves.ITEMS) e.accept(it); // 1.2 Noir shelves
                         for (Item it : dev.tcgshop.shop.LightingBlocks.ITEMS) e.accept(it); // 1.4.0 (F7) Lighting collection
-                        e.accept(dev.tcgshop.shop.PokemonRepeller.ITEM); // 1.3.5 (F5) Pokemon repeller
                         for (String set : new String[]{"mew151", "prismaticevolutions", "eskies", "baseset", "drivals", "crising"})
                             e.accept(dev.tcgshop.shop.BoosterBox.of(set));
                         e.accept(WHOLESALER_SPAWN_EGG);
                         e.accept(FURNITURE_SELLER_SPAWN_EGG);
                         e.accept(TRADER_SPAWN_EGG);
-                        e.accept(SCALPER_SPAWN_EGG);
                     })
                     .build());
 

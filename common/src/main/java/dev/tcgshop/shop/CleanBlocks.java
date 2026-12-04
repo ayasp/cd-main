@@ -147,7 +147,6 @@ public final class CleanBlocks {
 
     /** Call from TcgShop.init (after TcgBlocks): loads the config and gives the decor objects their decoration points. */
     public static void init() {
-        PokemonRepeller.init(); // 1.3.5 (F5): the Pokemon repeller (registered on class load, here) and its server hooks
         POINTS.forEach((id, pts) -> { if (pts > 0) DecorScore.register(id, pts); });
     }
 }

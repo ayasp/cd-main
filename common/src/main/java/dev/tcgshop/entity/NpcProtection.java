@@ -25,7 +25,7 @@ public final class NpcProtection {
     private NpcProtection() {}
 
     /** Config switch (EconomyConfig.npcsIgnoredByMobs). */
-    public static boolean enabled = true;
+    public static boolean enabled = false; // off: NPCs are not ignored by mobs (switchable)
 
     /** Is this entity one of the mod's NPCs? */
     public static boolean isNpc(@Nullable Entity e) {

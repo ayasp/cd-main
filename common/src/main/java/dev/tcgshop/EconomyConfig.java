@@ -7,7 +7,6 @@ import dev.tcgshop.duel.Cosmetics;
 import dev.tcgshop.grading.Grading;
 import dev.tcgshop.ptcg.PtcgDuels;
 import dev.tcgshop.shop.CardSales;
-import dev.tcgshop.shop.ChestLoot;
 import dev.tcgshop.shop.ShopLife;
 import dev.tcgshop.shop.ShopServer;
 
@@ -610,7 +609,6 @@ public class EconomyConfig {
         pokeBallSellPrice = Math.max(0, pokeBallSellPrice);
         megaStoneSellPrice = Math.max(0, megaStoneSellPrice);
         customerDemand = clamp(customerDemand, 0, 20);
-        chestPackChance = clamp(chestPackChance, 0, 1);
         lootCoinChancePerPack = clamp(lootCoinChancePerPack, 0, 1);
         lockTopPackSets = Math.max(0, Math.min(50, lockTopPackSets));
         if (lockedPacksMinShopTier == null) lockedPacksMinShopTier = "diamond";
@@ -782,7 +780,6 @@ public class EconomyConfig {
         Grading.RESTORE_HIGH_CHANCE = c.restoreHighChance;
         Grading.RESTORE_HIGH_CHANCE_OLD = c.restoreHighChanceOld;
         Grading.DAMAGED_VALUE = c.damagedValueFactor;
-        ChestLoot.CHANCE = (float) c.chestPackChance;
         Cosmetics.LOOT_CHANCE = c.lootCoinChancePerPack;
         ShopLife.DEMAND = c.customerDemand * 1.0;
         dev.tcgshop.entity.NpcProtection.enabled = c.npcsIgnoredByMobs;

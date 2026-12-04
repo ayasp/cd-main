@@ -2659,7 +2659,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
      */
     private boolean hostileNear(ServerLevel world, ShopZones.Zone z) {
         return !world.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, getBoundingBox().inflate(7), e -> e.isAlive()
-                && (!(e instanceof ScalperEntity) || e.getTarget() != null)
                 && (z.contains(e.blockPosition()) || hasLineOfSight(e))).isEmpty();
     }
 

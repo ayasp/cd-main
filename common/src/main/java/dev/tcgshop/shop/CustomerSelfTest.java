@@ -4,7 +4,6 @@ import dev.tcgshop.TcgShop;
 import dev.tcgshop.entity.CustomerEntity;
 import dev.tcgshop.entity.NpcIdentity;
 import dev.tcgshop.entity.NpcLines;
-import dev.tcgshop.entity.ScalperEntity;
 import dev.tcgshop.entity.TcgEntities;
 import dev.tcgshop.network.DealAnswerPayload;
 import dev.tcgshop.network.DealOpenPayload;
@@ -106,20 +105,6 @@ public final class CustomerSelfTest {
             if (galleryParts != gallery.kind.parts() || galleryCopies != 1 || galleryDelta10 != galleryExpect10)
                 throw new IllegalStateException("a multi-block Noir display must count once: " + galleryParts + " parts, copies " + galleryCopies
                         + ", +" + galleryDelta10 + " vs " + galleryExpect10);
-            // scalper visits from Stone (default), not in Wood, not when closed
-            ShopZones.Zone wood = new ShopZones.Zone(UUID.randomUUID(), UUID.randomUUID(), "w", BlockPos.ZERO, ShopTier.WOOD.rank());
-            if (!ScalperEntity.shopEligible(z) || ScalperEntity.shopEligible(wood)) throw new IllegalStateException("scalper shop tier gate");
-            z.closed = true;
-            boolean closedOk = !ScalperEntity.shopEligible(z);
-            z.closed = false;
-            if (!closedOk) throw new IllegalStateException("a scalper may not visit a closed shop");
-            // a peaceful Scalper (shop visitor) does not make the shop unsafe; a zombie does
-            ScalperEntity sc = TcgEntities.SCALPER.create(w);
-            var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(w);
-            boolean scThreat = sc != null && ShopLife.threat(sc), zThreat = zombie != null && ShopLife.threat(zombie);
-            if (sc != null) sc.discard();
-            if (zombie != null) zombie.discard();
-            if (scThreat || !zThreat) throw new IllegalStateException("hostile check: peaceful scalper=" + scThreat + " zombie=" + zThreat);
         } finally {
             clear(w, origin, 7);
             zones.remove(z);

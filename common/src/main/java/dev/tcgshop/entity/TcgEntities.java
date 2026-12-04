@@ -13,11 +13,6 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 public final class TcgEntities {
-    public static final EntityType<ScalperEntity> SCALPER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "scalper"),
-            EntityType.Builder.of(ScalperEntity::new, MobCategory.MONSTER).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
-                    .build("scalper"));
-
     public static final EntityType<WholesalerEntity> WHOLESALER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "wholesaler"),
             EntityType.Builder.of(WholesalerEntity::new, MobCategory.CREATURE).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
@@ -61,13 +56,6 @@ public final class TcgEntities {
     private TcgEntities() {}
 
     public static void init() {
-        Platform.INSTANCE.entityAttributes(SCALPER, ScalperEntity.createAttributes());
-        // 1.1: never on a shop's roof
-        Platform.INSTANCE.spawnPlacement(SCALPER, SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                (type, level, reason, pos, random) -> Monster.checkMonsterSpawnRules(type, level, reason, pos, random)
-                        && !dev.tcgshop.shop.ShopZones.isShopRoof(level.getLevel(), pos));
-        // uncommon: spawns at night or in dark areas of the Overworld
-        Platform.INSTANCE.addSpawn(Platform.BiomeFilter.overworld(), MobCategory.MONSTER, SCALPER, 3, 1, 1);
         Platform.INSTANCE.entityAttributes(WHOLESALER, WholesalerEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(TRADER, TraderEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(CUSTOMER, CustomerEntity.createAttributes());
@@ -83,10 +71,6 @@ public final class TcgEntities {
         ServerEvents.LEVEL_TICK_END.register(TcgEntities::wholesalerSpawner);
         // 1.1: the Wandering Collector also visits open shops while their owner is around (any dimension)
         ServerEvents.LEVEL_TICK_END.register(TcgEntities::shopCollectorSpawner);
-        // 1.1: from Stone tier, Scalpers walk into open shops to sell overpriced packs while the owner is inside
-        ServerEvents.LEVEL_TICK_END.register(ScalperEntity::shopVisitSpawner);
-        // 1.2 (D9): monsters no longer get a target goal for Scalpers (before 1.2 every vanilla monster hunted them, and the
-        // fights spread to the other NPCs around); foreign mobs can never target or hurt any tcgshop NPC (NpcProtection)
     }
 
     /**
