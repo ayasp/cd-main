@@ -8,5 +8,4 @@ pluginManagement {
 }
 rootProject.name = 'tcgshop'
 // common = shared code (vanilla Minecraft only, Mojang names); fabric / neoforge = the loader entry points and glue
-include 'common', 'fabric', 'neoforge'
 include 'common', 'neoforge'
