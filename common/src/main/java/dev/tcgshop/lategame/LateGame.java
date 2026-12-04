@@ -66,12 +66,11 @@ public final class LateGame {
      */
     private static void registerSystems() {
         // 1.3 (C2) Empire: franchises, buying out Don Cobbledome, village vending machines, distribution contracts,
-        // prestige, noble titles, trillionaire milestones (money values: config/tcgshop-empire.json)
+        // noble titles, trillionaire milestones (money values: config/tcgshop-empire.json)
         Empire.register(new dev.tcgshop.lategame.franchise.Franchises());
         Empire.register(new dev.tcgshop.lategame.buyout.DonBuyout());
         Empire.register(new dev.tcgshop.lategame.vending.VendingMachines());
         Empire.register(new dev.tcgshop.lategame.contracts.Contracts());
-        Empire.register(new dev.tcgshop.lategame.prestige.Prestige());
         Empire.register(new dev.tcgshop.lategame.nobility.NobleTitles());
         Empire.register(new dev.tcgshop.lategame.milestones.Milestones());
         dev.tcgshop.lategame.franchise.Franchises.register();

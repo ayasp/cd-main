@@ -31,7 +31,6 @@ public final class EmpireClient {
         registerPanel("buyout", dev.tcgshop.lategame.buyout.client.BuyoutPanel::new);
         registerPanel("vending", dev.tcgshop.lategame.vending.client.VendingPanel::new);
         registerPanel("contracts", dev.tcgshop.lategame.contracts.client.ContractsPanel::new);
-        registerPanel("prestige", dev.tcgshop.lategame.prestige.client.PrestigePanel::new);
         registerPanel("nobles", dev.tcgshop.lategame.nobility.client.NoblePanel::new);
         registerPanel("milestones", dev.tcgshop.lategame.milestones.client.MilestonesPanel::new);
         // 1.3 (C3 items 6-9)

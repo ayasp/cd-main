@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * 1.3 (C2) config/tcgshop-empire.json: the money values of the Empire systems (franchises, buying out Don Cobbledome,
- * village vending machines, distribution contracts, prestige, noble titles, trillionaire milestones). Their unlock prices
+ * village vending machines, distribution contracts, noble titles, trillionaire milestones). Their unlock prices
  * stay in config/tcgshop-lategame.json (empireUnlockPrices).
  * <p>
  * {@link #version} is the schema version: a file without it (or older) is migrated by {@link #sanitize()} (missing
@@ -115,19 +115,6 @@ public class EmpireConfig {
     /** Days without enough stock before the partner cancels the contract. */
     public int contractMaxStrikes = 3;
 
-    // ---------------------------------------------------------------- prestige (item 5)
-    public boolean prestigeEnabled = true;
-    public int prestigeMaxLevel = 10;
-    /** Empire value needed for prestige 1, multiplied by prestigeGrowth for each next one. */
-    public long prestigeRequirement = 5_000_000_000L;
-    /** Fee for prestige 1, multiplied by prestigeGrowth for each next one. */
-    public long prestigeFee = 1_000_000_000L;
-    public double prestigeGrowth = 4.0;
-    /** Share of the franchises' invested money paid out when the empire is sold. */
-    public double prestigeSaleShare = 0.30;
-    /** Permanent Empire income bonus per prestige level. */
-    public double prestigeIncomeBonus = 0.10;
-    public boolean announcePrestige = true;
 
     // ---------------------------------------------------------------- noble titles (item 39)
     public boolean noblesEnabled = true;
@@ -228,12 +215,6 @@ public class EmpireConfig {
         contractDays = Math.max(1, Math.min(3650, contractDays));
         contractMaxStrikes = Math.max(1, Math.min(365, contractMaxStrikes));
 
-        prestigeMaxLevel = Math.max(0, Math.min(100, prestigeMaxLevel));
-        prestigeRequirement = Math.max(0, Math.min(MAX, prestigeRequirement));
-        prestigeFee = Math.max(0, Math.min(MAX, prestigeFee));
-        prestigeGrowth = d(prestigeGrowth, 4.0, 1, 100);
-        prestigeSaleShare = d(prestigeSaleShare, 0.30, 0, 1);
-        prestigeIncomeBonus = d(prestigeIncomeBonus, 0.10, 0, 10);
 
         noblePrices = fixL(noblePrices, def.noblePrices);
         for (int i = 0; i < noblePrices.length; i++) noblePrices[i] = Math.max(1, noblePrices[i]);
@@ -255,7 +236,7 @@ public class EmpireConfig {
         h.put("franchiseMax", "Most branches one player can own.");
         h.put("franchisePrices", "Price of a new branch per location tier: [village kiosk, town street shop, city mall store, capital flagship, global megastore].");
         h.put("franchiseDailyIncome", "Base income per in-game day of a level-1 branch per location tier (same order). Real income = base x manager efficiency x price policy "
-                + "x (1 + franchiseLevelBonus x (level - 1)) x (1 +/- the policy's volatility, random each day) x the Empire income bonus (Don Cobbledome pieces, prestige), "
+                + "x (1 + franchiseLevelBonus x (level - 1)) x (1 +/- the policy's volatility, random each day) x the Empire income bonus (Don Cobbledome pieces), "
                 + "minus the manager's wage. It goes to the branch's till; collect it from the Empire app.");
         h.put("franchisePolicyIncome", "Income multiplier of the price policies [budget, fair, premium].");
         h.put("franchisePolicyVolatility", "Daily random swing of the price policies [budget, fair, premium] (0.25 = income varies up to +/-25% each day).");
@@ -310,14 +291,6 @@ public class EmpireConfig {
         h.put("contractMinStock", "Lowest stock to keep.");
         h.put("contractDays", "Length of a contract in in-game days.");
         h.put("contractMaxStrikes", "Each day your display stock does not cover a contract (they are covered in signing order) it pays nothing and gets a strike; at this many strikes the partner cancels it.");
-        h.put("prestigeEnabled", "false = the Prestige system is hidden from the Empire app (levels already reached keep their bonus).");
-        h.put("prestigeMaxLevel", "Highest prestige level.");
-        h.put("prestigeRequirement", "Empire value (money invested in your franchises: prices + upgrades, plus the signing fees of your running contracts) needed for prestige 1; x prestigeGrowth for each next level.");
-        h.put("prestigeFee", "Fee of prestige 1, paid from the wallet after the sale; x prestigeGrowth for each next level.");
-        h.put("prestigeGrowth", "Multiplier of the requirement and the fee per prestige level.");
-        h.put("prestigeSaleShare", "Selling the empire: share of the money invested in your franchises paid to you; their tills are paid too. Franchises and contracts are gone; vending machines, Don Cobbledome pieces, noble titles and milestones stay.");
-        h.put("prestigeIncomeBonus", "Permanent Empire income bonus per prestige level (franchises, vending machines, contracts).");
-        h.put("announcePrestige", "true = every prestige is announced to the whole server.");
         h.put("noblesEnabled", "false = the Noble titles system is hidden from the Empire app (titles already bought are still shown).");
         h.put("noblePrices", "Price of each title, bought in this order: [Baron, Viscount, Count, Marquis, Duke, Archduke, Emperor of the TCG]. The chosen one is shown above your name.");
         h.put("announceNobles", "true = every title bought is announced to the whole server.");

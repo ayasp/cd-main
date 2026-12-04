@@ -163,14 +163,6 @@ public final class Contracts implements EmpireSystem {
         return v;
     }
 
-    /** Prestige: ends every contract (no refund; the till stays to be collected). */
-    public static void clear(MinecraftServer server, UUID player) {
-        CompoundTag d = peek(server, player);
-        if (d == null) return;
-        d.put("list", new ListTag());
-        Empire.dirty(server);
-    }
-
     @Override
     public long assetValue(MinecraftServer server, UUID player) {
         CompoundTag d = peek(server, player);

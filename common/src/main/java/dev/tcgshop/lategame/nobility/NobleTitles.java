@@ -9,7 +9,6 @@ import dev.tcgshop.lategame.buyout.DonBuyout;
 import dev.tcgshop.lategame.empire.Empire;
 import dev.tcgshop.lategame.empire.EmpireSystem;
 import dev.tcgshop.lategame.milestones.Milestones;
-import dev.tcgshop.lategame.prestige.Prestige;
 import dev.tcgshop.phone.PhoneApps;
 import dev.tcgshop.phone.PhonePayloads;
 import dev.tcgshop.pricing.PriceService;
@@ -28,7 +27,7 @@ import net.minecraft.sounds.SoundSource;
  * Archduke, Emperor of the TCG; buying out Don Cobbledome's title adds "Don of the TCG" (index {@link #DON}). The player
  * picks which owned title is shown (or none); a newly bought one is shown at once.
  * <p>
- * Above the player's name every client draws one line with the shown title, the prestige rank (Prestige) and the
+ * Above the player's name every client draws one line with the shown title and the
  * milestone badge (Milestones): the "badge line". This class keeps every client's copy: on join the joining player gets
  * every online player's line and the others get theirs; any change is sent to everyone (PhonePayloads.Apps k = "nobles",
  * client: lategame.nobility.client.NobleClient). Save: Empire.data(player, "nobles") = {n (titles owned), show (-1 = none)}.
@@ -67,12 +66,11 @@ public final class NobleTitles implements EmpireSystem {
         return s >= 0 && s < owned(server, player) ? s : -1;
     }
 
-    /** Badge line of a player: {title (-1 none), prestige level, milestone tier}. */
+    /** Badge line of a player: {title (-1 none), milestone tier, foundation title (-1 none)}. */
     static CompoundTag entry(MinecraftServer server, UUID player) {
         CompoundTag e = new CompoundTag();
         e.putUUID("u", player);
         e.putInt("t", shown(server, player));
-        e.putInt("p", Prestige.level(server, player));
         e.putInt("m", Milestones.badge(server, player));
         e.putInt("f", dev.tcgshop.lategame.charity.Foundations.shownTitle(server, player)); // 1.3 (C6): philanthropy rank title (-1 none)
         return e;
@@ -94,7 +92,7 @@ public final class NobleTitles implements EmpireSystem {
         send(to, l, true);
     }
 
-    /** This player's badge line to everyone (after a change: title, prestige, milestone). */
+    /** This player's badge line to everyone (after a change: title, milestone). */
     public static void broadcast(ServerPlayer p) {
         ListTag l = new ListTag();
         l.add(entry(p.server, p.getUUID()));
@@ -115,7 +113,6 @@ public final class NobleTitles implements EmpireSystem {
         out.putInt("show", shown(p.server, p.getUUID()));
         out.putBoolean("don", DonBuyout.crowned(p.server, p.getUUID()));
         out.putLongArray("prices", c().noblePrices.clone());
-        out.putInt("prestige", Prestige.level(p.server, p.getUUID()));
         out.putInt("badge", Milestones.badge(p.server, p.getUUID()));
         out.putLong("wallet", EmpireKit.wallet(p));
     }

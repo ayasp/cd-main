@@ -184,14 +184,6 @@ public final class Franchises implements EmpireSystem {
         return v;
     }
 
-    /** Prestige: removes every branch (the caller pays the sale). */
-    public static void clear(MinecraftServer server, UUID player) {
-        CompoundTag d = peek(server, player);
-        if (d == null) return;
-        d.put("list", new ListTag());
-        Empire.dirty(server);
-    }
-
     @Override
     public long assetValue(MinecraftServer server, UUID player) {
         return EmpireKit.sat(EmpireKit.mul(invested(server, player), c().franchiseSellRefund), tills(server, player));

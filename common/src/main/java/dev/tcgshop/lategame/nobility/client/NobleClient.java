@@ -1,7 +1,6 @@
 package dev.tcgshop.lategame.nobility.client;
 
 import dev.tcgshop.lategame.nobility.NobleTitles;
-import dev.tcgshop.lategame.prestige.Prestige;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -21,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 public final class NobleClient {
     private NobleClient() {}
 
-    /** uuid -> {title, prestige, milestone}. */
+    /** uuid -> {title, milestone, foundation}. */
     private static final Map<UUID, int[]> LINES = new HashMap<>();
     private static final Map<UUID, Component> CACHE = new HashMap<>();
     private static final int[] BADGE_COLORS = {0xFFD34D, 0x4EE2EC, 0xC98BFF};
@@ -33,8 +32,8 @@ public final class NobleClient {
         for (int i = 0; i < l.size(); i++) {
             CompoundTag e = l.getCompound(i);
             if (!e.hasUUID("u")) continue;
-            int[] v = {e.getInt("t"), e.getInt("p"), e.getInt("m"), e.contains("f") ? e.getInt("f") : -1};
-            if (v[0] < 0 && v[1] <= 0 && v[2] <= 0 && v[3] < 0) LINES.remove(e.getUUID("u"));
+            int[] v = {e.getInt("t"), e.getInt("m"), e.contains("f") ? e.getInt("f") : -1};
+            if (v[0] < 0 && v[1] <= 0 && v[2] < 0) LINES.remove(e.getUUID("u"));
             else LINES.put(e.getUUID("u"), v);
         }
     }
@@ -55,25 +54,20 @@ public final class NobleClient {
     static Component build(int[] v) {
         MutableComponent out = Component.empty();
         boolean any = false;
-        if (v[1] > 0) {
-            out.append(Component.literal("✦" + v[1] + " ").append(Component.translatable("tcgshop.prestige.rank." + Math.min(v[1], Prestige.RANK_NAMES)))
-                    .withStyle(ChatFormatting.LIGHT_PURPLE));
-            any = true;
-        }
         if (v[0] >= 0 && v[0] <= NobleTitles.DON) {
             if (any) out.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
             out.append(Component.translatable(v[0] == NobleTitles.DON ? "tcgshop.noble.don" : "tcgshop.noble." + v[0])
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             any = true;
         }
-        if (v.length > 3 && v[3] >= 0 && v[3] < 5) { // 1.3 (C6): philanthropy rank (charity foundations)
+        if (v.length > 2 && v[2] >= 0 && v[2] < 5) { // 1.3 (C6): philanthropy rank (charity foundations)
             if (any) out.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
-            out.append(Component.literal("♥ ").append(Component.translatable("tcgshop.charity.rank." + v[3])).withStyle(ChatFormatting.LIGHT_PURPLE));
+            out.append(Component.literal("♥ ").append(Component.translatable("tcgshop.charity.rank." + v[2])).withStyle(ChatFormatting.LIGHT_PURPLE));
             any = true;
         }
-        if (v[2] > 0) {
+        if (v[1] > 0) {
             if (any) out.append(Component.literal(" "));
-            out.append(Component.literal("◆".repeat(Math.min(3, v[2]))).withColor(BADGE_COLORS[Math.min(3, v[2]) - 1]));
+            out.append(Component.literal("◆".repeat(Math.min(3, v[1]))).withColor(BADGE_COLORS[Math.min(3, v[1]) - 1]));
         }
         return out;
     }

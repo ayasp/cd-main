@@ -2,7 +2,6 @@ package dev.tcgshop.lategame;
 
 import dev.tcgshop.economy.CobbleDollarsBridge;
 import dev.tcgshop.lategame.buyout.DonBuyout;
-import dev.tcgshop.lategame.prestige.Prestige;
 import dev.tcgshop.phone.PhoneApps;
 import dev.tcgshop.phone.PhoneMessages;
 import dev.tcgshop.pricing.PriceService;
@@ -17,7 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * 1.3 (C2) helpers shared by the Empire systems: wallet charges and payouts (CobbleDollars, counted as costs of the
  * Ranking's profit %), saturating arithmetic, the day counter of the daily processing, the player's display stock and
- * the Empire income multipliers (Don Cobbledome pieces + prestige).
+ * the Empire income multipliers (Don Cobbledome pieces).
  */
 public final class EmpireKit {
     private EmpireKit() {}
@@ -112,9 +111,9 @@ public final class EmpireKit {
         return v;
     }
 
-    /** Empire income multiplier of that kind: 1 + Don Cobbledome pieces + prestige levels. */
+    /** Empire income multiplier of that kind: 1 + Don Cobbledome pieces. */
     public static double incomeMult(MinecraftServer server, UUID player, Income kind) {
-        return 1 + DonBuyout.incomeBonus(server, player, kind) + Prestige.incomeBonus(server, player);
+        return 1 + DonBuyout.incomeBonus(server, player, kind);
     }
 
     /** Day number used by the daily processing (the phone's day). */

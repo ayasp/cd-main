@@ -33,7 +33,7 @@ public final class NoblePanel implements EmpirePanel {
         boolean don = d.getBoolean("don");
         // preview: what other players see above your name
         Ui.rounded(ctx, x, y, w, 18, 5, 0x66000000);
-        Component preview = NobleClient.build(new int[]{show, d.getInt("prestige"), d.getInt("badge")});
+        Component preview = NobleClient.build(new int[]{show, d.getInt("badge")});
         if (preview.getString().isBlank()) preview = Component.translatable("tcgshop.noble.preview_none");
         Ui.text(ctx, preview, x, y + 4, w, 10, 0xFFFFFFFF, true);
         Component me = Minecraft.getInstance().player == null ? Component.empty() : Minecraft.getInstance().player.getName();
