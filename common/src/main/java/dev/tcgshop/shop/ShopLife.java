@@ -941,7 +941,7 @@ public final class ShopLife {
      * ここで減った分は、rollType で他の客の種類に比例して配分される。
      */
     public static double thiefChance(net.minecraft.server.MinecraftServer server, ShopZones.Zone z) {
-        EconomyConfig c = dev.tcgshop.EconomyConfig.INSTANCE;
+        dev.tcgshop.EconomyConfig c = dev.tcgshop.EconomyConfig.INSTANCE;
         int rep = Math.max(0, Math.min(100, z.reputation));
         double add = rep <= 25 ? c.thiefRepAdd1 : rep <= 50 ? c.thiefRepAdd2 : rep <= 75 ? c.thiefRepAdd3 : c.thiefRepAdd4;
         int guards = z.guard ? Math.max(1, z.guardCount()) : 0;
