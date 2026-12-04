@@ -1,4 +1,4 @@
-package dev.tcgshop.collection;
+﻿package dev.tcgshop.collection;
 
 import dev.masterball.api.platform.Net;
 import dev.masterball.api.platform.Platform;
@@ -414,7 +414,6 @@ if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)
         if (b != null) {
             for (Map.Entry<String, Integer> e : b.counts.entrySet()) if (e.getValue() > 0) out.merge(e.getKey(), e.getValue(), Integer::sum);
             for (BinderData.Special s : b.specials)
-                if (s.count > 0 && !s.stack.isEmpty() && CardInfo.isCard(s.stack)
                         if (s.count > 0 && !s.stack.isEmpty() && CardInfo.isCard(s.stack)) out.merge(CardInfo.id(s.stack).toString(), s.count, Integer::sum);
         }
         ItemStack pb = dev.tcgshop.binder.PersonalBinders.owned(player, null);
