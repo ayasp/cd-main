@@ -41,8 +41,10 @@ Decisions already taken:
 - Every card in a deck must be owned by the player (in a General Binder or a Personal Binder they carry) to use the
   deck in a duel.
 - Before a duel starts, the deck is checked. Missing cards are listed for the player; the duel is not started.
-- A card is "owned" if the player holds a copy in a binder. Owning one copy is enough for one deck slot.
-  (Decide later: whether a deck with 4 copies needs 4 owned copies. Default: yes, the count must be owned.)
+- The check is per deck: for each card, the number of copies in that deck must be less than or equal to the number
+  the player owns. Decks do not share the owned count.
+  Example: two decks that each contain 2 copies of the same card. Owning 2 copies is OK for each deck (both decks
+  are valid). Owning 1 copy is not OK (both decks are invalid for that card).
 
 ## Work order
 1. Casino slot ceiling (small, visual)
@@ -51,6 +53,9 @@ Decisions already taken:
 4. Unmapped-card marker (binder, zoom, tooltip, deck builder)
 5. Direct placement from the General Binder
 6. Mapping work for the cards that are not mapped yet (data)
+
+## Decisions
+- Ownership is checked per deck (see section 5). Decks do not share the owned count.
 
 ## Open points
 - None for now. Ask before adding anything not listed here.
