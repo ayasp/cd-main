@@ -1,4 +1,4 @@
-﻿package dev.tcgshop.collection;
+package dev.tcgshop.collection;
 
 import dev.masterball.api.platform.Net;
 import dev.masterball.api.platform.Platform;
