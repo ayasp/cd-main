@@ -138,18 +138,11 @@ public class TcgShop {
                     if (p.data().getString("a").equals("list")) dev.tcgshop.shop.SocialServer.sendDisplays(pl);
                     else dev.tcgshop.shop.SocialServer.displaysAction(pl, p.data());
                 }
-                case "beggar" -> {
-                    if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.BeggarEntity b) b.answer(pl, p.data().getString("action"));
-                }
                 case "unique_collector" -> {
                     if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.UniqueCollectorEntity u) u.answer(pl, p.data().getString("action"));
                 }
                 case "duelist" -> { // 1.0 Wandering Duelist: stakes window answer
                     if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.WanderingDuelistEntity d) d.answer(pl, p.data().getString("action"));
-                }
-                case "black_market" -> {
-                    if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.BlackMarketEntity m && p.data().hasUUID("mon"))
-                        m.trade(pl, p.data().getUUID("mon"));
                 }
                 default -> { }
             }
@@ -264,10 +257,9 @@ public class TcgShop {
         PlayerEvents.LEAVE.register(player -> dev.tcgshop.shop.SocialServer.snapshot(player));
         dev.tcgshop.phone.PhoneUpgrades.register(); // 0.9: phone upgrades (network, migration on join, config/tcgshop-phone.json)
         dev.tcgshop.binder.BinderKeep.register(); // 1.1: the mod's binders never drop on death (given back on respawn)
-        // 0.9: random events (core + incident and actor modules; the modules register their effect types here)
+        // 0.9: random events (core + actor module; the modules register their effect types here)
         dev.tcgshop.events.EventsConfig.load();
         dev.tcgshop.events.EventManager.register();
-        dev.tcgshop.events.incident.IncidentModule.init();
         dev.tcgshop.events.actor.ActorModule.init();
 
         Platform.INSTANCE.serverReloadListener(ResourceLocation.fromNamespaceAndPath(MOD_ID, "prices"), new PriceService.ReloadListener());
@@ -383,7 +375,6 @@ public class TcgShop {
                     dev.tcgshop.events.EventsConfig.load(); // 0.9: config/tcgshop-events.json
                     dev.tcgshop.events.actor.ActorConfig.load();
                     dev.tcgshop.casino.CasinoConfig.load(); // 1.0 beta 3: config/tcgshop-casino.json
-                    dev.tcgshop.shop.CleanConfig.load(); // 1.1: config/tcgshop-clean.json
                     dev.tcgshop.social.SocialConfig.load(); // 1.2: config/tcgshop-social.json (spectators, tournaments)
                     dev.tcgshop.npc.NpcConfig.load(); // 1.1: config/tcgshop-npcs.json (Mayor, collectors, Engineer)
                     ; // 1.3: config/tcgshop-lategame.json
@@ -418,20 +409,6 @@ public class TcgShop {
                             world.setDayTime(tod);
                             LOGGER.info("[phasebtest] day shift: 7:00 {} · 20:00 {} {}", d1, d2, d1 && !d2 ? "OK" : "FAIL");
                             try {
-                                var b = java.util.Objects.requireNonNull(dev.tcgshop.entity.TcgEntities.BEGGAR.create(world));
-                                b.moveTo(base.getX() + 2.5, base.getY(), base.getZ() + 0.5, 0, 0);
-                                world.addFreshEntity(b);
-                                var m = java.util.Objects.requireNonNull(dev.tcgshop.entity.TcgEntities.BLACK_MARKET.create(world));
-                                m.moveTo(base.getX() + 4.5, base.getY(), base.getZ() + 0.5, 0, 0);
-                                m.rollOffer();
-                                world.addFreshEntity(m);
-                                var nbt = new net.minecraft.nbt.CompoundTag();
-                                m.saveWithoutId(nbt);
-                                m.load(nbt);
-                                var nbt2 = new net.minecraft.nbt.CompoundTag();
-                                b.saveWithoutId(nbt2);
-                                b.load(nbt2);
-                                LOGGER.info("[phasebtest] beggar and black-market dealer created and saved (pack: {}) OK", nbt.contains("Offer"));
                                 // social data: save and load (favorites, history, friends)
                                 var sd = dev.tcgshop.shop.SocialServer.Data.get(ctx.getSource().getServer());
                                 var root = sd.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess());
@@ -763,9 +740,6 @@ public class TcgShop {
                                         case "progression" -> dev.tcgshop.shop.ProgressionSelfTest.run(world, base); // 1.1: core resale, tier difficulty, shop visits
                                         case "staff" -> dev.tcgshop.shop.StaffSelfTest.run(world, base); // 1.1: guards, cashiers, register, tips, theft risk
                                         case "customers" -> dev.tcgshop.shop.CustomerSelfTest.run(world, base); // 1.1: haggling/charm, markup, decor, roofs, names, lines
-                                        case "cleanliness" -> dev.tcgshop.shop.CleanSelfTest.run(world, base); // 1.1: score, droppings + mop, freshener, wide door, decor, furniture call
-                                        case "checkout" -> dev.tcgshop.shop.CheckoutSelfTest.run(world, base); // 1.2: pay from the floor (never on the register/counter), leave at once, smell sweeps
-                                        case "staff_access" -> dev.tcgshop.shop.StaffAccessSelfTest.run(world, base); // 1.2 group B: partners, 5 cashiers/guards, guards vs mobs, janitor
                                         case "big_doors" -> dev.tcgshop.shop.BigDoorSelfTest.run(world, base); // 1.2 C3/C4: 3x4-5x6 shutters, iron rules, roll animation
                                         case "render_caches" -> LOGGER.info("[selftest] render_caches: {}", dev.tcgshop.shop.RenderCacheSelfTest.run()); // 1.4.0 (O): render tables = formulas
                                         case "gui_caches" -> LOGGER.info("[selftest] gui_caches: {}", dev.tcgshop.shop.GuiCacheSelfTest.run()); // 1.4.0 (O, B2): GUI cache helpers (tracked sets, fill merging)

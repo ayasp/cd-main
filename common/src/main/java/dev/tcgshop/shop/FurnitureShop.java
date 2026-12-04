@@ -108,7 +108,7 @@ public final class FurnitureShop {
 
     /** The mod's own furniture: 1.1 decor / freshener / wide door ({@link CleanBlocks#CATALOG}) and 1.2 Noir shelves ({@link BlackShelves}). */
     public static boolean ownCatalog(ResourceLocation id) {
-        return CleanBlocks.isCatalog(id) || BlackShelves.isCatalog(id) || CleaningRobot.isCatalog(id) // 1.3.5: the cleaning robot
+        return CleanBlocks.isCatalog(id) || BlackShelves.isCatalog(id)
                 || PokemonRepeller.isCatalog(id) // 1.3.5 (F5): the Pokemon repeller
                 || LightingBlocks.isCatalog(id); // 1.4.0 (F7): the Lighting collection
     }
@@ -139,7 +139,6 @@ public final class FurnitureShop {
     public static long basePrice(ResourceLocation id) {
         Long fixed = dev.tcgshop.EconomyConfig.INSTANCE.itemPrices == null ? null : dev.tcgshop.EconomyConfig.INSTANCE.itemPrices.get(id.toString());
         if (fixed != null) return Math.max(1, fixed);
-        if (CleaningRobot.isCatalog(id)) return Math.max(1, CleaningRobot.price()); // 1.3.5: CleanConfig.robotPrice
         if (PokemonRepeller.isCatalog(id)) return Math.max(1, PokemonRepeller.price()); // 1.3.5 (F5): CleanConfig.repellerPrice
         if (ownCatalog(id)) { // 1.1: our own items have fixed prices (CleanBlocks.PRICES; 1.2: BlackShelves.PRICES)
             Item ownItem = BuiltInRegistries.ITEM.get(id);
@@ -197,7 +196,6 @@ public final class FurnitureShop {
 
     /** What you pay for one unit. */
     public static long buyPrice(ResourceLocation id, int kind) {
-        if (CleaningRobot.isCatalog(id)) return basePrice(id); // 1.3.5: the robot costs the same at the seller and on the phone
         if (PokemonRepeller.isCatalog(id)) return basePrice(id); // 1.3.5 (F5): so does the Pokemon repeller
         return Math.max(1, Math.round(basePrice(id) * buyFactor(kind)));
     }
@@ -252,7 +250,6 @@ public final class FurnitureShop {
         List<Item> own = new ArrayList<>(CleanBlocks.CATALOG);
         own.addAll(BlackShelves.ITEMS); // 1.2: the Noir shelves
         own.addAll(LightingBlocks.ITEMS); // 1.4.0 (F7): the Lighting collection
-        if (kind == KIND_SELLER || kind == KIND_PHONE) own.add(CleaningRobot.ITEM); // 1.3.5: the cleaning robot (not the Wholesaler)
         if (kind == KIND_SELLER || kind == KIND_PHONE) own.add(PokemonRepeller.ITEM); // 1.3.5 (F5): the Pokemon repeller (not the Wholesaler)
         if (!CobbleFurniesCompat.available() && statues.isEmpty() && own.isEmpty()) {
             player.displayClientMessage(Component.translatable("tcgshop.furn.unavailable").withStyle(ChatFormatting.GRAY), true);
@@ -313,7 +310,6 @@ public final class FurnitureShop {
         ResourceLocation id = ResourceLocation.tryParse(p.item());
         boolean statue = (false); // statues and the mansion key
         if (id == null || (!statue && !ownCatalog(id) && !CobbleFurniesCompat.tradeable(id))) return;
-        if (CleaningRobot.isCatalog(id) && kind == KIND_WHOLESALER) return; // 1.3.5: the robot is sold by the Furniture Seller and the phone only
         if (PokemonRepeller.isCatalog(id) && kind == KIND_WHOLESALER) return; // 1.3.5 (F5): so is the Pokemon repeller
         if (!CobbleDollarsBridge.isAvailable()) {
             player.displayClientMessage(Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED), true);

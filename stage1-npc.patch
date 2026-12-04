@@ -1,0 +1,1280 @@
+diff --git a/tcgshop/EconomyConfig.java b/tcgshop/EconomyConfig.java
+index 629c3f0..148cba2 100644
+--- a/tcgshop/EconomyConfig.java
++++ b/tcgshop/EconomyConfig.java
+@@ -157,10 +157,6 @@ public class EconomyConfig {
+     public int collectorHuntVersion = 0;
+ 
+     // --- Special encounters ---
+-    /** Chance (every half day) of the card beggar / the black-market dealer appearing. */
+-    public double beggarChance = 0.25, blackMarketChance = 0.02;
+-    /** Chance that the black-market dealer offers a pack from the locked sets. */
+-    public double blackMarketLockedChance = 0.12;
+ 
+     // --- 1.0 onboarding (onboarding/*) ---
+     /** Money given once, when a new player (one who got the 1.0 starter kit) opens their first pack. 0 = off. */
+@@ -169,10 +165,6 @@ public class EconomyConfig {
+     public boolean uniqueCollectorEnabled = true;
+     public int uniqueCollectorPlayTicks = 60_000;
+     public long uniqueCollectorOffer = 5_000;
+-    /** One-time taunting rival: on/off, play time without owning a shop before he shows up (96,000 = 4 Minecraft days), value of the card he throws. */
+-    public boolean taunterEnabled = true;
+-    public int taunterNoShopPlayTicks = 96_000;
+-    public long taunterCardValue = 15_000;
+     /** Extra Wholesaler visits for players without a shop: chance of each of the two extra rolls every half day. 0 = off. */
+     public double wholesalerNoShopChance = 0.35;
+     /** 1.0 migration marker: starterPackCount in tcgshop.json moved from the old default 3 to 5. Absent in old files = 0. */
+@@ -477,10 +469,8 @@ public class EconomyConfig {
+         _help.put("repWeightAesthetics/Value/Safety", "Weight of Aesthetics, Value and Safety in the total reputation.");
+         _help.put("infamyPerKill/infamyDecayPerDay", "Reputation you lose for killing a shop NPC and how much you recover each day.");
+         _help.put("collector*", "1.0: stealing a card from the Wandering Collector. collectorTheftRepLoss/Infamy: reputation points and infamy all your shops lose if you escape (and, with collectorKillPenaltyChance, if you kill him). collectorDeathRepLoss/Infamy: the loss if he kills you (the stolen card vanishes too). collectorRobbedHealth/Damage: his health and hit damage while he hunts you.");
+-        _help.put("beggarChance/blackMarketChance", "Chance every half Minecraft day that the card beggar / the black marketeer (very rare) appears.");
+         _help.put("startingMoney", "1.0: money a new player receives once, when they open their first pack (only players who got the 1.0 starter kit). 0 = off.");
+         _help.put("uniqueCollector*", "1.0: one-time unique collector. After uniqueCollectorPlayTicks of play time (60,000 = 2.5 Minecraft days) he visits once and offers uniqueCollectorOffer for one card you own.");
+-        _help.put("taunter*", "1.0: one-time taunting rival. After taunterNoShopPlayTicks of play time without a shop (96,000 = 4 Minecraft days) he throws you a card worth about taunterCardValue and teases you into opening a shop.");
+         _help.put("wholesalerNoShopChance", "1.0: players without a shop get two extra Wholesaler rolls every half Minecraft day with this chance each. 0 = off.");
+         _help.put("gradingBaseFees/gradingValuePct", "Grading cost per card: fixed + % of the value (economy, standard, express).");
+         _help.put("restore*/damagedValueFactor", "1.2: Grade-Breaking Pliers crack a slab below Grade 5.0 into a partially damaged card worth damagedValueFactor of the undamaged card (at most 0.39). The Card Restorer (phone, CobbleGrade app, Restore tab) charges restoreBaseFee + restoreValuePct of the undamaged value per card and takes restoreHours in-game hours. It returns the card graded with a new certificate: the grade is rolled like normal grading (the owner whole-grade table of its print era, 2016 or earlier = old, with a random decimal) and if that roll is below the grade the slab had, the card keeps the cracked grade instead (never worse). restoreHighChance and restoreHighChanceOld are legacy keys and no longer change anything. 1.3 speeds (picked in the Restore tab): Economy takes restoreEconomyHours, Standard restoreHours, Express restoreExpressHours, and the fee is multiplied by restoreSpeedFeeMult (economy, standard, express; default x0.7 / x1 / x2). The difficulty in tcgshop.json multiplies the fees (costs).");
+@@ -644,14 +634,9 @@ public class EconomyConfig {
+         if (repWeightAesthetics + repWeightValue + repWeightSafety <= 0) { repWeightAesthetics = 0.35; repWeightValue = 0.4; repWeightSafety = 0.25; }
+         infamyPerKill = Math.max(0, Math.min(100, infamyPerKill));
+         infamyDecayPerDay = Math.max(0, Math.min(100, infamyDecayPerDay));
+-        beggarChance = clamp(beggarChance, 0, 1);
+-        blackMarketChance = clamp(blackMarketChance, 0, 1);
+-        blackMarketLockedChance = clamp(blackMarketLockedChance, 0, 1);
+         startingMoney = Math.max(0, startingMoney);
+         uniqueCollectorPlayTicks = Math.max(0, uniqueCollectorPlayTicks);
+         uniqueCollectorOffer = Math.max(0, uniqueCollectorOffer);
+-        taunterNoShopPlayTicks = Math.max(0, taunterNoShopPlayTicks);
+-        taunterCardValue = Math.max(0, taunterCardValue);
+         wholesalerNoShopChance = clamp(wholesalerNoShopChance, 0, 1);
+         repSoftCap = Math.max(0, Math.min(100, repSoftCap));
+         repTopExponent = clamp(repTopExponent, 1, 5);
+diff --git a/tcgshop/TcgShop.java b/tcgshop/TcgShop.java
+index 31d2239..598e863 100644
+--- a/tcgshop/TcgShop.java
++++ b/tcgshop/TcgShop.java
+@@ -138,19 +138,12 @@ public class TcgShop {
+                     if (p.data().getString("a").equals("list")) dev.tcgshop.shop.SocialServer.sendDisplays(pl);
+                     else dev.tcgshop.shop.SocialServer.displaysAction(pl, p.data());
+                 }
+-                case "beggar" -> {
+-                    if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.BeggarEntity b) b.answer(pl, p.data().getString("action"));
+-                }
+                 case "unique_collector" -> {
+                     if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.UniqueCollectorEntity u) u.answer(pl, p.data().getString("action"));
+                 }
+                 case "duelist" -> { // 1.0 Wandering Duelist: stakes window answer
+                     if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.WanderingDuelistEntity d) d.answer(pl, p.data().getString("action"));
+                 }
+-                case "black_market" -> {
+-                    if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.BlackMarketEntity m && p.data().hasUUID("mon"))
+-                        m.trade(pl, p.data().getUUID("mon"));
+-                }
+                 default -> { }
+             }
+         }));
+@@ -418,20 +411,6 @@ public class TcgShop {
+                             world.setDayTime(tod);
+                             LOGGER.info("[phasebtest] day shift: 7:00 {} · 20:00 {} {}", d1, d2, d1 && !d2 ? "OK" : "FAIL");
+                             try {
+-                                var b = java.util.Objects.requireNonNull(dev.tcgshop.entity.TcgEntities.BEGGAR.create(world));
+-                                b.moveTo(base.getX() + 2.5, base.getY(), base.getZ() + 0.5, 0, 0);
+-                                world.addFreshEntity(b);
+-                                var m = java.util.Objects.requireNonNull(dev.tcgshop.entity.TcgEntities.BLACK_MARKET.create(world));
+-                                m.moveTo(base.getX() + 4.5, base.getY(), base.getZ() + 0.5, 0, 0);
+-                                m.rollOffer();
+-                                world.addFreshEntity(m);
+-                                var nbt = new net.minecraft.nbt.CompoundTag();
+-                                m.saveWithoutId(nbt);
+-                                m.load(nbt);
+-                                var nbt2 = new net.minecraft.nbt.CompoundTag();
+-                                b.saveWithoutId(nbt2);
+-                                b.load(nbt2);
+-                                LOGGER.info("[phasebtest] beggar and black-market dealer created and saved (pack: {}) OK", nbt.contains("Offer"));
+                                 // social data: save and load (favorites, history, friends)
+                                 var sd = dev.tcgshop.shop.SocialServer.Data.get(ctx.getSource().getServer());
+                                 var root = sd.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess());
+diff --git a/tcgshop/client/ShopClient.java b/tcgshop/client/ShopClient.java
+index 9d5c84f..6d93418 100644
+--- a/tcgshop/client/ShopClient.java
++++ b/tcgshop/client/ShopClient.java
+@@ -261,8 +261,6 @@ public final class ShopClient {
+                         dev.tcgshop.shop.BoosterBox.W, dev.tcgshop.shop.BoosterBox.H, dev.tcgshop.shop.BoosterBox.D));
+         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.WHOLESALER, dev.tcgshop.client.render.TcgNpcRenderer::new);
+         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.TRADER, dev.tcgshop.client.render.TcgNpcRenderer::new);
+-        ClientPlatform.INSTANCE.entityRenderer(TcgEntities.BEGGAR, dev.tcgshop.client.render.TcgNpcRenderer::new);
+-        ClientPlatform.INSTANCE.entityRenderer(TcgEntities.BLACK_MARKET, dev.tcgshop.client.render.TcgNpcRenderer::new);
+         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.FURNITURE_SELLER, dev.tcgshop.client.render.TcgNpcRenderer::new);
+         // Manager Goggles in the Accessories face slot (the head slot uses the item model's "head" transform)
+         dev.tcgshop.client.render.GogglesFeatureRenderer.register();
+diff --git a/tcgshop/client/TcgShopClient.java b/tcgshop/client/TcgShopClient.java
+index 3919659..5d7abe1 100644
+--- a/tcgshop/client/TcgShopClient.java
++++ b/tcgshop/client/TcgShopClient.java
+@@ -38,7 +38,6 @@ public class TcgShopClient {
+         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.SCALPER, dev.tcgshop.client.render.TcgNpcRenderer::new);
+         // 1.0 onboarding one-time visitors
+         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.UNIQUE_COLLECTOR, dev.tcgshop.client.render.TcgNpcRenderer::new);
+-        ClientPlatform.INSTANCE.entityRenderer(TcgEntities.RIVAL, dev.tcgshop.client.render.TcgNpcRenderer::new);
+         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.WANDERING_DUELIST, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.0 Wandering Duelist
+         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.ENGINEER, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.1 CREATive Engineer
+         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.JANITOR, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.2 janitor
+@@ -96,7 +95,6 @@ public class TcgShopClient {
+         ClientPlatform.INSTANCE.receive(dev.tcgshop.network.UiPayloads.Open.ID, p -> Minecraft.getInstance().execute(() -> {
+             switch (p.kind()) {
+                 case "slot" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.SlotEditScreen(p.data()));
+-                case "beggar" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.BeggarScreen(p.data()));
+                 case "unique_collector" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.UniqueCollectorScreen(p.data()));
+                 case "duelist" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.DuelistStakesScreen(p.data())); // 1.0 Wandering Duelist
+                 case "shop_status" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.ShopStatusScreen(p.data()));
+@@ -104,7 +102,6 @@ public class TcgShopClient {
+                     if (p.data().hasUUID("zone"))
+                         Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.RegisterScreen(p.data().getUUID("zone"), false, null));
+                 }
+-                case "black_market" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.BlackMarketScreen(p.data()));
+                 case "engineer" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.EngineerScreen(p.data())); // 1.1 CREATive Engineer
+                 case "binder_market" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.BinderMarketScreen(p.data()));
+                 case "binder_market_update" -> {
+diff --git a/tcgshop/client/render/NpcSkins.java b/tcgshop/client/render/NpcSkins.java
+index 625347a..36afc5b 100644
+--- a/tcgshop/client/render/NpcSkins.java
++++ b/tcgshop/client/render/NpcSkins.java
+@@ -34,7 +34,7 @@ public final class NpcSkins {
+ 
+     /** Roles with their own skin sets (must match tools/gen_npc_skins.py COUNTS). */
+     private static final String[] ROLES = {
+-            "customer", "cashier", "guard", "wholesaler", "beggar", "black_market", "furniture_seller", "trader", "scalper",
++            "customer", "cashier", "guard", "wholesaler", "furniture_seller", "trader", "scalper",
+             "mayor", "engineer", "janitor", "manager", "card_expert", // 1.1 NPC update; 1.2 janitor; 1.3 (C4b) general manager, card expert
+             "tourist", "park_operator", "park_mechanic", "park_mascot"}; // 1.3 (C7) theme park
+     private static final int MAX_PROBE = 512;
+diff --git a/tcgshop/client/screen/BeggarScreen.java b/tcgshop/client/screen/BeggarScreen.java
+deleted file mode 100644
+index 14d5cc8..0000000
+--- a/tcgshop/client/screen/BeggarScreen.java
++++ /dev/null
+@@ -1,83 +0,0 @@
+-package dev.tcgshop.client.screen;
+-
+-import dev.masterball.api.platform.Platform;
+-import dev.masterball.api.platform.ClientPlatform;
+-import dev.tcgshop.client.binder.Ui;
+-import dev.tcgshop.network.UiPayloads;
+-import dev.tcgshop.pricing.PriceService;
+-import net.minecraft.ChatFormatting;
+-import net.minecraft.client.gui.GuiGraphics;
+-import net.minecraft.client.gui.screens.Screen;
+-import net.minecraft.nbt.CompoundTag;
+-import net.minecraft.network.chat.Component;
+-import java.util.ArrayList;
+-import java.util.List;
+-
+-/** Card beggar: give them coins, give them the card in your hand, say no or chase them off. */
+-public class BeggarScreen extends Screen {
+-    private final int id;
+-    private final String name;
+-    private final boolean hasCard;
+-    private final List<int[]> rects = new ArrayList<>();
+-    private final List<String> actions = new ArrayList<>();
+-
+-    public BeggarScreen(CompoundTag d) {
+-        super(Component.translatable("tcgshop.beggar.title"));
+-        id = d.getInt("id");
+-        name = d.getString("name");
+-        hasCard = d.getBoolean("card");
+-    }
+-
+-    @Override
+-    public boolean isPauseScreen() { return false; }
+-
+-    @Override
+-    public void render(GuiGraphics ctx, int mx, int my, float delta) {
+-        rects.clear();
+-        actions.clear();
+-        int w = 260, h = 172, x = (width - w) / 2, y = (height - h) / 2;
+-        ctx.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x66000000);
+-        Ui.roundGradient(ctx, x, y, w, h, 0xF02A2620, 0xF0161410);
+-        Ui.roundGradient(ctx, x, y, w, 22, 0xFF7A6A52, 0xFF4A4038);
+-        Draw.scaledCentered(ctx, Component.translatable("tcgshop.beggar.title").withStyle(ChatFormatting.BOLD), x + w / 2f, y + 7, 1f, 0xFFFFFFFF);
+-        ctx.drawString(font, Component.literal(name).withStyle(ChatFormatting.YELLOW), x + 10, y + 28, 0xFFFFFFFF);
+-        int ty = y + 40;
+-        for (var l : font.split(Component.translatable("tcgshop.beggar.ask").withStyle(ChatFormatting.ITALIC), w - 20)) {
+-            ctx.drawString(font, l, x + 10, ty, 0xFFDDD6C8);
+-            ty += 10;
+-        }
+-        int by = y + h - 92, bw = (w - 28) / 3;
+-        btn(ctx, x + 10, by, bw, 16, Component.literal(PriceService.format(50)), 0xFF5A7A3A, "give_50", mx, my);
+-        btn(ctx, x + 14 + bw, by, bw, 16, Component.literal(PriceService.format(250)), 0xFF4A8A3A, "give_250", mx, my);
+-        btn(ctx, x + 18 + bw * 2, by, bw, 16, Component.literal(PriceService.format(1000)), 0xFF3A9A4A, "give_1000", mx, my);
+-        by += 20;
+-        if (hasCard) btn(ctx, x + 10, by, w - 20, 16, Component.translatable("tcgshop.beggar.give_card"), 0xFF3A6FD8, "give_card", mx, my);
+-        else Ui.text(ctx, Component.translatable("tcgshop.beggar.hold_card"), x, by + 4, w, 10, 0xFF8A8478, false);
+-        by += 24;
+-        int bw2 = (w - 24) / 2;
+-        btn(ctx, x + 10, by, bw2, 16, Component.translatable("tcgshop.beggar.polite"), 0xFF4A4A58, "polite", mx, my);
+-        btn(ctx, x + 14 + bw2, by, bw2, 16, Component.translatable("tcgshop.beggar.rude"), 0xFF8A1F1F, "rude", mx, my);
+-        Ui.text(ctx, Component.translatable("tcgshop.beggar.hint"), x, y + h - 14, w, 10, 0xFF8A8478, false);
+-    }
+-
+-    private void btn(GuiGraphics ctx, int x, int y, int w, int h, Component label, int color, String action, int mx, int my) {
+-        Ui.button(ctx, x, y, w, h, label, mx, my, true, color);
+-        rects.add(new int[]{x, y, w, h});
+-        actions.add(action);
+-    }
+-
+-    @Override
+-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+-        for (int i = 0; i < rects.size(); i++) {
+-            int[] r = rects.get(i);
+-            if (!Ui.in(mouseX, mouseY, r[0], r[1], r[2], r[3])) continue;
+-            CompoundTag d = new CompoundTag();
+-            d.putInt("id", id);
+-            d.putString("action", actions.get(i));
+-            ClientPlatform.INSTANCE.send(new UiPayloads.Act("beggar", d));
+-            onClose();
+-            return true;
+-        }
+-        return super.mouseClicked(mouseX, mouseY, button);
+-    }
+-}
+diff --git a/tcgshop/client/screen/BlackMarketScreen.java b/tcgshop/client/screen/BlackMarketScreen.java
+deleted file mode 100644
+index 655c556..0000000
+--- a/tcgshop/client/screen/BlackMarketScreen.java
++++ /dev/null
+@@ -1,127 +0,0 @@
+-package dev.tcgshop.client.screen;
+-
+-import dev.masterball.api.platform.Platform;
+-import dev.masterball.api.platform.ClientPlatform;
+-import dev.tcgshop.client.binder.Ui;
+-import dev.tcgshop.network.UiPayloads;
+-import net.minecraft.ChatFormatting;
+-import net.minecraft.client.gui.GuiGraphics;
+-import net.minecraft.client.gui.screens.Screen;
+-import net.minecraft.nbt.CompoundTag;
+-import net.minecraft.nbt.ListTag;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.util.Mth;
+-import net.minecraft.world.item.ItemStack;
+-import java.util.ArrayList;
+-import java.util.List;
+-import java.util.UUID;
+-
+-/**
+- * Black-market dealer: you see the pack on offer, pick which Pokémon from your party to give and confirm twice
+- * (pick + "Sí, cambiar"). The trade only happens if the server manages to remove the Pokémon.
+- */
+-public class BlackMarketScreen extends Screen {
+-    private record Mon(UUID uuid, Component name, int level, boolean shiny, String species) {}
+-
+-    private final int id;
+-    private final ItemStack pack;
+-    private final boolean rare;
+-    private final List<Mon> mons = new ArrayList<>();
+-    private int selected = -1;
+-    private boolean confirming;
+-    private final double opened = System.nanoTime() / 1e9;
+-    private final List<int[]> rects = new ArrayList<>();
+-    private final List<Runnable> acts = new ArrayList<>();
+-
+-    public BlackMarketScreen(CompoundTag d) {
+-        super(Component.translatable("tcgshop.bm.title"));
+-        var mc = net.minecraft.client.Minecraft.getInstance();
+-        id = d.getInt("id");
+-        pack = mc.level == null ? ItemStack.EMPTY : ItemStack.parse(mc.level.registryAccess(), d.get("pack")).orElse(ItemStack.EMPTY);
+-        rare = d.getBoolean("rare");
+-        ListTag l = d.getList("mons", 10);
+-        for (int i = 0; i < l.size(); i++) {
+-            CompoundTag c = l.getCompound(i);
+-            Component name;
+-            try {
+-                name = mc.level == null ? Component.literal(c.getString("sp")) : Component.Serializer.fromJson(c.getString("n"), mc.level.registryAccess());
+-            } catch (Exception e) {
+-                name = Component.literal(c.getString("sp"));
+-            }
+-            mons.add(new Mon(c.getUUID("u"), name == null ? Component.literal(c.getString("sp")) : name, c.getInt("l"), c.getBoolean("s"), c.getString("sp")));
+-        }
+-    }
+-
+-    @Override
+-    public boolean isPauseScreen() { return false; }
+-
+-    @Override
+-    public void render(GuiGraphics ctx, int mx, int my, float delta) {
+-        rects.clear();
+-        acts.clear();
+-        double t = System.nanoTime() / 1e9;
+-        ctx.fillGradient(0, 0, width, height, 0xB0100818, 0xE0050208);
+-        int w = 320, h = 214, x = (width - w) / 2, y = (height - h) / 2;
+-        float in = (float) Mth.clamp((t - opened) / 0.4, 0, 1);
+-        ctx.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x88000000);
+-        Ui.roundGradient(ctx, x, y, w, h, 0xF01A1426, 0xF00A0812);
+-        Ui.roundGradient(ctx, x, y, w, 22, 0xFF4A2A6A, 0xFF24143A);
+-        Draw.scaledCentered(ctx, Component.translatable("tcgshop.bm.title").withStyle(ChatFormatting.BOLD), x + w / 2f, y + 7, 1f, Draw.withAlpha(0xFFE0D0FF, in));
+-        // the pack on offer
+-        int cw = 70, ch = Math.round(cw / Draw.CARD_RATIO), cx = x + 14, cy = y + 32;
+-        Draw.glow(ctx, cx + cw / 2f, cy + ch / 2f, cw * 1.4f, ch * 1.2f, rare ? 0xFFFFD34D : 0xFFB06BFF, 0.3f + 0.12f * (float) Math.sin(t * 2.5));
+-        CatalogPanel.drawProduct(ctx, pack, cx, cy, cw, ch);
+-        Ui.text(ctx, Component.literal(Ui.ellipsis(pack.getHoverName().getString(), cw + 30)), cx - 15, cy + ch + 4, cw + 30, 10, rare ? Ui.GOLD : 0xFFE0D0FF, true);
+-        if (rare) Ui.text(ctx, Component.translatable("tcgshop.bm.rare").withStyle(ChatFormatting.BOLD), cx - 15, cy + ch + 15, cw + 30, 10, Ui.GOLD, false);
+-        // party
+-        int lx = x + cw + 34, lw = w - cw - 46;
+-        ctx.drawString(font, Component.translatable("tcgshop.bm.pick"), lx, y + 30, 0xFFCFC2E8);
+-        int ry = y + 44;
+-        for (int i = 0; i < mons.size(); i++) {
+-            Mon m = mons.get(i);
+-            boolean on = i == selected, hover = Ui.in(mx, my, lx, ry, lw, 18);
+-            Ui.round(ctx, lx, ry, lw, 18, on ? 0xFF5A3A8A : hover ? 0xFF33284A : 0xFF201A30);
+-            if (on) Ui.outline(ctx, lx, ry, lw, 18, 0xFFE0D0FF);
+-            Component label = m.name().copy().append(Component.literal("  Nv. " + m.level()).withStyle(ChatFormatting.GRAY));
+-            if (m.shiny()) label = Component.literal("✦ ").withStyle(ChatFormatting.GOLD).append(label);
+-            ctx.drawString(font, label, lx + 6, ry + 5, 0xFFFFFFFF, false);
+-            final int k = i;
+-            rects.add(new int[]{lx, ry, lw, 18});
+-            acts.add(() -> { selected = k; confirming = false; });
+-            ry += 21;
+-        }
+-        int by = y + h - 28;
+-        if (selected >= 0) {
+-            Mon m = mons.get(selected);
+-            Component q = confirming ? Component.translatable("tcgshop.bm.sure", m.name(), pack.getHoverName()) : Component.translatable("tcgshop.bm.offer", m.name());
+-            Ui.text(ctx, q, x, by - 14, w, 10, confirming ? 0xFFFF9F6B : 0xFFDDD0F0, false);
+-            String key = confirming ? "tcgshop.bm.confirm" : "tcgshop.bm.trade";
+-            Ui.button(ctx, x + w - 150, by, 136, 18, Component.translatable(key), mx, my, true, confirming ? 0xFF8A1F5A : 0xFF5A3A8A);
+-            rects.add(new int[]{x + w - 150, by, 136, 18});
+-            acts.add(() -> {
+-                if (!confirming) { confirming = true; return; }
+-                CompoundTag d = new CompoundTag();
+-                d.putInt("id", id);
+-                d.putUUID("mon", m.uuid());
+-                ClientPlatform.INSTANCE.send(new UiPayloads.Act("black_market", d));
+-                onClose();
+-            });
+-        } else Ui.text(ctx, Component.translatable("tcgshop.bm.choose"), x, by + 5, w, 10, 0xFF8A80A0, false);
+-        Ui.button(ctx, x + 14, by, 90, 18, Component.translatable("tcgshop.bm.leave"), mx, my, true, 0xFF39324A);
+-        rects.add(new int[]{x + 14, by, 90, 18});
+-        acts.add(this::onClose);
+-    }
+-
+-    @Override
+-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+-        for (int i = 0; i < rects.size(); i++) {
+-            int[] r = rects.get(i);
+-            if (Ui.in(mouseX, mouseY, r[0], r[1], r[2], r[3])) {
+-                acts.get(i).run();
+-                if (minecraft != null && minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.4f, 0.9f);
+-                return true;
+-            }
+-        }
+-        return super.mouseClicked(mouseX, mouseY, button);
+-    }
+-}
+diff --git a/tcgshop/entity/BeggarEntity.java b/tcgshop/entity/BeggarEntity.java
+deleted file mode 100644
+index 23e5ac6..0000000
+--- a/tcgshop/entity/BeggarEntity.java
++++ /dev/null
+@@ -1,226 +0,0 @@
+-package dev.tcgshop.entity;
+-
+-import dev.masterball.api.platform.Net;
+-import dev.masterball.api.card.CardInfo;
+-import dev.masterball.api.card.Rarity;
+-import dev.tcgshop.collection.CollectionService;
+-import dev.tcgshop.economy.CobbleDollarsBridge;
+-import dev.tcgshop.pricing.PriceService;
+-import dev.tcgshop.shop.PackLock;
+-import dev.tcgshop.shop.ShopZones;
+-import net.minecraft.ChatFormatting;
+-import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.nbt.CompoundTag;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.network.syncher.EntityDataAccessor;
+-import net.minecraft.network.syncher.EntityDataSerializers;
+-import net.minecraft.network.syncher.SynchedEntityData;
+-import net.minecraft.resources.ResourceLocation;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.sounds.SoundEvents;
+-import net.minecraft.world.InteractionHand;
+-import net.minecraft.world.InteractionResult;
+-import net.minecraft.world.entity.EntityType;
+-import net.minecraft.world.entity.Mob;
+-import net.minecraft.world.entity.PathfinderMob;
+-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+-import net.minecraft.world.entity.ai.attributes.Attributes;
+-import net.minecraft.world.entity.ai.goal.FloatGoal;
+-import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+-import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+-import net.minecraft.world.entity.player.Player;
+-import net.minecraft.world.item.Item;
+-import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.level.Level;
+-import java.util.ArrayList;
+-import java.util.HashSet;
+-import java.util.List;
+-import java.util.Set;
+-import java.util.UUID;
+-
+-/**
+- * Card beggar: a broke TCG fan who hangs around shops. Asks you for a few coins or a card.
+- * Giving him something improves your shops' "good standing" (and sometimes he returns the favor with a card or a pack);
+- * sending him off rudely worsens it. Turning him down politely has no effect. Leaves after a while.
+- */
+-public class BeggarEntity extends PathfinderMob implements TcgNpc {
+-    private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(BeggarEntity.class, EntityDataSerializers.INT);
+-    private static final EntityDataAccessor<Integer> EMOTE = SynchedEntityData.defineId(BeggarEntity.class, EntityDataSerializers.INT);
+-    private int lifeTicks = 6000, talkCooldown;
+-    private final Set<UUID> helped = new HashSet<>();
+-
+-    public BeggarEntity(EntityType<? extends PathfinderMob> type, Level world) {
+-        super(type, world);
+-    }
+-
+-    public static AttributeSupplier.Builder createAttributes() {
+-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 16.0).add(Attributes.MOVEMENT_SPEED, 0.22);
+-    }
+-
+-    @Override
+-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+-        super.defineSynchedData(builder);
+-        builder.define(SKIN, 0);
+-        builder.define(EMOTE, EMOTE_NONE);
+-    }
+-
+-    @Override
+-    protected void registerGoals() {
+-        goalSelector.addGoal(0, new FloatGoal(this));
+-        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.45));
+-        goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 10f));
+-        goalSelector.addGoal(7, new RandomLookAroundGoal(this));
+-    }
+-
+-    @Override public String roleKey() { return "tcgshop.role.beggar"; }
+-    @Override public String npcTitle() { return ""; }
+-    @Override public int npcSkin() { return entityData.get(SKIN); }
+-    @Override public int emote() { return entityData.get(EMOTE); }
+-    @Override public boolean wantsAttention() { return helped.isEmpty() && lifeTicks > 600; }
+-
+-    @Override
+-    public void tick() {
+-        super.tick();
+-        if (level().isClientSide) return;
+-        if (!hasCustomName()) {
+-            setCustomName(Component.literal(NpcIdentity.randomName(random)));
+-            setCustomNameVisible(true);
+-            entityData.set(SKIN, NpcIdentity.randomSkin(random));
+-        }
+-        if (talkCooldown > 0) talkCooldown--;
+-        if (talkCooldown <= 0 && tickCount % 40 == 0 && level().getNearestPlayer(this, 10) != null && random.nextFloat() < 0.25f) {
+-            NpcLines.sayNear(this, helped.isEmpty() ? "beg_ambient" : "beg_thanks");
+-            talkCooldown = 600;
+-        }
+-        if (--lifeTicks <= 0) {
+-            ((ServerLevel) level()).sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, getX(), getY() + 1, getZ(), 8, 0.3, 0.5, 0.3, 0.02);
+-            discard();
+-        }
+-    }
+-
+-    @Override
+-    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+-        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+-        if (player instanceof ServerPlayer sp) {
+-            NpcLines.say(this, sp, "beg_hello");
+-            CompoundTag d = new CompoundTag();
+-            d.putInt("id", getId());
+-            d.putString("name", getName().getString());
+-            d.putBoolean("card", CardInfo.isCard(sp.getMainHandItem()));
+-            dev.tcgshop.shop.ShopServer.flushZones(sp); // 1.4.0 (O, A4-07): a zone sync due this tick goes out before the window opens
+-            if (Net.INSTANCE.canSend(sp, dev.tcgshop.network.UiPayloads.Open.ID))
+-                Net.INSTANCE.send(sp, new dev.tcgshop.network.UiPayloads.Open("beggar", d));
+-        }
+-        return InteractionResult.sidedSuccess(level().isClientSide);
+-    }
+-
+-    /** Player's answer: give_50 / give_250 / give_1000 / give_card / polite / rude. */
+-    public void answer(ServerPlayer p, String action) {
+-        if (distanceToSqr(p) > 8 * 8 || !isAlive()) return;
+-        ServerLevel world = p.serverLevel();
+-        switch (action) {
+-            case "give_50", "give_250", "give_1000" -> {
+-                long amount = Long.parseLong(action.substring(5));
+-                if (!CobbleDollarsBridge.tryCharge(p, amount)) {
+-                    p.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(amount)).withStyle(ChatFormatting.RED), true);
+-                    return;
+-                }
+-                charity(p, (int) Math.max(1, amount / 50));
+-                NpcLines.sayNear(this, amount >= 1000 ? "beg_thanks_big" : "beg_thanks");
+-                entityData.set(EMOTE, EMOTE_LOVE);
+-                double card = amount >= 1000 ? 0.25 : amount >= 250 ? 0.10 : 0.03, pack = amount >= 1000 ? 0.08 : amount >= 250 ? 0.02 : 0;
+-                reward(p, card, pack, amount >= 1000);
+-                helped.add(p.getUUID());
+-                lifeTicks = Math.min(lifeTicks, 900);
+-            }
+-            case "give_card" -> {
+-                ItemStack st = p.getMainHandItem();
+-                if (!CardInfo.isCard(st)) return;
+-                int tier = Rarity.of(st).tier;
+-                st.shrink(1);
+-                charity(p, 3 + tier * 2);
+-                NpcLines.sayNear(this, "beg_card_love");
+-                entityData.set(EMOTE, EMOTE_LOVE);
+-                reward(p, 0.12, 0.03, tier >= 2);
+-                helped.add(p.getUUID());
+-                lifeTicks = Math.min(lifeTicks, 900);
+-            }
+-            case "polite" -> {
+-                NpcLines.sayNear(this, "beg_polite_no");
+-                lifeTicks = Math.min(lifeTicks, 1200);
+-            }
+-            case "rude" -> {
+-                NpcLines.sayNear(this, "beg_rude");
+-                entityData.set(EMOTE, EMOTE_ANGRY);
+-                charity(p, -5);
+-                lifeTicks = Math.min(lifeTicks, 200);
+-                getNavigation().moveTo(getX() + (getX() - p.getX()) * 3, getY(), getZ() + (getZ() - p.getZ()) * 3, 0.7);
+-            }
+-            default -> {}
+-        }
+-        world.sendParticles(action.equals("rude") ? net.minecraft.core.particles.ParticleTypes.ANGRY_VILLAGER : net.minecraft.core.particles.ParticleTypes.HEART,
+-                getX(), getY() + 2, getZ(), 3, 0.3, 0.2, 0.3, 0);
+-    }
+-
+-    /** Good (or bad) standing across all of the player's shops. */
+-    private void charity(ServerPlayer p, int points) {
+-        boolean any = false;
+-        for (ServerLevel w : p.getServer().getAllLevels()) {
+-            ShopZones zs = ShopZones.get(w);
+-            for (ShopZones.Zone z : zs.all())
+-                if (z.owner.equals(p.getUUID())) {
+-                    z.charity = Math.max(-15, Math.min(15, z.charity + points));
+-                    zs.setDirty();
+-                    any = true;
+-                }
+-        }
+-        if (any) p.displayClientMessage(Component.translatable(points >= 0 ? "tcgshop.beggar.karma_up" : "tcgshop.beggar.karma_down").withStyle(points >= 0 ? ChatFormatting.GREEN : ChatFormatting.RED), true);
+-    }
+-
+-    /** Sometimes returns the favor: a card (better if you were generous) or, rarely, a pack. */
+-    private void reward(ServerPlayer p, double cardChance, double packChance, boolean good) {
+-        if (random.nextDouble() < packChance) {
+-            List<Item> packs = CardPools.unlockedSealedItems(); // 1.4.0 (O, B3): cached registry scan, lock applied live
+-            if (!packs.isEmpty()) {
+-                give(p, new ItemStack(packs.get(random.nextInt(packs.size()))));
+-                NpcLines.sayNear(this, "beg_gift");
+-                return;
+-            }
+-        }
+-        if (random.nextDouble() < cardChance) {
+-            List<Item> cards = CardPools.cards(); // 1.4.0 (O, B3): cached registry scan
+-            if (cards.isEmpty()) return;
+-            ItemStack pick = new ItemStack(cards.get(random.nextInt(cards.size())));
+-            for (int k = 0; k < 8 && good && Rarity.of(pick).tier == 0; k++) pick = new ItemStack(cards.get(random.nextInt(cards.size())));
+-            give(p, pick);
+-            NpcLines.sayNear(this, "beg_gift");
+-        }
+-    }
+-
+-    private static void give(ServerPlayer p, ItemStack st) {
+-        p.displayClientMessage(Component.translatable("tcgshop.beggar.gift", st.getDisplayName()).withStyle(ChatFormatting.GOLD), false);
+-        p.playNotifySound(SoundEvents.PLAYER_LEVELUP, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.5f);
+-        dev.tcgshop.advancement.CardAdvancements.noteObtained(p, st); // 1.1: an NPC gift counts for the set reward
+-        if (CardInfo.isCard(st) && CollectionService.store(p, List.of(st.copy()))) return;
+-        p.getInventory().placeItemBackInInventory(st);
+-    }
+-
+-    @Override
+-    public boolean removeWhenFarAway(double distanceSquared) { return false; }
+-
+-    @Override
+-    public void addAdditionalSaveData(CompoundTag nbt) {
+-        super.addAdditionalSaveData(nbt);
+-        nbt.putInt("Life", lifeTicks);
+-        nbt.putInt("NpcSkin", npcSkin());
+-    }
+-
+-    @Override
+-    public void readAdditionalSaveData(CompoundTag nbt) {
+-        super.readAdditionalSaveData(nbt);
+-        if (nbt.contains("Life")) lifeTicks = nbt.getInt("Life");
+-        entityData.set(SKIN, nbt.getInt("NpcSkin"));
+-    }
+-}
+diff --git a/tcgshop/entity/BlackMarketEntity.java b/tcgshop/entity/BlackMarketEntity.java
+deleted file mode 100644
+index 4b13324..0000000
+--- a/tcgshop/entity/BlackMarketEntity.java
++++ /dev/null
+@@ -1,190 +0,0 @@
+-package dev.tcgshop.entity;
+-
+-import dev.masterball.api.platform.Net;
+-import dev.masterball.api.card.CardInfo;
+-import dev.tcgshop.compat.CobblemonParty;
+-import dev.tcgshop.shop.PackLock;
+-import net.minecraft.ChatFormatting;
+-import net.minecraft.core.particles.ParticleTypes;
+-import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.nbt.CompoundTag;
+-import net.minecraft.nbt.ListTag;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.network.syncher.EntityDataAccessor;
+-import net.minecraft.network.syncher.EntityDataSerializers;
+-import net.minecraft.network.syncher.SynchedEntityData;
+-import net.minecraft.resources.ResourceLocation;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.sounds.SoundEvents;
+-import net.minecraft.sounds.SoundSource;
+-import net.minecraft.world.InteractionHand;
+-import net.minecraft.world.InteractionResult;
+-import net.minecraft.world.entity.EntityType;
+-import net.minecraft.world.entity.Mob;
+-import net.minecraft.world.entity.PathfinderMob;
+-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+-import net.minecraft.world.entity.ai.attributes.Attributes;
+-import net.minecraft.world.entity.ai.goal.FloatGoal;
+-import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+-import net.minecraft.world.entity.player.Player;
+-import net.minecraft.world.item.Item;
+-import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.level.Level;
+-import java.util.ArrayList;
+-import java.util.List;
+-import java.util.UUID;
+-
+-/**
+- * Black marketeer: very rarely appears near a player, hooded, and offers them ONE specific sealed pack in
+- * exchange for any Pokémon from their party. The pack is shown before accepting, it must be confirmed, and the Pokémon only
+- * disappears if Cobblemon confirms it left the party (and then the pack is handed over). Never leaves you without Pokémon.
+- * Vanishes after a few minutes or after the deal.
+- */
+-public class BlackMarketEntity extends PathfinderMob implements TcgNpc {
+-    private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(BlackMarketEntity.class, EntityDataSerializers.INT);
+-    private int lifeTicks = 3600;
+-    private ItemStack offer = ItemStack.EMPTY;
+-    private boolean traded;
+-    private UUID forPlayer;
+-
+-    public BlackMarketEntity(EntityType<? extends PathfinderMob> type, Level world) {
+-        super(type, world);
+-        setInvulnerable(true);
+-    }
+-
+-    public static AttributeSupplier.Builder createAttributes() {
+-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 40.0).add(Attributes.MOVEMENT_SPEED, 0.2);
+-    }
+-
+-    @Override
+-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+-        super.defineSynchedData(builder);
+-        builder.define(SKIN, 0);
+-    }
+-
+-    @Override
+-    protected void registerGoals() {
+-        goalSelector.addGoal(0, new FloatGoal(this));
+-        goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 16f));
+-    }
+-
+-    @Override public String roleKey() { return "tcgshop.role.black_market"; }
+-    @Override public String npcTitle() { return ""; }
+-    @Override public int npcSkin() { return entityData.get(SKIN); }
+-    @Override public int emote() { return EMOTE_NONE; }
+-    @Override public boolean wantsAttention() { return !traded; }
+-
+-    /** Picks the pack it offers: almost always a normal one; sometimes, one from the locked sets. */
+-    public void rollOffer() {
+-        List<Item> normal = new ArrayList<>(), rare = new ArrayList<>();
+-        List<ResourceLocation> ids = CardPools.sealedIds(); // 1.4.0 (O, B3): cached registry scan, lock applied live
+-        List<Item> items = CardPools.sealedItems();
+-        for (int i = 0; i < ids.size(); i++) (PackLock.locked(ids.get(i)) ? rare : normal).add(items.get(i));
+-        double rareChance = dev.tcgshop.EconomyConfig.INSTANCE.blackMarketLockedChance;
+-        List<Item> pool = !rare.isEmpty() && random.nextDouble() < rareChance ? rare : normal;
+-        if (pool.isEmpty()) pool = rare;
+-        if (!pool.isEmpty()) offer = new ItemStack(pool.get(random.nextInt(pool.size())));
+-    }
+-
+-    public void setForPlayer(UUID id) { forPlayer = id; }
+-
+-    @Override
+-    public void tick() {
+-        super.tick();
+-        if (level().isClientSide) {
+-            if (tickCount % 6 == 0) level().addParticle(ParticleTypes.SMOKE, getX() + (random.nextDouble() - 0.5) * 0.6, getY() + 0.2, getZ() + (random.nextDouble() - 0.5) * 0.6, 0, 0.02, 0);
+-            return;
+-        }
+-        if (!hasCustomName()) {
+-            setCustomName(Component.translatable("tcgshop.bm.name").withStyle(ChatFormatting.DARK_PURPLE));
+-            setCustomNameVisible(true);
+-            entityData.set(SKIN, NpcIdentity.randomSkin(random));
+-        }
+-        if (offer.isEmpty()) rollOffer();
+-        if (tickCount % 200 == 0 && !traded && level().getNearestPlayer(this, 12) != null && random.nextFloat() < 0.4f) NpcLines.sayNear(this, "bm_ambient");
+-        if (--lifeTicks <= 0) vanish();
+-    }
+-
+-    private void vanish() {
+-        if (level() instanceof ServerLevel w) {
+-            w.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1, getZ(), 30, 0.4, 0.8, 0.4, 0.02);
+-            w.playSound(null, blockPosition(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.NEUTRAL, 1f, 0.7f);
+-        }
+-        discard();
+-    }
+-
+-    @Override
+-    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+-        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+-        if (!(player instanceof ServerPlayer sp)) return InteractionResult.sidedSuccess(level().isClientSide);
+-        if (traded || offer.isEmpty()) { NpcLines.say(this, sp, "bm_leave"); return InteractionResult.SUCCESS; }
+-        List<CobblemonParty.Mon> mons = CobblemonParty.list(sp);
+-        if (mons.size() <= 1) {
+-            NpcLines.say(this, sp, "bm_no");
+-            sp.displayClientMessage(Component.translatable("tcgshop.bm.need_two").withStyle(ChatFormatting.GRAY), true);
+-            return InteractionResult.SUCCESS;
+-        }
+-        NpcLines.say(this, sp, "bm_hello");
+-        CompoundTag d = new CompoundTag();
+-        d.putInt("id", getId());
+-        d.put("pack", offer.save(sp.registryAccess()));
+-        d.putBoolean("rare", PackLock.locked(offer));
+-        ListTag l = new ListTag();
+-        for (CobblemonParty.Mon m : mons) {
+-            CompoundTag c = new CompoundTag();
+-            c.putUUID("u", m.uuid());
+-            c.putString("n", Component.Serializer.toJson(m.name(), sp.registryAccess()));
+-            c.putInt("l", m.level());
+-            c.putBoolean("s", m.shiny());
+-            c.putString("sp", m.species());
+-            l.add(c);
+-        }
+-        d.put("mons", l);
+-        dev.tcgshop.shop.ShopServer.flushZones(sp); // 1.4.0 (O, A4-07): a zone sync due this tick goes out before the window opens
+-        if (Net.INSTANCE.canSend(sp, dev.tcgshop.network.UiPayloads.Open.ID))
+-            Net.INSTANCE.send(sp, new dev.tcgshop.network.UiPayloads.Open("black_market", d));
+-        return InteractionResult.SUCCESS;
+-    }
+-
+-    /** The player confirmed: hands over that Pokémon and gets the pack (only if the Pokémon really left the party). */
+-    public void trade(ServerPlayer p, UUID mon) {
+-        if (traded || offer.isEmpty() || !isAlive() || distanceToSqr(p) > 8 * 8) return;
+-        traded = true; // blocks double clicks / two players at once
+-        boolean removed = CobblemonParty.remove(p, mon);
+-        if (!removed) {
+-            traded = false;
+-            p.displayClientMessage(Component.translatable("tcgshop.bm.failed").withStyle(ChatFormatting.RED), false);
+-            return;
+-        }
+-        ItemStack pack = offer.copy();
+-        offer = ItemStack.EMPTY;
+-        p.getInventory().placeItemBackInInventory(pack);
+-        p.displayClientMessage(Component.translatable("tcgshop.bm.done", pack.getDisplayName()).withStyle(ChatFormatting.DARK_PURPLE), false);
+-        p.playNotifySound(SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.PLAYERS, 0.8f, 0.8f);
+-        NpcLines.sayNear(this, "bm_deal");
+-        dev.tcgshop.advancement.CardAdvancements.grant(p, "black_market");
+-        lifeTicks = Math.min(lifeTicks, 60);
+-    }
+-
+-    @Override
+-    public boolean removeWhenFarAway(double distanceSquared) { return false; }
+-
+-    @Override
+-    public void addAdditionalSaveData(CompoundTag nbt) {
+-        super.addAdditionalSaveData(nbt);
+-        nbt.putInt("Life", lifeTicks);
+-        nbt.putBoolean("Traded", traded);
+-        if (!offer.isEmpty()) nbt.put("Offer", offer.save(registryAccess()));
+-        nbt.putInt("NpcSkin", npcSkin());
+-    }
+-
+-    @Override
+-    public void readAdditionalSaveData(CompoundTag nbt) {
+-        super.readAdditionalSaveData(nbt);
+-        if (nbt.contains("Life")) lifeTicks = nbt.getInt("Life");
+-        traded = nbt.getBoolean("Traded");
+-        offer = nbt.contains("Offer") ? ItemStack.parse(registryAccess(), nbt.get("Offer")).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+-        entityData.set(SKIN, nbt.getInt("NpcSkin"));
+-    }
+-}
+diff --git a/tcgshop/entity/RivalTaunterEntity.java b/tcgshop/entity/RivalTaunterEntity.java
+deleted file mode 100644
+index 958dbc0..0000000
+--- a/tcgshop/entity/RivalTaunterEntity.java
++++ /dev/null
+@@ -1,240 +0,0 @@
+-package dev.tcgshop.entity;
+-
+-import dev.tcgshop.onboarding.OnboardingVisits;
+-import dev.tcgshop.shop.CardSales;
+-import java.util.UUID;
+-import net.minecraft.ChatFormatting;
+-import net.minecraft.core.particles.ParticleTypes;
+-import net.minecraft.nbt.CompoundTag;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.network.syncher.EntityDataAccessor;
+-import net.minecraft.network.syncher.EntityDataSerializers;
+-import net.minecraft.network.syncher.SynchedEntityData;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.sounds.SoundEvents;
+-import net.minecraft.sounds.SoundSource;
+-import net.minecraft.world.InteractionHand;
+-import net.minecraft.world.InteractionResult;
+-import net.minecraft.world.entity.EntityType;
+-import net.minecraft.world.entity.EquipmentSlot;
+-import net.minecraft.world.entity.Mob;
+-import net.minecraft.world.entity.PathfinderMob;
+-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+-import net.minecraft.world.entity.ai.attributes.Attributes;
+-import net.minecraft.world.entity.ai.goal.FloatGoal;
+-import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+-import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+-import net.minecraft.world.entity.item.ItemEntity;
+-import net.minecraft.world.entity.player.Player;
+-import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.level.Level;
+-import net.minecraft.world.phys.Vec3;
+-
+-/**
+- * 1.0 onboarding: the one-time taunting rival (see OnboardingVisits). A cocky, well-off shop owner who visits a player
+- * that has been playing for a while without opening a shop: walks up, throws a card worth about
+- * EconomyConfig.taunterCardValue at their feet (only that player can pick it up), calls them a beggar and teases them
+- * into opening a shop, then walks off and vanishes. A small script of speech bubbles, one step every few seconds; the
+- * step is saved, so a restart in the middle continues where it was (the card is never thrown twice).
+- */
+-public class RivalTaunterEntity extends PathfinderMob implements TcgNpc {
+-    private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(RivalTaunterEntity.class, EntityDataSerializers.INT);
+-    private static final EntityDataAccessor<Integer> EMOTE = SynchedEntityData.defineId(RivalTaunterEntity.class, EntityDataSerializers.INT);
+-    /** Script steps. */
+-    private static final int APPROACH = 0, INTRO = 1, THROW = 2, BEGGAR = 3, PUSH = 4, BYE = 5, GONE = 6;
+-    /** Max ticks walking towards the player before talking from where he is. */
+-    private static final int APPROACH_MAX = 400;
+-    /** Ticks without his player around (offline / other dimension) before he gives up and leaves. */
+-    private static final int ABSENT_MAX = 2400;
+-
+-    private UUID forPlayer;
+-    private long cardValue;
+-    private int step = APPROACH, wait, walked, absent, leaveTicks = -1, pokeCooldown;
+-
+-    public RivalTaunterEntity(EntityType<? extends PathfinderMob> type, Level world) {
+-        super(type, world);
+-    }
+-
+-    public static AttributeSupplier.Builder createAttributes() {
+-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 20.0).add(Attributes.MOVEMENT_SPEED, 0.27);
+-    }
+-
+-    @Override
+-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+-        super.defineSynchedData(builder);
+-        builder.define(SKIN, 0);
+-        builder.define(EMOTE, EMOTE_NONE);
+-    }
+-
+-    @Override
+-    protected void registerGoals() {
+-        goalSelector.addGoal(0, new FloatGoal(this));
+-        goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 10f));
+-        goalSelector.addGoal(7, new RandomLookAroundGoal(this));
+-    }
+-
+-    /** role "rival.scalper": label tcgshop.role.rival.scalper, the reseller's hoodie skin (NpcSkins keys on the last part). */
+-    @Override public String roleKey() { return "tcgshop.role.rival.scalper"; }
+-    @Override public String npcTitle() { return ""; }
+-    @Override public int npcSkin() { return entityData.get(SKIN); }
+-    @Override public int emote() { return entityData.get(EMOTE); }
+-
+-    /** Called before spawning (OnboardingVisits.spawnTaunter). */
+-    public void setup(ServerPlayer player, long cardValue) {
+-        this.forPlayer = player.getUUID();
+-        this.cardValue = Math.max(1, cardValue);
+-        setInvulnerable(true);
+-        setPersistenceRequired();
+-        setDropChance(EquipmentSlot.MAINHAND, 0f);
+-    }
+-
+-    @Override
+-    public void tick() {
+-        super.tick();
+-        if (level().isClientSide) return;
+-        if (!hasCustomName()) {
+-            setCustomName(Component.translatable("tcgshop.onb.taunter.name"));
+-            setCustomNameVisible(true);
+-            entityData.set(SKIN, NpcIdentity.randomSkin(random));
+-        }
+-        if (forPlayer == null) { // spawned by hand (command): nobody to taunt
+-            discard();
+-            return;
+-        }
+-        if (pokeCooldown > 0) pokeCooldown--;
+-        if (leaveTicks >= 0) {
+-            if (--leaveTicks <= 0) {
+-                ((ServerLevel) level()).sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.8, getZ(), 10, 0.3, 0.5, 0.3, 0.02);
+-                discard();
+-            }
+-            return;
+-        }
+-        ServerPlayer target = getServer() == null ? null : getServer().getPlayerList().getPlayer(forPlayer);
+-        if (target == null || target.level() != level() || distanceToSqr(target) > 64 * 64) {
+-            if (++absent > ABSENT_MAX) leave(null);
+-            return;
+-        }
+-        absent = 0;
+-        getLookControl().setLookAt(target, 30f, 30f);
+-        if (step == APPROACH) {
+-            double d2 = distanceToSqr(target);
+-            walked++;
+-            if (d2 <= 3.5 * 3.5 || walked > APPROACH_MAX) {
+-                getNavigation().stop();
+-                step = INTRO;
+-                wait = 0;
+-            } else if (tickCount % 20 == 0) {
+-                getNavigation().moveTo(target, 0.75);
+-            }
+-            return;
+-        }
+-        if (wait > 0) {
+-            wait--;
+-            return;
+-        }
+-        switch (step) {
+-            case INTRO -> {
+-                ItemStack card = OnboardingVisits.pickCardWorth(random, cardValue);
+-                if (!card.isEmpty()) setItemSlot(EquipmentSlot.MAINHAND, card); // he shows it off before throwing it
+-                OnboardingVisits.speak(this, target, OnboardingVisits.line(random, "taunter.intro"), 70);
+-                entityData.set(EMOTE, EMOTE_THINK);
+-                next(THROW, 75);
+-            }
+-            case THROW -> {
+-                ItemStack card = getMainHandItem().copy();
+-                if (card.isEmpty()) card = OnboardingVisits.pickCardWorth(random, cardValue);
+-                setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+-                if (!card.isEmpty()) throwAt(target, card);
+-                OnboardingVisits.speak(this, target, OnboardingVisits.line(random, "taunter.throw"), 80);
+-                entityData.set(EMOTE, EMOTE_MONEY);
+-                next(BEGGAR, 85);
+-            }
+-            case BEGGAR -> {
+-                OnboardingVisits.speak(this, target, OnboardingVisits.line(random, "taunter.beggar", target.getName()), 80);
+-                next(PUSH, 85);
+-            }
+-            case PUSH -> {
+-                OnboardingVisits.speak(this, target, OnboardingVisits.line(random, "taunter.push"), 90);
+-                entityData.set(EMOTE, EMOTE_NONE);
+-                next(BYE, 95);
+-            }
+-            case BYE -> {
+-                OnboardingVisits.speak(this, target, OnboardingVisits.line(random, "taunter.leave"), 60);
+-                target.displayClientMessage(Component.translatable("tcgshop.onb.taunter.hint").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), false);
+-                step = GONE;
+-                leave(target);
+-            }
+-            default -> leave(target);
+-        }
+-    }
+-
+-    private void next(int s, int ticks) {
+-        step = s;
+-        wait = ticks;
+-    }
+-
+-    /** The card lands at the player's feet; only that player can pick it up. */
+-    private void throwAt(ServerPlayer target, ItemStack card) {
+-        swing(InteractionHand.MAIN_HAND);
+-        Vec3 from = position().add(0, 1.2, 0);
+-        ItemEntity ie = new ItemEntity(level(), target.getX(), target.getY() + 0.25, target.getZ(), card.copyWithCount(1));
+-        Vec3 dir = target.position().subtract(from).scale(0.03);
+-        ie.setDeltaMovement(dir.x, 0.15, dir.z);
+-        ie.setTarget(target.getUUID());
+-        ie.setThrower(this);
+-        ie.setPickUpDelay(10);
+-        level().addFreshEntity(ie);
+-        playSound(SoundEvents.SNOWBALL_THROW, 0.8f, 1.2f);
+-        target.playNotifySound(SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.6f, 0.8f);
+-        target.displayClientMessage(Component.translatable("tcgshop.onb.taunter.card", getDisplayName(), card.getDisplayName(),
+-                OnboardingVisits.money(CardSales.unitValue(card))).withStyle(ChatFormatting.YELLOW), false);
+-    }
+-
+-    @Override
+-    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+-        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+-        if (player instanceof ServerPlayer sp && leaveTicks < 0 && pokeCooldown <= 0) {
+-            pokeCooldown = 40;
+-            boolean mine = forPlayer != null && forPlayer.equals(sp.getUUID());
+-            OnboardingVisits.speak(this, sp, OnboardingVisits.line(random, mine ? "taunter.poke" : "taunter.other"), 50);
+-        }
+-        return InteractionResult.sidedSuccess(level().isClientSide);
+-    }
+-
+-    /** Walks off and vanishes a few seconds later. */
+-    private void leave(ServerPlayer from) {
+-        if (leaveTicks >= 0) return;
+-        leaveTicks = 110;
+-        step = GONE;
+-        setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+-        double dx = from == null ? random.nextGaussian() : getX() - from.getX(), dz = from == null ? random.nextGaussian() : getZ() - from.getZ();
+-        double len = Math.max(0.1, Math.sqrt(dx * dx + dz * dz));
+-        getNavigation().moveTo(getX() + dx / len * 16, getY(), getZ() + dz / len * 16, 0.8);
+-    }
+-
+-    @Override
+-    public boolean removeWhenFarAway(double distanceSquared) { return false; }
+-
+-    @Override
+-    public void addAdditionalSaveData(CompoundTag nbt) {
+-        super.addAdditionalSaveData(nbt);
+-        if (forPlayer != null) nbt.putUUID("ForPlayer", forPlayer);
+-        nbt.putLong("CardValue", cardValue);
+-        nbt.putInt("Step", step);
+-        nbt.putInt("Wait", wait);
+-        nbt.putInt("Leave", leaveTicks);
+-        nbt.putInt("NpcSkin", npcSkin());
+-    }
+-
+-    @Override
+-    public void readAdditionalSaveData(CompoundTag nbt) {
+-        super.readAdditionalSaveData(nbt);
+-        forPlayer = nbt.hasUUID("ForPlayer") ? nbt.getUUID("ForPlayer") : null;
+-        cardValue = nbt.getLong("CardValue");
+-        step = nbt.getInt("Step");
+-        wait = nbt.getInt("Wait");
+-        leaveTicks = nbt.contains("Leave") ? nbt.getInt("Leave") : -1;
+-        entityData.set(SKIN, nbt.getInt("NpcSkin"));
+-    }
+-}
+diff --git a/tcgshop/entity/TcgEntities.java b/tcgshop/entity/TcgEntities.java
+index 5f3a60a..19b511d 100644
+--- a/tcgshop/entity/TcgEntities.java
++++ b/tcgshop/entity/TcgEntities.java
+@@ -37,14 +37,6 @@ public final class TcgEntities {
+             EntityType.Builder.of(EmployeeEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
+                     .build("employee"));
+ 
+-    public static final EntityType<BeggarEntity> BEGGAR = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "beggar"),
+-            EntityType.Builder.of(BeggarEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
+-                    .build("beggar"));
+-    public static final EntityType<BlackMarketEntity> BLACK_MARKET = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "black_market"),
+-            EntityType.Builder.of(BlackMarketEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
+-                    .build("black_market"));
+     public static final EntityType<FurnitureSellerEntity> FURNITURE_SELLER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "furniture_seller"),
+             EntityType.Builder.of(FurnitureSellerEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
+@@ -54,10 +46,6 @@ public final class TcgEntities {
+             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "unique_collector"),
+             EntityType.Builder.of(UniqueCollectorEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
+                     .build("unique_collector"));
+-    public static final EntityType<RivalTaunterEntity> RIVAL = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "rival"),
+-            EntityType.Builder.of(RivalTaunterEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
+-                    .build("rival"));
+     // 1.0 Wandering Duelist (world/duelist/WanderingDuelists)
+     public static final EntityType<WanderingDuelistEntity> WANDERING_DUELIST = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "wandering_duelist"),
+@@ -91,11 +79,8 @@ public final class TcgEntities {
+         Platform.INSTANCE.entityAttributes(TRADER, TraderEntity.createAttributes());
+         Platform.INSTANCE.entityAttributes(CUSTOMER, CustomerEntity.createAttributes());
+         Platform.INSTANCE.entityAttributes(EMPLOYEE, EmployeeEntity.createAttributes());
+-        Platform.INSTANCE.entityAttributes(BEGGAR, BeggarEntity.createAttributes());
+-        Platform.INSTANCE.entityAttributes(BLACK_MARKET, BlackMarketEntity.createAttributes());
+         Platform.INSTANCE.entityAttributes(FURNITURE_SELLER, FurnitureSellerEntity.createAttributes());
+         Platform.INSTANCE.entityAttributes(UNIQUE_COLLECTOR, UniqueCollectorEntity.createAttributes());
+-        Platform.INSTANCE.entityAttributes(RIVAL, RivalTaunterEntity.createAttributes());
+         Platform.INSTANCE.entityAttributes(WANDERING_DUELIST, WanderingDuelistEntity.createAttributes());
+         Platform.INSTANCE.entityAttributes(ENGINEER, EngineerEntity.createAttributes());
+         Platform.INSTANCE.entityAttributes(JANITOR, JanitorEntity.createAttributes()); // 1.2
+@@ -119,8 +104,6 @@ public final class TcgEntities {
+     private static void wholesalerSpawner(net.minecraft.server.level.ServerLevel world) {
+         if (world.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+         long phase = world.getGameTime() % 12000;
+-        if (phase == 3000) blackMarketSpawner(world);
+-        if (phase == 9000) beggarSpawner(world);
+         boolean trader = phase == 0;
+         if (phase != 6000 && !trader) return;
+         var players = world.players();
+@@ -222,46 +205,4 @@ public final class TcgEntities {
+         return null;
+     }
+ 
+-    /** Card beggar: sometimes hangs around an online player's shop (or near the player if they have none). */
+-    private static void beggarSpawner(net.minecraft.server.level.ServerLevel world) {
+-        var players = world.players();
+-        if (players.isEmpty() || world.random.nextDouble() > dev.tcgshop.EconomyConfig.INSTANCE.beggarChance) return;
+-        var p = players.get(world.random.nextInt(players.size()));
+-        if (!world.getEntitiesOfClass(BeggarEntity.class, p.getBoundingBox().inflate(96), e -> true).isEmpty()) return;
+-        net.minecraft.world.phys.Vec3 center = p.position();
+-        for (dev.tcgshop.shop.ShopZones.Zone z : dev.tcgshop.shop.ShopZones.get(world).all())
+-            if (z.canManage(p.getUUID()) && z.core.getCenter().distanceToSqr(p.position()) < 96 * 96) // 1.2: partners too
+-                { center = z.core.getCenter(); break; }
+-        var pos = groundNear(world, center, 8, 20);
+-        if (pos == null) return;
+-        BeggarEntity b = BEGGAR.create(world);
+-        if (b == null) return;
+-        b.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, world.random.nextFloat() * 360f, 0f);
+-        world.addFreshEntity(b);
+-        p.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.beggar.arrived").withStyle(net.minecraft.ChatFormatting.GRAY), false);
+-    }
+-
+-    /** Black marketeer: extremely rare, appears near a player and only tells that player. */
+-    private static void blackMarketSpawner(net.minecraft.server.level.ServerLevel world) {
+-        var players = world.players();
+-        if (players.isEmpty() || world.random.nextDouble() > dev.tcgshop.EconomyConfig.INSTANCE.blackMarketChance) return;
+-        var p = players.get(world.random.nextInt(players.size()));
+-        if (!world.getEntitiesOfClass(BlackMarketEntity.class, p.getBoundingBox().inflate(128), e -> true).isEmpty()) return;
+-        var pos = groundNear(world, p.position(), 6, 12);
+-        if (pos == null) return;
+-        BlackMarketEntity m = BLACK_MARKET.create(world);
+-        if (m == null) return;
+-        m.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, world.random.nextFloat() * 360f, 0f);
+-        m.setForPlayer(p.getUUID());
+-        m.rollOffer();
+-        world.addFreshEntity(m);
+-        world.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 30, 0.4, 0.8, 0.4, 0.02);
+-        p.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.bm.arrived").withStyle(net.minecraft.ChatFormatting.DARK_PURPLE, net.minecraft.ChatFormatting.ITALIC), false);
+-        p.playNotifySound(net.minecraft.sounds.SoundEvents.AMBIENT_CAVE.value(), net.minecraft.sounds.SoundSource.AMBIENT, 1f, 0.8f);
+-    }
+-
+-    /** For testing: force the spawn. */
+-    public static void debugSpawn(net.minecraft.server.level.ServerLevel world, boolean beggar) {
+-        if (beggar) beggarSpawner(world); else blackMarketSpawner(world);
+-    }
+ }
+diff --git a/tcgshop/events/effect/SupplierEffect.java b/tcgshop/events/effect/SupplierEffect.java
+index 9df514e..1ff9447 100644
+--- a/tcgshop/events/effect/SupplierEffect.java
++++ b/tcgshop/events/effect/SupplierEffect.java
+@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
+  *  · perk: "wholesale_discount" (factor &lt; 1 on the next purchase from the Wholesaler or on the phone), "phone_markup"
+  *    (factor &gt; 1 on the phone while it lasts: "supplier delay"), "grading_discount" (next shipment to
+  *    CobbleGrade), "hire_discount" (next hire). Valid while the event lasts (uses = how many purchases).
+- *  · spawn: "wholesaler" or "black_market" next to the owner (the same ones the phone calls).
++ *  · spawn: "wholesaler" next to the owner (the same one the phone calls).
+  *  · speedup: fraction (0-0.9) of the remaining time of ONE pending CobbleGrade order.
+  */
+ public final class SupplierEffect implements EventEffect {
+@@ -32,7 +32,7 @@ public final class SupplierEffect implements EventEffect {
+         speedup = EventDef.clamp(EventDef.dbl(o, "speedup", 0), 0, 0.9);
+         uses = Math.max(1, EventDef.integer(o, "uses", 1));
+         if (!PERKS.contains(perk)) throw new IllegalArgumentException("unknown supplier.perk: " + perk);
+-        if (!List.of("", "wholesaler", "black_market").contains(spawn)) throw new IllegalArgumentException("unknown supplier.spawn: " + spawn);
++        if (!List.of("", "wholesaler").contains(spawn)) throw new IllegalArgumentException("unknown supplier.spawn: " + spawn);
+         if (perk.equals("phone_markup") ? factor < 1 || factor > 1.5 : !perk.isEmpty() && (factor <= 0.3 || factor > 1))
+             throw new IllegalArgumentException("supplier.factor out of range");
+     }
+@@ -43,8 +43,7 @@ public final class SupplierEffect implements EventEffect {
+                 perk.equals("phone_markup") ? 9999 : uses, ctx.instance.end);
+         ServerPlayer owner = ctx.owner();
+         if (owner != null && !spawn.isEmpty()) {
+-            boolean ok = spawn.equals("wholesaler") ? dev.tcgshop.phone.PhoneUpgrades.spawnWholesalerNear(owner)
+-                    : dev.tcgshop.phone.PhoneUpgrades.spawnBlackMarketNear(owner);
++            boolean ok = dev.tcgshop.phone.PhoneUpgrades.spawnWholesalerNear(owner);
+             if (!ok) owner.displayClientMessage(Component.translatable("tcgshop.event.supplier.no_room").withStyle(ChatFormatting.GRAY), true);
+         }
+         if (speedup > 0) {
+diff --git a/tcgshop/onboarding/OnboardingVisits.java b/tcgshop/onboarding/OnboardingVisits.java
+index 8ab523c..d9a789e 100644
+--- a/tcgshop/onboarding/OnboardingVisits.java
++++ b/tcgshop/onboarding/OnboardingVisits.java
+@@ -7,7 +7,6 @@ import dev.masterball.api.card.CardInfo;
+ import dev.tcgshop.EconomyConfig;
+ import dev.tcgshop.TcgShop;
+ import dev.tcgshop.economy.CobbleDollarsBridge;
+-import dev.tcgshop.entity.RivalTaunterEntity;
+ import dev.tcgshop.entity.TcgEntities;
+ import dev.tcgshop.entity.UniqueCollectorEntity;
+ import dev.tcgshop.entity.WholesalerEntity;
+@@ -46,9 +45,6 @@ import java.util.UUID;
+  * <ul>
+  *   <li>the unique collector ({@link UniqueCollectorEntity}): after {@link EconomyConfig#uniqueCollectorPlayTicks} of play
+  *   time he walks up to you, likes one card you own and offers {@link EconomyConfig#uniqueCollectorOffer} for it;</li>
+- *   <li>the taunting rival ({@link RivalTaunterEntity}): after {@link EconomyConfig#taunterNoShopPlayTicks} of play time
+- *   without ever having a shop he throws you a card worth about {@link EconomyConfig#taunterCardValue}, calls you a
+- *   beggar and teases you into opening a shop, then leaves.</li>
+  * </ul>
+  * Play time is the vanilla PLAY_TIME statistic (saved with the player, counts only while online). Also hosts the extra
+  * Wholesaler visits for players without a shop ({@link WholesalerEntity#newcomerSpawner}) and the first-pack money
+@@ -57,7 +53,6 @@ import java.util.UUID;
+ public final class OnboardingVisits {
+     /** Player tags: the visitor already came (never again). */
+     public static final String COLLECTOR_TAG = "tcgshop_unique_collector_seen";
+-    public static final String TAUNTER_TAG = "tcgshop_taunter_seen";
+     /** How often (server ticks) online players are checked. */
+     private static final int CHECK_EVERY = 200;
+     /** Minimum server ticks between two onboarding visits to the same player (in this session). */
+@@ -67,10 +62,7 @@ public final class OnboardingVisits {
+     public static final Map<String, Integer> LINES = Map.ofEntries(
+             Map.entry("collector.arrive", 5), Map.entry("collector.like", 5), Map.entry("collector.accept", 5),
+             Map.entry("collector.decline", 5), Map.entry("collector.gone", 3), Map.entry("collector.other", 3),
+-            Map.entry("collector.idle_leave", 3), Map.entry("collector.wait", 4),
+-            Map.entry("taunter.intro", 6), Map.entry("taunter.throw", 6), Map.entry("taunter.beggar", 8),
+-            Map.entry("taunter.push", 8), Map.entry("taunter.leave", 5), Map.entry("taunter.poke", 6),
+-            Map.entry("taunter.other", 3));
++            Map.entry("collector.idle_leave", 3), Map.entry("collector.wait", 4));
+ 
+     private static final Map<UUID, Integer> LAST_VISIT = new HashMap<>();
+     private static List<ResourceLocation> cardPool;
+@@ -124,16 +116,9 @@ public final class OnboardingVisits {
+         if (last != null && now - last < GAP_TICKS) return;
+         EconomyConfig eco = EconomyConfig.INSTANCE;
+         var tags = p.getTags();
+-        boolean wantsTaunter = eco.taunterEnabled && !tags.contains(TAUNTER_TAG);
+         boolean wantsCollector = eco.uniqueCollectorEnabled && !tags.contains(COLLECTOR_TAG);
+-        if (!wantsTaunter && !wantsCollector) return;
++        if (!wantsCollector) return;
+         int played = playTicks(p);
+-        // the taunter only for players who never had a shop (the Meowth tutorial tag marks anyone who ever created one)
+-        if (wantsTaunter && played >= eco.taunterNoShopPlayTicks && !tags.contains(Onboarding.TUTORIAL_TAG)
+-                && Onboarding.ownedShops(p) == 0 && spawnTaunter(p)) {
+-            LAST_VISIT.put(p.getUUID(), now);
+-            return;
+-        }
+         if (wantsCollector && played >= eco.uniqueCollectorPlayTicks && CobbleDollarsBridge.isAvailable()) {
+             if (spawnCollector(p)) LAST_VISIT.put(p.getUUID(), now);
+             // failed (no card yet, or no free spot around the player): retry in about a minute instead of every check,
+@@ -190,20 +175,6 @@ public final class OnboardingVisits {
+         return below.get(p.getRandom().nextInt(top)).want();
+     }
+ 
+-    // ------------------------------------------------------------------ taunting rival
+-
+-    public static boolean spawnTaunter(ServerPlayer p) {
+-        ServerLevel w = p.serverLevel();
+-        RivalTaunterEntity e = TcgEntities.RIVAL.create(w);
+-        if (e == null) return false;
+-        e.setup(p, EconomyConfig.INSTANCE.taunterCardValue);
+-        if (!PhoneUpgrades.spawnNearPlayer(w, p, e)) return false;
+-        p.addTag(TAUNTER_TAG);
+-        w.sendParticles(ParticleTypes.CLOUD, e.getX(), e.getY() + 0.5, e.getZ(), 10, 0.3, 0.4, 0.3, 0.02);
+-        p.displayClientMessage(Component.translatable("tcgshop.onb.taunter.arrived").withStyle(ChatFormatting.YELLOW), false);
+-        return true;
+-    }
+-
+     private static List<ResourceLocation> cardPool() {
+         if (cardPool == null) {
+             List<ResourceLocation> l = new ArrayList<>();
+diff --git a/tcgshop/phone/PhoneUpgrades.java b/tcgshop/phone/PhoneUpgrades.java
+index 1d64acc..ae6e1b5 100644
+--- a/tcgshop/phone/PhoneUpgrades.java
++++ b/tcgshop/phone/PhoneUpgrades.java
+@@ -469,17 +469,6 @@ public final class PhoneUpgrades {
+         return spawnNear(w, p, TcgEntities.WHOLESALER.create(w));
+     }
+ 
+-    /** Spawns the black market dealer next to the player, with their offer, for that player only (if there isn't one nearby already). */
+-    public static boolean spawnBlackMarketNear(ServerPlayer p) {
+-        ServerLevel w = p.serverLevel();
+-        if (!w.getEntitiesOfClass(dev.tcgshop.entity.BlackMarketEntity.class, p.getBoundingBox().inflate(128), t -> true).isEmpty()) return true;
+-        dev.tcgshop.entity.BlackMarketEntity m = TcgEntities.BLACK_MARKET.create(w);
+-        if (m == null) return false;
+-        m.setForPlayer(p.getUUID());
+-        m.rollOffer();
+-        return spawnNear(w, p, m);
+-    }
+-
+     /** Places an entity on free ground 4-9 blocks from the player. */
+     public static boolean spawnNearPlayer(ServerLevel w, ServerPlayer p, @Nullable PathfinderMob ent) {
+         return spawnNear(w, p, ent);

@@ -52,7 +52,7 @@ public final class PhoneStats {
         }
         long day = PhoneMessages.day(server);
         long cash = 0, revenue = 0, wages = 0;
-        int sales = 0, customers = 0, complaints = 0, stolen = 0, detained = 0, repMax = -1, repSum = 0, smellMax = 0, detectors = 0, cleanMin = 100;
+        int sales = 0, customers = 0, complaints = 0, stolen = 0, detained = 0, repMax = -1, repSum = 0, detectors = 0;
         int reviews = 0, overflow = 0;
         double starSum = 0;
         boolean guard = false, cashier = false;
@@ -70,8 +70,6 @@ public final class PhoneStats {
             detained += z.detained;
             repSum += z.reputation;
             repMax = Math.max(repMax, z.reputation);
-            smellMax = Math.max(smellMax, z.smell);
-            cleanMin = Math.min(cleanMin, dev.tcgshop.shop.Cleanliness.score(z)); // 1.1: droppings, graffiti, grime
             detectors += z.detectors;
             guard |= z.guard;
             cashier |= z.cashier || z.cashier2;
@@ -154,9 +152,6 @@ public final class PhoneStats {
             if (reviews == 0) cons.add(item("tcgshop.stats.con.no_reviews", 3, null));
             else if (avg >= 4) pros.add(item("tcgshop.stats.pro.reviews", 7, null, avgS, String.valueOf(reviews)));
             else if (avg < 2.5 && reviews >= 3) cons.add(item("tcgshop.stats.con.reviews", 8, null, avgS, String.valueOf(reviews)));
-            if (smellMax >= 20) cons.add(item("tcgshop.stats.con.smell", 7, "tcgshop.rep.tip.smell", String.valueOf(smellMax)));
-            else if (cleanMin < 60) cons.add(item("tcgshop.stats.con.dirty", 6, null, String.valueOf(cleanMin)));
-            else if (smellMax == 0 && cleanMin >= 90) pros.add(item("tcgshop.stats.pro.clean", 3, null));
             if (guard) pros.add(item("tcgshop.stats.pro.guard", 4, null));
             else if (stolen > detained) cons.add(item("tcgshop.stats.con.thefts", 6, "tcgshop.phone.security_tip", String.valueOf(stolen)));
             if (detectors > 0) pros.add(item("tcgshop.stats.pro.detectors", 2, null, String.valueOf(detectors)));

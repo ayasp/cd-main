@@ -18,7 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 1.2 staff raise requests. Every employee (cashier, guard, janitor) has a record in its shop ({@link ShopZones.Zone#staffMood},
+ * 1.2 staff raise requests. Every employee (cashier, guard) has a record in its shop ({@link ShopZones.Zone#staffMood},
  * keyed by role + name): the day it was first seen, its permanent raise (% of the base wage), morale (0-100), declines in
  * a row and the pending request. Once per paid day ({@link #daily}, from ShopServer.payWages) the records are synced with
  * the hired staff, morale recovers a little, overdue requests expire (= declined) and, when nobody in that shop is waiting
@@ -46,7 +46,7 @@ public final class StaffRaises {
     private StaffRaises() {}
 
     public static final String KIND = "raise_request";
-    public static final String ROLE_CASHIER = "cashier", ROLE_GUARD = "guard", ROLE_JANITOR = "janitor";
+    public static final String ROLE_CASHIER = "cashier", ROLE_GUARD = "guard";
     public static final String SENDER = "tcgshop.msg.sender.staff";
     /** Message states (extra "st"): "" pending, then one of these. */
     public static final String ST_ACCEPTED = "accepted", ST_DECLINED = "declined", ST_COUNTERED = "countered", ST_COUNTER_REFUSED = "counter_refused",
@@ -212,14 +212,12 @@ public final class StaffRaises {
         List<Staff> out = new ArrayList<>();
         for (int s = 0; s < 5; s++) if (z.hasCashier(s)) out.add(new Staff(ROLE_CASHIER, z.cashierNameOf(s)));
         for (int s = 0; s < z.guardCount(); s++) out.add(new Staff(ROLE_GUARD, z.guardNameOf(s)));
-        for (String n : z.janitors) out.add(new Staff(ROLE_JANITOR, n));
         return out;
     }
 
     public static long baseWage(String role) {
         return switch (role) {
             case ROLE_GUARD -> ShopServer.GUARD_WAGE;
-            case ROLE_JANITOR -> ShopServer.JANITOR_WAGE;
             default -> ShopServer.CASHIER_WAGE;
         };
     }
@@ -270,7 +268,6 @@ public final class StaffRaises {
         int max;
         switch (role) {
             case ROLE_GUARD -> { lv = GuardUpgrades.levels(server, z.id); max = 4 * GuardUpgrades.MAX_LEVEL; }
-            case ROLE_JANITOR -> { lv = JanitorUpgrades.levels(server, z.id); max = 2 * JanitorUpgrades.MAX_LEVEL; }
             default -> {
                 lv = CashierUpgrades.levels(server, z.id);
                 max = 0;
@@ -607,16 +604,6 @@ public final class StaffRaises {
                         dev.tcgshop.entity.EmployeeEntity.shiftGuardSlots(world, z, slot);
                     }
                     break;
-                }
-            }
-            default -> {
-                int i = z.janitors.indexOf(s.name());
-                if (i >= 0) {
-                    z.janitors.remove(i);
-                    if (world != null) { // only that janitor leaves; the ones after it move down one slot (like guards)
-                        dev.tcgshop.entity.JanitorEntity.removeFor(world, z, i);
-                        dev.tcgshop.entity.JanitorEntity.shiftSlots(world, z, i);
-                    }
                 }
             }
         }

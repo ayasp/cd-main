@@ -78,17 +78,6 @@ public final class ShopLife {
             int phase = Math.floorMod(z.id.hashCode(), 100);
             if (t % 1200 == phase) recompute(world, z);
             if (t % 100 == phase % 100) spawnCustomers(world, z);
-            if (t % 600 == phase && z.smell > 0) { z.smell--; zones.setDirty(); }
-            if (t % 600 == (phase + 300) % 600) Cleanliness.tick(world, z); // 1.1: droppings, their smell
-            int di = CleanConfig.INSTANCE.customerDeodorizeInterval;
-            if (t % di == phase % di) Cleanliness.deodorizeTick(world, z); // 1.2: fresheners / spray cloud freshen smelly customers
-            if (t % 40 == phase % 40 && z.smell >= 45) {
-                // little green clouds around the shop when it stinks
-                int half = z.size() / 2;
-                double x = z.core.getX() + world.random.nextInt(half * 2 + 1) - half + 0.5, zz = z.core.getZ() + world.random.nextInt(half * 2 + 1) - half + 0.5;
-                world.sendParticles(new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.45f, 0.62f, 0.2f), 1.6f),
-                        x, z.core.getY() + 1.2, zz, 4, 0.4, 0.4, 0.4, 0);
-            }
         }
     }
 
@@ -291,12 +280,6 @@ public final class ShopLife {
         z.factors.put("satisfaction", sat);
         z.factors.put("theft", theft);
         z.factors.put("buzz", buzz);
-        // 1.1 (cleanliness update): smell, grime and droppings together (+5 spotless .. -20 filthy); replaces the old "smell" factor
-        Cleanliness.prune(world, z);
-        int cleanPct = Cleanliness.score(z);
-        int smell = Cleanliness.repFactor(cleanPct);
-        if (smell != 0) z.factors.put("clean", smell);
-        z.factors.put("m_clean", cleanPct);
 
         // ---- three scores: Aesthetics, Value for money and Safety (0-100) -> total reputation with configurable weights
         int roof = 0, walls = 0, light = 0, lightBase = 0, doors = 0, hostiles = 0, animals = 0, enclosure = 0;
@@ -331,8 +314,8 @@ public final class ShopLife {
         int org = 0;
         if (env.slots > 0) org = (int) Math.round(10.0 * stocked / env.slots);
         int kinds = env.kinds;
-        int aest = clamp(20 + roof + walls + light + dec + disp + org + doors + smell);
-        int aestBase = clamp(20 + roof + walls + lightBase + decBase + disp + org + doors + smell);
+        int aest = clamp(20 + roof + walls + light + dec + disp + org + doors);
+        int aestBase = clamp(20 + roof + walls + lightBase + decBase + disp + org + doors);
         int value = clamp(30 + (int) Math.round(price * 1.4) + var + Math.min(15, stocked / 2) + (env.packs > 0 ? 6 : 0) + kinds * 2);
         int safetyRest = 55 + sec + theft + hostiles + Math.max(-8, Math.min(4, animals)) + enclosure + infamy;
         int safety = clamp(safetyRest + (env.known && env.light < 5 ? -8 : 0));
@@ -373,7 +356,6 @@ public final class ShopLife {
         snap.variety = variety.size();
         snap.decor = decor;
         snap.price = price;
-        snap.smell = z.smell;
         snap.hostilesInside = env.hostilesInside;
         snap.seats = seats;
         snap.playTables = playTables;
@@ -423,7 +405,6 @@ public final class ShopLife {
             return;
         }
         dev.tcgshop.events.EventManager.onRecompute(world, z, register, doorList); // 0.9 events: conditions and goals
-        dev.tcgshop.events.incident.IncidentModule.cleanupZone(world, z); // 0.9: sweep of orphaned incidents
         z.lastCalc = world.getGameTime();
         ShopZones.get(world).setDirty();
         ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
@@ -458,7 +439,6 @@ public final class ShopLife {
         double chance = (0.2 + effectiveRep(z) / 180.0 + Math.min(0.15, recs * 0.03)) * DEMAND * ShopMissions.flow(z)
                 * em.spawnMult * z.tierInfo().spawnMult
                 * (1 + DecorScore.zoneStatue(z) * dev.tcgshop.EconomyConfig.INSTANCE.statueSpawnBonusPerTier) // 1.1: luxury statues attract people
-                * Cleanliness.spawnMult(Cleanliness.score(z)) // 1.1: fewer people come into a dirty shop
                 * (1.0) // 1.3 (C2): owner bought the Cobbledome
                 * (1.0) // 1.3 (C4a): marketing campaign, celebration buzz
                 * (1.0) // 1.3 (C4b): night shift

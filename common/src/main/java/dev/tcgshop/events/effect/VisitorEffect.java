@@ -244,11 +244,10 @@ public final class VisitorEffect implements EventEffect {
         return new EventManager.VisitorResult(key, forced);
     }
 
-    /** Inspection score (0-7): smell, light, monsters, roof and walls, stocked displays, no other unfixed problems, reviews. */
+    /** Inspection score (0-6): light, monsters, roof and walls, stocked displays, no other unfixed problems, reviews. */
     public static int inspectionScore(EventContext ctx) {
         ShopZones.Zone z = ctx.zone;
         int s = 0;
-        if (z.smell <= 10) s++;
         if (!z.flags.contains("dark")) s++;
         if (!z.flags.contains("hostile")) s++;
         if (!z.flags.contains("no_roof") && !z.flags.contains("no_walls")) s++;

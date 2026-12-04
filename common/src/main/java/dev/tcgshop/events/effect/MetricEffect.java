@@ -14,7 +14,6 @@ import net.minecraft.world.item.ItemStack;
  * Checked on every recompute (every minute) and must hold for count CONSECUTIVE recomputes (if one fails, it
  * resets to 0, so lowering prices for a moment and raising them afterwards does not work):
  *  · price_ok      reputation price factor &gt;= 0 (reasonable prices)
- *  · smell_clean   shop smell &lt;= 5 and cleanliness score &gt;= 80 (1.1: droppings, graffiti, grime)
  *  · lit           the shop is not dark (no "dark" flag)
  *  · no_hostiles   no monsters nearby
  *  · stocked       no "empty" flag
@@ -23,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
  *  · fair_sales    sales to NPCs at market price or less
  */
 public final class MetricEffect implements EventEffect {
-    static final List<String> METRICS = List.of("price_ok", "smell_clean", "lit", "no_hostiles", "stocked", "guarded", "fair_sales");
+    static final List<String> METRICS = List.of("price_ok", "lit", "no_hostiles", "stocked", "guarded", "fair_sales");
     final String metric;
     final int count;
 
@@ -38,7 +37,6 @@ public final class MetricEffect implements EventEffect {
         if (ctx.instance.resolved() || metric.equals("fair_sales")) return;
         boolean ok = switch (metric) {
             case "price_ok" -> ctx.zone.factors.getOrDefault("price", 0) >= 0;
-            case "smell_clean" -> ctx.zone.smell <= 5 && dev.tcgshop.shop.Cleanliness.score(ctx.zone) >= 80;
             case "lit" -> !ctx.zone.flags.contains("dark");
             case "no_hostiles" -> !ctx.zone.flags.contains("hostile");
             case "stocked" -> !ctx.zone.flags.contains("empty");

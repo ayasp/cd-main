@@ -142,8 +142,6 @@ public final class ShopClient {
                 lines.add(Component.translatable(profit >= 0 ? "tcgshop.goggles.profit" : "tcgshop.goggles.loss", PriceService.format(Math.abs(profit)))
                         .withStyle(profit >= 0 ? ChatFormatting.GOLD : ChatFormatting.DARK_RED, ChatFormatting.BOLD));
                 lines.add(Component.translatable("tcgshop.goggles.balance", PriceService.format(z.balance()), z.sales()).withStyle(ChatFormatting.GRAY));
-                Component robot = dev.tcgshop.client.render.CleaningRobotClient.hudLine(z.box()); // 1.3.5 (F2): its countdown
-                if (robot != null) lines.add(robot);
                 CompoundTag hx = z.ext();
                 if (hx != null && hx.getInt("halls") > 0) // 1.4.0 (H): Customer's Halls N/max and today's hall arrivals
                     lines.add(Component.translatable("tcgshop.goggles.halls", hx.getInt("halls"), hx.getInt("halls_max"), hx.getInt("hall_arrivals"))
@@ -167,7 +165,7 @@ public final class ShopClient {
 
     /**
      * 1.1: the goggles' bars. Everyone sees the reputation; the owner also sees the theft risk (share of arriving customers
-     * who are thieves: the lower the reputation, the higher), cleanliness (bad smell), decoration and staff.
+     * who are thieves: the lower the reputation, the higher), decoration and staff.
      */
     private static List<Bar> bars(ZoneInfo z, boolean mine) {
         List<Bar> out = new ArrayList<>();
@@ -180,9 +178,6 @@ public final class ShopClient {
             float fill = Math.min(1f, risk / 0.25f); // a full bar = 1 thief in 4 customers
             out.add(new Bar(Component.translatable("tcgshop.goggles.bar.theft"), fill, String.format(java.util.Locale.ROOT, "%.1f%%", risk * 100), grade(1 - fill)));
         }
-        // 1.1 cleanliness update: the server's score (smell + grime + droppings); older servers: only the smell
-        int clean = ex.contains("clean") ? Math.max(0, Math.min(100, ex.getInt("clean"))) : Math.max(0, 100 - z.metric(12));
-        out.add(new Bar(Component.translatable("tcgshop.goggles.bar.clean"), clean / 100f, clean + "%", grade(clean / 100f)));
         if (ex.contains("decor_pct")) { // 1.1: the decoration liking (DecorScore), hard to raise
             float dec = Math.max(0, Math.min(100, ex.getInt("decor_pct"))) / 100f;
             out.add(new Bar(Component.translatable("tcgshop.goggles.bar.decor"), dec, Math.round(dec * 100) + "%", grade(dec)));
@@ -191,10 +186,10 @@ public final class ShopClient {
             out.add(new Bar(Component.translatable("tcgshop.goggles.bar.decor"), dec, Math.round(dec * 100) + "%", grade(dec)));
         }
         int guards = Math.max(z.guard() ? 1 : 0, ex.getInt("guards")), gmax = ex.contains("guards_max") ? ex.getInt("guards_max") : 3;
-        // 1.2: up to 5 cashiers and the janitors (older servers: two register posts, no janitors)
+        // 1.2: up to 5 cashiers (older servers: two register posts)
         int cashiers = ex.contains("cashiers") ? ex.getInt("cashiers") : (z.cashier() ? 1 : 0) + (ex.getBoolean("cashier2") ? 1 : 0);
         int cmax = ex.contains("cashiers_max") ? ex.getInt("cashiers_max") : 2;
-        int staff = cashiers + guards + ex.getInt("janitors"), smax = cmax + gmax + ex.getInt("janitors_max");
+        int staff = cashiers + guards, smax = cmax + gmax;
         out.add(new Bar(Component.translatable("tcgshop.goggles.bar.staff"), staff / (float) smax, staff + "/" + smax, grade(staff / (float) smax)));
         return out;
     }
@@ -243,8 +238,7 @@ public final class ShopClient {
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.EMPLOYEE, dev.tcgshop.client.render.TcgNpcRenderer::new);
         ClientPlatform.INSTANCE.blockRenderType(RenderType.translucent(), TcgBlocks.DISPLAY_CASE, TcgBlocks.CARD_STAND, TcgBlocks.PEDESTAL,
                 TcgBlocks.SHOWCASE, TcgBlocks.HOME_SHOWCASE, TcgBlocks.HOME_PEDESTAL);
-        ClientPlatform.INSTANCE.blockRenderType(RenderType.cutout(), dev.tcgshop.shop.CleanBlocks.POOP, dev.tcgshop.shop.CleanBlocks.GRAFFITI, dev.tcgshop.shop.CleanBlocks.WALL_FRESHENER,
-                dev.tcgshop.shop.CleanBlocks.WIDE_DOOR); // 1.1 cleanliness update
+        ClientPlatform.INSTANCE.blockRenderType(RenderType.cutout(), dev.tcgshop.shop.CleanBlocks.WIDE_DOOR); // 1.1
         // 1.2 (C3/C4): the big shutters and the rolling panel of every shutter while it opens / closes
         ClientPlatform.INSTANCE.blockRenderType(RenderType.cutout(), dev.tcgshop.shop.CleanBlocks.DOORS.toArray(new net.minecraft.world.level.block.Block[0]));
         ClientPlatform.INSTANCE.blockEntityRenderer(dev.tcgshop.shop.CleanBlocks.DOOR_BE, dev.tcgshop.client.render.ShopDoorRenderer::new);
@@ -261,12 +255,9 @@ public final class ShopClient {
                         dev.tcgshop.shop.BoosterBox.W, dev.tcgshop.shop.BoosterBox.H, dev.tcgshop.shop.BoosterBox.D));
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.WHOLESALER, dev.tcgshop.client.render.TcgNpcRenderer::new);
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.TRADER, dev.tcgshop.client.render.TcgNpcRenderer::new);
-        ClientPlatform.INSTANCE.entityRenderer(TcgEntities.BEGGAR, dev.tcgshop.client.render.TcgNpcRenderer::new);
-        ClientPlatform.INSTANCE.entityRenderer(TcgEntities.BLACK_MARKET, dev.tcgshop.client.render.TcgNpcRenderer::new);
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.FURNITURE_SELLER, dev.tcgshop.client.render.TcgNpcRenderer::new);
         // Manager Goggles in the Accessories face slot (the head slot uses the item model's "head" transform)
         dev.tcgshop.client.render.GogglesFeatureRenderer.register();
-        dev.tcgshop.client.render.CleaningRobotClient.init(); // 1.3.5 (F2): cleaning robot (goggles countdown label)
         dev.masterball.api.platform.ClientPlatform.INSTANCE.blockRenderType(net.minecraft.client.renderer.RenderType.cutout(),
                 dev.tcgshop.shop.PokemonRepeller.BLOCK); // 1.3.5 (F5): Pokemon repeller (open model)
 

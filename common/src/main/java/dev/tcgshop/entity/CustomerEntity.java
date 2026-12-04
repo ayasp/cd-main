@@ -94,7 +94,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
     private static final EntityDataAccessor<Integer> EMOTE = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> TYPE = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> WANTS = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> SMELLY = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> WAIT = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.INT);
     /** 0.9 events: role shown above an event visitor's head (language key; empty = the one for its type). */
     private static final EntityDataAccessor<String> EV_ROLE = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.STRING);
@@ -187,7 +186,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
     private int mood = 3;
     private String reviewKey = "browse";
     /** 1.1: already saw (and complained about) a dropping in this visit. */
-    private boolean sawPoop;
     // Scalper-style escape
     private int fleePhaseTicks, lostTicks;
     private boolean admiring;
@@ -264,7 +262,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         builder.define(EMOTE, 0);
         builder.define(TYPE, 0);
         builder.define(WANTS, false);
-        builder.define(SMELLY, false);
         builder.define(WAIT, -1);
         builder.define(EV_ROLE, "");
         builder.define(FIXED, -1);
@@ -292,26 +289,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
     @Override public boolean wantsAttention() { return entityData.get(WANTS); }
 
     private void emote(int e) { entityData.set(EMOTE, e); }
-
-    public boolean isSmelly() { return entityData.get(SMELLY); }
-
-    /** You sprayed deodorant on them: they stop smelling bad. */
-    public void sprayed(Player by) { deodorize(by, true); }
-
-    /**
-     * 1.2: stops smelling bad (the spray cone, the spray's cloud or a wall freshener's sweep, Cleanliness.deodorizeTick).
-     * by = the player who sprayed it (advancement), null for the shop's own sweep; thank = says its thank-you line.
-     */
-    public void deodorize(@Nullable Player by, boolean thank) {
-        if (!isSmelly()) return;
-        entityData.set(SMELLY, false);
-        if (level() instanceof ServerLevel sw) sw.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 1.6, getZ(), 8, 0.3, 0.4, 0.3, 0);
-        if (thank) NpcLines.sayNear(this, "spray_thanks");
-        if (by instanceof ServerPlayer sp) CardAdvancements.grant(sp, "spray_customer");
-    }
-
-    /** Selftest only (1.2): makes it smell bad. */
-    public void debugSmelly() { entityData.set(SMELLY, true); }
 
     public boolean isFleeingThief() { return type() == Type.THIEF && state == State.FLEE && !loot.isEmpty(); }
     public boolean isDetected() { return detected; }
@@ -413,7 +390,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         entityData.set(SKIN, skin >= 0 ? skin : id);
         entityData.set(TITLE, "");
         entityData.set(EV_ROLE, "tcgshop.role.fixed");
-        entityData.set(SMELLY, d.smelly());
         setCustomName(Component.literal(d.name()));
         returning = false;
         mood += d.mood();
@@ -478,7 +454,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
             if (!spec.titleKey.isEmpty()) c.entityData.set(EV_ROLE, spec.titleKey);
         }
         if (type == Type.SELLER) c.prepareSellOffer(world);
-        if (type != Type.WHALE && spec == null && world.random.nextFloat() < 0.12f) c.entityData.set(SMELLY, true);
         boolean fixed = spec == null && FixedCustomers.valid(fixedId) && FixedCustomers.def(fixedId).type() == type;
         if (fixed) c.applyFixed(world, fixedId); // 1.0 beta 3: unique customer
         ; // 1.3 (C4b): night owls, manager, counterfeiters
@@ -629,14 +604,8 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         if (z.closed && !closedLeave && leaveForClosing()) return;
         if (tickCount > 20 * 60 * 8 && state != State.FLEE && state != State.LEAVE) leave(world, z, null);
         timer -= 5;
-        if (isSmelly() && tickCount % 20 == 0) {
-            world.sendParticles(new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.45f, 0.62f, 0.2f), 1.2f),
-                    getX(), getY() + 1.9, getZ(), 3, 0.25, 0.3, 0.25, 0);
-            if (tickCount % 100 == 0 && z.contains(blockPosition())) { z.smell = Math.min(100, z.smell + 1); ShopZones.get(world).setDirty(); }
-        }
         if (!entered && z.contains(blockPosition())) {
             entered = true;
-            mood += dev.tcgshop.shop.Cleanliness.enterMood(dev.tcgshop.shop.Cleanliness.score(z)); // 1.1: a spotless shop pleases, a dirty one doesn't
             dev.tcgshop.shop.ShopLife.onEntered(getUUID()); // 0.9: now inside -> releases the path reservation and the queue
             Component evLine = visitor != null && visitor.linesCount > 0 && random.nextFloat() < 0.8f
                     ? Component.translatable("tcgshop.evline." + visitor.lines + "." + random.nextInt(visitor.linesCount))
@@ -644,15 +613,9 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
             if (fixedId() >= 0) fixedArrives(world, z); // 1.0 beta 3: unique customer: greets you (by name if it knows you)
             else if (evLine != null) NpcLines.speak(this, evLine);
             else if (returning) NpcLines.sayNear(this, type() == Type.SELLER ? "seller_back" : "regular_back");
-            else if (cleanRemark(z)) { /* 1.1: cleanliness remark */ }
             else if (shopRemark(world, z)) { /* 1.1: statue / decoration remark */ }
             else if (!z.flags.isEmpty() && random.nextFloat() < 0.35f) commentOnShop(z);
             else if (random.nextFloat() < 0.3f) NpcLines.sayNear(this, "greet");
-        }
-        // 1.1 (cleanliness update): stepping next to a dropping ruins the visit a bit (once per customer)
-        if (entered && !sawPoop && tickCount % 40 == 0 && type() != Type.THIEF && z.contains(blockPosition())) {
-            int dm = dev.tcgshop.shop.Cleanliness.poopNearby(this, z);
-            if (dm != 0) { sawPoop = true; mood += dm; reviewKey = "dirty"; }
         }
         if (attackCd > 0) attackCd -= 5;
         // 1.0 beta 3: an armed thief hit before it struck goes loud right away
@@ -958,20 +921,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
             else if (visitor.priceCap > 0 && ratio > visitor.priceCap) {
                 p = 0;
                 if (random.nextFloat() < 0.5f) NpcLines.sayNear(this, "expensive");
-            }
-        }
-        // 1.1 (cleanliness update): smell, grime and droppings together weigh much more than the old smell penalty
-        int clean = dev.tcgshop.shop.Cleanliness.score(z);
-        double cleanMult = dev.tcgshop.shop.Cleanliness.buyMult(clean);
-        if (cleanMult >= 1) {
-            if (p > 0 && p < 0.95) p = Math.min(0.95, p * cleanMult);
-        } else {
-            p *= cleanMult;
-            if (clean < 60 && random.nextFloat() < 0.35f) {
-                boolean stinks = z.smell >= 40;
-                NpcLines.sayNear(this, stinks ? "smell_complain" : "dirty_complain");
-                mood -= 1;
-                reviewKey = stinks ? "smell" : "dirty";
             }
         }
         if (random.nextDouble() < p) {
@@ -1832,20 +1781,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
     }
 
     /** Comments on something it noticed about the shop (roof, light, nearby monsters, animals, prices...) and is slightly affected by it. */
-    /** 1.1 (cleanliness update): a remark on entering a filthy or a spotless shop (sometimes). */
-    private boolean cleanRemark(ShopZones.Zone z) {
-        int clean = dev.tcgshop.shop.Cleanliness.score(z);
-        if (clean < 50 && random.nextFloat() < 0.5f) {
-            NpcLines.sayNear(this, z.smell >= 40 ? "smell_complain" : "dirty_complain");
-            return true;
-        }
-        if (clean >= 95 && random.nextFloat() < 0.12f) {
-            NpcLines.sayNear(this, "clean_praise");
-            return true;
-        }
-        return false;
-    }
-
     private void commentOnShop(ShopZones.Zone z) {
         List<String> f = new ArrayList<>(z.flags);
         String k = f.get(random.nextInt(f.size()));
@@ -1890,7 +1825,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         int stars = stars();
         long day = world.getDayTime() / 24000;
         z.addReview(getName().getString(), stars, reviewKey, day);
-        dev.tcgshop.shop.Cleanliness.onVisit(z, random); // 1.1: foot traffic leaves grime
         // 1.0 beta 3: unique customers come back on their own (never as an ordinary "regular") and always say goodbye
         if (fixedId() >= 0) sayOwn(stars >= 3 ? "bye_happy" : "bye_sad", null);
         else {

@@ -33,7 +33,6 @@ public final class RewardEffect implements EventEffect {
     final long moneyMin, moneyMax, perUnit;
     final int charity, rolls, tempRep, tempRepMax, minDecor, rankMinRep;
     final String tempRepScale;
-    final boolean smellReset;
     final double tip;
 
     public RewardEffect(JsonObject o, String defId) {
@@ -45,7 +44,6 @@ public final class RewardEffect implements EventEffect {
         scale = EventDef.str(o, "scale", "");
         perUnit = Math.max(0, EventDef.integer(o, "perUnit", 0));
         charity = Math.max(-3, Math.min(3, EventDef.integer(o, "charity", 0)));
-        smellReset = EventDef.bool(o, "smellReset", false);
         loot = EventDef.str(o, "loot", "");
         rolls = Math.max(1, Math.min(3, EventDef.integer(o, "rolls", 1)));
         tip = EventDef.clamp(EventDef.dbl(o, "tip", 0), 0, 0.5);
@@ -105,10 +103,6 @@ public final class RewardEffect implements EventEffect {
         if (money > 0) EventManager.grantMoney(ctx.world, z, money, true);
         if (charity != 0) {
             z.charity = Math.max(-10, Math.min(10, z.charity + charity));
-            ctx.markDirty();
-        }
-        if (smellReset && z.smell > 0) {
-            z.smell = 0;
             ctx.markDirty();
         }
         if (tempRep > 0 || !tempRepScale.isEmpty()) {

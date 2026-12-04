@@ -1,0 +1,1663 @@
+diff --git a/tcgshop/TcgShop.java b/tcgshop/TcgShop.java
+index e97c6a7..1b0fbfc 100644
+--- a/tcgshop/TcgShop.java
++++ b/tcgshop/TcgShop.java
+@@ -257,10 +257,9 @@ public class TcgShop {
+         PlayerEvents.LEAVE.register(player -> dev.tcgshop.shop.SocialServer.snapshot(player));
+         dev.tcgshop.phone.PhoneUpgrades.register(); // 0.9: phone upgrades (network, migration on join, config/tcgshop-phone.json)
+         dev.tcgshop.binder.BinderKeep.register(); // 1.1: the mod's binders never drop on death (given back on respawn)
+-        // 0.9: random events (core + incident and actor modules; the modules register their effect types here)
++        // 0.9: random events (core + actor module; the modules register their effect types here)
+         dev.tcgshop.events.EventsConfig.load();
+         dev.tcgshop.events.EventManager.register();
+-        dev.tcgshop.events.incident.IncidentModule.init();
+         dev.tcgshop.events.actor.ActorModule.init();
+ 
+         Platform.INSTANCE.serverReloadListener(ResourceLocation.fromNamespaceAndPath(MOD_ID, "prices"), new PriceService.ReloadListener());
+diff --git a/tcgshop/client/TcgShopClient.java b/tcgshop/client/TcgShopClient.java
+index 9db1385..1fbe2dc 100644
+--- a/tcgshop/client/TcgShopClient.java
++++ b/tcgshop/client/TcgShopClient.java
+@@ -51,7 +51,6 @@ public class TcgShopClient {
+         dev.tcgshop.client.render.NpcSkins.initClient(); // 1.0 beta 3: re-probe NPC skin sets on resource reload
+         dev.tcgshop.client.render.ToolItemRenderer.register(); // 1.0 beta 3: 3D tool items + per-tier 3D phone
+         dev.tcgshop.casino.client.CasinoClient.init(); // 1.0 beta 3 casino: screens, renderer, payload receivers
+-        dev.tcgshop.events.incident.IncidentModule.initClient(); // 0.9: random events (client side of the incident module)
+         dev.tcgshop.world.WorldLootClient.init(); // 1.0 trash can (cutout layer)
+         dev.tcgshop.client.phone.PhoneClient.register();
+         dev.tcgshop.client.DiscountsClient.register(); // 1.0: store sale event (Discounts.percent on the client)
+diff --git a/tcgshop/client/render/ToolItemRenderer.java b/tcgshop/client/render/ToolItemRenderer.java
+index 02f11d4..bc5032b 100644
+--- a/tcgshop/client/render/ToolItemRenderer.java
++++ b/tcgshop/client/render/ToolItemRenderer.java
+@@ -49,7 +49,6 @@ public final class ToolItemRenderer implements ClientPlatform.ItemRenderer {
+         tool(TcgItems.NERD_GLOVES, "nerd_gloves", extra);
+         tool(TcgItems.BOX_GLOVES, "box_gloves", extra); // 1.1
+         tool(TcgItems.MANAGER_GOGGLES, "manager_goggles", extra);
+-        tool(TcgItems.REPAIR_KIT, "repair_kit", extra);
+         tool(TcgItems.GENERAL_BINDER, "general_binder", extra);
+         tool(TcgItems.PERSONAL_BINDER, "personal_binder", extra);
+         PhoneItemRenderer.register(extra);
+diff --git a/tcgshop/events/EffectTypes.java b/tcgshop/events/EffectTypes.java
+index 6d39e4b..bc6d1d9 100644
+--- a/tcgshop/events/EffectTypes.java
++++ b/tcgshop/events/EffectTypes.java
+@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
+ 
+ /**
+  * Effect type registry: JSON "type" -> factory. The core registers modifier, visitor, supplier, reward,
+- * staff, notify and metric; modules register their own in their init() (IncidentModule: "incident"; ActorModule: "actor").
++ * staff, notify and metric; modules register their own in their init() (ActorModule: "actor").
+  * ALWAYS register in onInitialize (before datapacks are loaded).
+  */
+ public final class EffectTypes {
+diff --git a/tcgshop/events/EventManager.java b/tcgshop/events/EventManager.java
+index a311398..b8b2a60 100644
+--- a/tcgshop/events/EventManager.java
++++ b/tcgshop/events/EventManager.java
+@@ -575,15 +575,6 @@ public final class EventManager {
+                 || (e instanceof VisitorEffect && !inst.data.getCompound("e" + i).getBoolean("complete")));
+     }
+ 
+-    /**
+-     * 1.1: a dormant shop is restored on the same spot. Its incident blocks were swept while it was dormant (an incident
+-     * block whose event cannot be found removes itself), so incident events end now without penalty; the rest resume.
+-     * Runs after {@link #onShopRestoring}, so the negative unfixed ones have already ended with their penalty.
+-     */
+-    public static void onShopRestoredInPlace(ServerLevel w, ShopZones.Zone z) {
+-        endQuietlyIf(w, z, (inst, e, i) -> e instanceof dev.tcgshop.events.incident.IncidentEffect);
+-    }
+-
+     /**
+      * 1.1: a dormant shop is about to be restored (moved = to another spot or dimension). Called against the world it
+      * went dormant in, BEFORE the zone moves, so whatever the events left in the world (incident blocks...) is cleaned up
+diff --git a/tcgshop/events/actor/ActorEffect.java b/tcgshop/events/actor/ActorEffect.java
+index d445de4..4f98dfa 100644
+--- a/tcgshop/events/actor/ActorEffect.java
++++ b/tcgshop/events/actor/ActorEffect.java
+@@ -667,6 +667,28 @@ public final class ActorEffect implements EventEffect {
+         return false;
+     }
+ 
++    /** Re-applies the locks still held by the instance's live "actor" effects (their lk_* keys). Idempotent (they are sets). */
++    static void reapplyActorLocks(EventInstance inst, EventDef def) {
++        if (def == null || inst.resolved()) return;
++        List<EventEffect> effs = def.effectsFor(inst.variant);
++        for (int i = 0; i < effs.size(); i++) {
++            if (!(effs.get(i) instanceof ActorEffect)) continue;
++            CompoundTag d = inst.data.getCompound("e" + i);
++            if (d.contains("lk_disp")) inst.disableDisplay(BlockPos.of(d.getLong("lk_disp")));
++            ListTag sl = d.getList("lk_slots", Tag.TAG_STRING);
++            for (int k = 0; k < sl.size(); k++) {
++                String s = sl.getString(k);
++                int c = s.indexOf(':');
++                if (c <= 0) continue;
++                try {
++                    inst.disableSlot(BlockPos.of(Long.parseLong(s.substring(0, c))), Integer.parseInt(s.substring(c + 1)));
++                } catch (NumberFormatException ignored) {}
++            }
++            if (d.contains("lk_door")) inst.closeDoor(BlockPos.of(d.getLong("lk_door")));
++            if (d.getBoolean("lk_reg")) inst.setRegisterDown(true);
++        }
++    }
++
+     private void undoLocks(EventContext ctx, CompoundTag d) {
+         if (ctx.instance.resolved()) return; // the core already removed them
+         boolean ch = false;
+@@ -684,7 +706,7 @@ public final class ActorEffect implements EventEffect {
+         }
+         if (d.getBoolean("lk_reg")) { ctx.instance.setRegisterDown(false); d.remove("lk_reg"); ch = true; }
+         if (d.getBoolean("lk_light")) { ctx.instance.setLightingOverride(-1); d.remove("lk_light"); ch = true; }
+-        if (ch) dev.tcgshop.events.incident.IncidentEffect.reapplyLocks(ctx.instance, ctx.def);
++        if (ch) reapplyActorLocks(ctx.instance, ctx.def);
+         if (ch) ctx.invalidate();
+     }
+ 
+diff --git a/tcgshop/events/incident/IncidentBlock.java b/tcgshop/events/incident/IncidentBlock.java
+deleted file mode 100644
+index 0be39bc..0000000
+--- a/tcgshop/events/incident/IncidentBlock.java
++++ /dev/null
+@@ -1,146 +0,0 @@
+-package dev.tcgshop.events.incident;
+-
+-import com.mojang.serialization.MapCodec;
+-import dev.tcgshop.shop.TcgBlocks;
+-import java.util.EnumMap;
+-import java.util.Map;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.core.Direction;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.util.RandomSource;
+-import net.minecraft.world.InteractionHand;
+-import net.minecraft.world.InteractionResult;
+-import net.minecraft.world.ItemInteractionResult;
+-import net.minecraft.world.entity.player.Player;
+-import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.level.BlockGetter;
+-import net.minecraft.world.level.Explosion;
+-import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.LevelAccessor;
+-import net.minecraft.world.level.LevelReader;
+-import net.minecraft.world.level.block.BaseEntityBlock;
+-import net.minecraft.world.level.block.Block;
+-import net.minecraft.world.level.block.Blocks;
+-import net.minecraft.world.level.block.RenderShape;
+-import net.minecraft.world.level.block.entity.BlockEntity;
+-import net.minecraft.world.level.block.entity.BlockEntityTicker;
+-import net.minecraft.world.level.block.entity.BlockEntityType;
+-import net.minecraft.world.level.block.state.BlockState;
+-import net.minecraft.world.level.block.state.StateDefinition;
+-import net.minecraft.world.level.block.state.properties.EnumProperty;
+-import net.minecraft.world.phys.BlockHitResult;
+-import net.minecraft.world.phys.shapes.CollisionContext;
+-import net.minecraft.world.phys.shapes.Shapes;
+-import net.minecraft.world.phys.shapes.VoxelShape;
+-
+-/**
+- * tcgshop:incident — puddle, debris, dirt, droppings, scorch mark, sparks, mess or package. Placed ONLY by the
+- * "incident" effect (there is never an item or creative tab) in AIR inside the shop, and removes itself once its
+- * event is no longer active or unfixed.
+- *
+- * Safety (critique E): no collision, no drops (dropsNothing), unbreakable by hand and explosion-resistant,
+- * PistonBehavior.BLOCK, "solid" so water does not wash it away, non-flammable, no pick-block. Only the shop owner
+- * (or an op in creative) fixes it, with the tool it asks for (never buckets or fire).
+- */
+-public class IncidentBlock extends BaseEntityBlock {
+-    public static final MapCodec<IncidentBlock> CODEC = simpleCodec(IncidentBlock::new);
+-    public static final EnumProperty<IncidentKind> KIND = EnumProperty.create("kind", IncidentKind.class);
+-
+-    private static final Map<IncidentKind, VoxelShape> SHAPES = new EnumMap<>(IncidentKind.class);
+-
+-    static {
+-        for (IncidentKind k : IncidentKind.values())
+-            SHAPES.put(k, k == IncidentKind.PACKAGE ? Block.box(3, 0, 3, 13, k.height, 13)
+-                    : Block.box(0, 0, 0, 16, k.height, 16));
+-    }
+-
+-    public IncidentBlock(Properties settings) {
+-        super(settings);
+-        registerDefaultState(getStateDefinition().any().setValue(KIND, IncidentKind.PUDDLE));
+-    }
+-
+-    @Override
+-    protected MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
+-
+-    @Override
+-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(KIND); }
+-
+-    @Override
+-    protected RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
+-
+-    @Override
+-    protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+-        return SHAPES.get(state.getValue(KIND));
+-    }
+-
+-    @Override
+-    protected VoxelShape getCollisionShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+-        return Shapes.empty();
+-    }
+-
+-    @Override
+-    protected VoxelShape getVisualShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+-        return Shapes.empty();
+-    }
+-
+-    @Override
+-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter world, BlockPos pos) { return true; }
+-
+-    @Override
+-    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new IncidentBlockEntity(pos, state); }
+-
+-    @Override
+-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level world, BlockState state, BlockEntityType<T> type) {
+-        return world.isClientSide ? null : createTickerHelper(type, TcgBlocks.INCIDENT_BE, (w, p, s, be) -> be.serverTick((ServerLevel) w, s));
+-    }
+-
+-    // ------------------------------------------------------------------ use (owner only)
+-
+-    @Override
+-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+-        // empty hand: handled by onUse (which also tries the tool in the other hand)
+-        if (stack.isEmpty()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+-        // always consume the click: that way no bucket, lighter or block gets used "through" the incident
+-        if (world.isClientSide) return ItemInteractionResult.SUCCESS;
+-        if (player instanceof ServerPlayer sp) IncidentModule.onPlayerUse((ServerLevel) world, pos, state, sp, stack, hand);
+-        return ItemInteractionResult.SUCCESS;
+-    }
+-
+-    @Override
+-    protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+-        if (world.isClientSide) return InteractionResult.SUCCESS;
+-        if (player instanceof ServerPlayer sp) IncidentModule.onPlayerUse((ServerLevel) world, pos, state, sp, ItemStack.EMPTY, InteractionHand.MAIN_HAND);
+-        return InteractionResult.SUCCESS;
+-    }
+-
+-    // ------------------------------------------------------------------ cleanup
+-
+-    @Override
+-    protected void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean moved) {
+-        if (!world.isClientSide && !state.is(newState.getBlock()) && world.getBlockEntity(pos) instanceof IncidentBlockEntity be)
+-            IncidentModule.onBlockGone((ServerLevel) world, pos, be);
+-        super.onRemove(state, world, pos, newState, moved);
+-    }
+-
+-    /** No floor below (the owner removes the block underneath): it disappears (onStateReplaced counts it as removed). */
+-    @Override
+-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor world,
+-                                                   BlockPos pos, BlockPos neighborPos) {
+-        if (direction == Direction.DOWN && !neighborState.isFaceSturdy(world, neighborPos, Direction.UP))
+-            return Blocks.AIR.defaultBlockState();
+-        return super.updateShape(state, direction, neighborState, world, pos, neighborPos);
+-    }
+-
+-    /** Safety net: a block without a block entity, or from an event that is no longer running, removes itself. */
+-    @Override
+-    protected void randomTick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
+-        if (!(world.getBlockEntity(pos) instanceof IncidentBlockEntity be) || !be.stillWanted(world)) IncidentModule.removeSilently(world, pos);
+-    }
+-
+-    @Override
+-    public ItemStack getCloneItemStack(LevelReader world, BlockPos pos, BlockState state) { return ItemStack.EMPTY; }
+-
+-    @Override
+-    public boolean dropFromExplosion(Explosion explosion) { return false; }
+-}
+diff --git a/tcgshop/events/incident/IncidentBlockEntity.java b/tcgshop/events/incident/IncidentBlockEntity.java
+deleted file mode 100644
+index 9927dd4..0000000
+--- a/tcgshop/events/incident/IncidentBlockEntity.java
++++ /dev/null
+@@ -1,122 +0,0 @@
+-package dev.tcgshop.events.incident;
+-
+-import dev.tcgshop.events.EventManager;
+-import dev.tcgshop.shop.TcgBlocks;
+-import org.joml.Vector3f;
+-
+-import java.util.UUID;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.core.HolderLookup;
+-import net.minecraft.core.particles.DustParticleOptions;
+-import net.minecraft.core.particles.ParticleTypes;
+-import net.minecraft.nbt.CompoundTag;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.sounds.SoundEvents;
+-import net.minecraft.sounds.SoundSource;
+-import net.minecraft.world.level.block.entity.BlockEntity;
+-import net.minecraft.world.level.block.state.BlockState;
+-
+-/**
+- * Data of a placed incident: event (uid), shop, effect index in the definition, hits remaining and absolute
+- * end. Every 40 ticks: cheap particles/sound, and if its event is no longer active and unfixed (or its end has passed),
+- * it removes itself (no orphaned junk after crashes, deleted events or broken shops).
+- */
+-public class IncidentBlockEntity extends BlockEntity {
+-    long eventUid = -1;
+-    UUID zoneId;
+-    int effectIndex = -1;
+-    int hitsLeft = 1;
+-    long expiresAt = -1;
+-    private int age;
+-
+-    private static final DustParticleOptions STINK = new DustParticleOptions(new Vector3f(0.45f, 0.62f, 0.2f), 1.0f);
+-    private static final DustParticleOptions DUST = new DustParticleOptions(new Vector3f(0.55f, 0.5f, 0.45f), 1.2f);
+-
+-    public IncidentBlockEntity(BlockPos pos, BlockState state) {
+-        super(TcgBlocks.INCIDENT_BE, pos, state);
+-    }
+-
+-    void init(long uid, UUID zone, int index, int hits, long expires) {
+-        eventUid = uid;
+-        zoneId = zone;
+-        effectIndex = index;
+-        hitsLeft = Math.max(1, hits);
+-        expiresAt = expires;
+-        setChanged();
+-    }
+-
+-    public long eventUid() { return eventUid; }
+-
+-    public int hitsLeft() { return hitsLeft; }
+-
+-    /** Is it still needed? (event active and unfixed, and its end has not passed) */
+-    boolean stillWanted(ServerLevel world) {
+-        if (EventManager.server() == null) return true; // starting up: don't decide yet
+-        if (eventUid < 0) return false;
+-        // the live end of the instance (a visitor can extend the event); the saved one only if it no longer exists
+-        dev.tcgshop.events.EventInstance inst = EventManager.instance(eventUid);
+-        if (inst != null && inst.end != expiresAt) {
+-            expiresAt = inst.end;
+-            setChanged();
+-        }
+-        if (expiresAt > 0 && world.getGameTime() > expiresAt + 200) return false;
+-        return inst != null && !inst.resolved();
+-    }
+-
+-    void serverTick(ServerLevel world, BlockState state) {
+-        age++;
+-        if ((world.getGameTime() + (worldPosition.asLong() & 31)) % 40 != 0) return;
+-        if (age >= 40 && !stillWanted(world)) {
+-            IncidentModule.removeSilently(world, worldPosition);
+-            return;
+-        }
+-        effects(world, state.getValue(IncidentBlock.KIND));
+-    }
+-
+-    /** Particles and the occasional sound (every 40 ticks, only if players are nearby to save resources). */
+-    private void effects(ServerLevel w, IncidentKind kind) {
+-        if (w.getNearestPlayer(worldPosition.getX() + 0.5, worldPosition.getY(), worldPosition.getZ() + 0.5, 32, false) == null) return;
+-        double x = worldPosition.getX() + 0.5, y = worldPosition.getY() + 0.1, z = worldPosition.getZ() + 0.5;
+-        var r = w.random;
+-        switch (kind) {
+-            case PUDDLE -> {
+-                w.sendParticles(ParticleTypes.SPLASH, x, y, z, 3, 0.35, 0.02, 0.35, 0.05);
+-                if (r.nextInt(4) == 0) w.playSound(null, worldPosition, SoundEvents.POINTED_DRIPSTONE_DRIP_WATER, SoundSource.BLOCKS, 0.6f, 0.9f + r.nextFloat() * 0.3f);
+-            }
+-            case SPARKS -> {
+-                w.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y + 0.2, z, 5, 0.25, 0.2, 0.25, 0.15);
+-                if (r.nextInt(3) == 0) w.sendParticles(ParticleTypes.SMOKE, x, y + 0.1, z, 1, 0.1, 0.05, 0.1, 0.01);
+-                if (r.nextInt(3) == 0) w.playSound(null, worldPosition, SoundEvents.REDSTONE_TORCH_BURNOUT, SoundSource.BLOCKS, 0.35f, 1.6f + r.nextFloat() * 0.3f);
+-            }
+-            case SCORCH -> w.sendParticles(ParticleTypes.SMOKE, x, y, z, 2, 0.3, 0.02, 0.3, 0.01);
+-            case DROPPINGS -> w.sendParticles(STINK, x, y + 0.2, z, 2, 0.25, 0.15, 0.25, 0);
+-            case DIRT, DEBRIS -> {
+-                if (r.nextInt(2) == 0) w.sendParticles(DUST, x, y + 0.1, z, 2, 0.3, 0.05, 0.3, 0);
+-            }
+-            case PACKAGE -> {
+-                if (r.nextInt(2) == 0) w.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y + 0.6, z, 1, 0.2, 0.1, 0.2, 0);
+-            }
+-            default -> {}
+-        }
+-    }
+-
+-    @Override
+-    protected void saveAdditional(CompoundTag nbt, HolderLookup.Provider lookup) {
+-        super.saveAdditional(nbt, lookup);
+-        nbt.putLong("uid", eventUid);
+-        if (zoneId != null) nbt.putUUID("zone", zoneId);
+-        nbt.putInt("idx", effectIndex);
+-        nbt.putInt("hits", hitsLeft);
+-        nbt.putLong("exp", expiresAt);
+-    }
+-
+-    @Override
+-    protected void loadAdditional(CompoundTag nbt, HolderLookup.Provider lookup) {
+-        super.loadAdditional(nbt, lookup);
+-        eventUid = nbt.contains("uid") ? nbt.getLong("uid") : -1;
+-        zoneId = nbt.hasUUID("zone") ? nbt.getUUID("zone") : null;
+-        effectIndex = nbt.contains("idx") ? nbt.getInt("idx") : -1;
+-        hitsLeft = Math.max(1, nbt.getInt("hits"));
+-        expiresAt = nbt.contains("exp") ? nbt.getLong("exp") : -1;
+-    }
+-}
+diff --git a/tcgshop/events/incident/IncidentClient.java b/tcgshop/events/incident/IncidentClient.java
+deleted file mode 100644
+index f183045..0000000
+--- a/tcgshop/events/incident/IncidentClient.java
++++ /dev/null
+@@ -1,16 +0,0 @@
+-package dev.tcgshop.events.incident;
+-
+-import dev.masterball.api.platform.Platform;
+-import dev.masterball.api.platform.ClientPlatform;
+-import dev.tcgshop.shop.TcgBlocks;
+-import net.minecraft.client.renderer.RenderType;
+-
+-/** Client part of the incident module (separate class so client classes are not touched on the server). */
+-final class IncidentClient {
+-    private IncidentClient() {}
+-
+-    static void init() {
+-        // translucent: puddles and scorch marks use partial transparency
+-        ClientPlatform.INSTANCE.blockRenderType(RenderType.translucent(), TcgBlocks.INCIDENT);
+-    }
+-}
+diff --git a/tcgshop/events/incident/IncidentEffect.java b/tcgshop/events/incident/IncidentEffect.java
+deleted file mode 100644
+index 4fd264d..0000000
+--- a/tcgshop/events/incident/IncidentEffect.java
++++ /dev/null
+@@ -1,492 +0,0 @@
+-package dev.tcgshop.events.incident;
+-
+-import com.google.gson.JsonArray;
+-import com.google.gson.JsonElement;
+-import com.google.gson.JsonObject;
+-import dev.tcgshop.events.EventContext;
+-import dev.tcgshop.events.EventDef;
+-import dev.tcgshop.events.EventEffect;
+-import dev.tcgshop.events.EventInstance;
+-import dev.tcgshop.events.EventManager;
+-import dev.tcgshop.events.actor.ActorEffect;
+-import dev.tcgshop.shop.ShopDisplayBlockEntity;
+-import dev.tcgshop.shop.ShopZones;
+-import dev.tcgshop.shop.TcgBlocks;
+-import java.util.ArrayList;
+-import java.util.HashSet;
+-import java.util.List;
+-import java.util.Locale;
+-import java.util.Random;
+-import java.util.Set;
+-import net.minecraft.ChatFormatting;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.core.registries.Registries;
+-import net.minecraft.nbt.CompoundTag;
+-import net.minecraft.nbt.ListTag;
+-import net.minecraft.nbt.Tag;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.resources.ResourceKey;
+-import net.minecraft.resources.ResourceLocation;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.tags.TagKey;
+-import net.minecraft.world.item.BucketItem;
+-import net.minecraft.world.item.FireChargeItem;
+-import net.minecraft.world.item.FlintAndSteelItem;
+-import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.level.block.Block;
+-import net.minecraft.world.level.storage.loot.LootParams;
+-import net.minecraft.world.level.storage.loot.LootTable;
+-import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+-
+-/**
+- * P2 "incident": places tcgshop:incident blocks in the shop and links them to the core's locks (unusable display or
+- * slot, broken register, jammed door, blackout). The player fixes them with the tool from the tag
+- * (mop, repair kit, shovel or empty hand); the event resolves when all of them (or one, "any") are fixed.
+- *
+- * Per-instance state in ctx.data() (saved with the zone):
+- *   placed (bool), at (long, delayed placement), fail (bool: there was no room), b (list of incidents:
+- *   p = pos, k = kind, f = fixed, d = locked display, s = slot, o = closed door, r = broken register).
+- *
+- * JSON (EFFECTS.md §8 and extras):
+- * <pre>
+- * {"type":"incident","kind":"puddle","count":[3,6],"near":"floor",       // door|outside_door|display|register|core|floor
+- *  "fix":{"items":"#tcgshop:fix/puddle","hand":false,"uses":1,"hits":1,"consume":false},
+- *  "disable":"display",            // "" | display | slot (locks the display or a stocked slot, next to it)
+- *  "registerDown":false, "closeDoor":false, "lighting":-1, "resolveWhen":"all",
+- *  "delay":[0,0],                  // ticks before appearing (e.g. once the clumsy customer has come in)
+- *  "message":"",                   // language key: extra notice to the owner when it appears
+- *  "reviewTag":"",                 // changes the event's review tag (inst.reviewTag)
+- *  "loot":"tcgshop:events/package","rolls":1,"money":[0,0],"weeklyCap":2}   // kind=package only: reward on opening it
+- * </pre>
+- */
+-public final class IncidentEffect implements EventEffect {
+-    final IncidentKind kind;
+-    final int countMin, countMax;
+-    final String near, disable, resolveWhen, message, reviewTag, loot;
+-    final boolean registerDown, closeDoor;
+-    final int lighting, rolls, weeklyCap;
+-    final long delayMin, delayMax, moneyMin, moneyMax;
+-    final FixSpec fix;
+-
+-    private static final Set<String> NEARS = Set.of("door", "outside_door", "display", "register", "core", "floor");
+-
+-    public IncidentEffect(JsonObject o, String defId) {
+-        kind = IncidentKind.parse(EventDef.str(o, "kind", "puddle"));
+-        long[] c = EventDef.range(o.get("count"), 1);
+-        countMin = (int) Math.max(1, Math.min(8, c[0]));
+-        countMax = (int) Math.max(countMin, Math.min(8, c[1]));
+-        near = EventDef.str(o, "near", kind == IncidentKind.PACKAGE ? "door" : "floor").toLowerCase(Locale.ROOT);
+-        if (!NEARS.contains(near)) throw new IllegalArgumentException("invalid incident.near: " + near + " (" + NEARS + ")");
+-        disable = EventDef.str(o, "disable", "").toLowerCase(Locale.ROOT);
+-        if (!List.of("", "display", "slot").contains(disable)) throw new IllegalArgumentException("invalid incident.disable: " + disable);
+-        resolveWhen = EventDef.str(o, "resolveWhen", "all").toLowerCase(Locale.ROOT);
+-        if (!List.of("all", "any").contains(resolveWhen)) throw new IllegalArgumentException("invalid incident.resolveWhen: " + resolveWhen);
+-        registerDown = EventDef.bool(o, "registerDown", false);
+-        closeDoor = EventDef.bool(o, "closeDoor", false);
+-        lighting = Math.max(-1, Math.min(15, EventDef.integer(o, "lighting", -1)));
+-        long[] d = o.has("delay") ? EventDef.range(o.get("delay"), 0) : new long[]{0, 0};
+-        delayMin = Math.max(0, Math.min(12_000, d[0]));
+-        delayMax = Math.max(delayMin, Math.min(12_000, d[1]));
+-        message = EventDef.str(o, "message", "");
+-        reviewTag = EventDef.str(o, "reviewTag", "");
+-        fix = FixSpec.parse(o.has("fix") ? o.getAsJsonObject("fix") : new JsonObject(), kind);
+-        loot = EventDef.str(o, "loot", kind == IncidentKind.PACKAGE ? "tcgshop:events/package" : "");
+-        if (!loot.isEmpty()) {
+-            ResourceLocation id = ResourceLocation.tryParse(loot);
+-            if (id == null || !id.getNamespace().equals("tcgshop") || !id.getPath().startsWith("events/"))
+-                throw new IllegalArgumentException("incident.loot can only use tcgshop:events/* tables");
+-        }
+-        rolls = Math.max(1, Math.min(3, EventDef.integer(o, "rolls", 1)));
+-        long[] m = EventDef.range(o.get("money"), 0);
+-        moneyMin = Math.max(0, m[0]);
+-        moneyMax = Math.max(moneyMin, m[1]);
+-        weeklyCap = Math.max(0, Math.min(14, EventDef.integer(o, "weeklyCap", 2)));
+-    }
+-
+-    // ------------------------------------------------------------------ fix (tool)
+-
+-    /** What fixes an incident: items (tag "#ns:path" or id), empty hand, durability per hit, hits. */
+-    record FixSpec(List<String> items, boolean hand, int uses, int hits, boolean consume) {
+-        static FixSpec parse(JsonObject o, IncidentKind kind) {
+-            List<String> items = new ArrayList<>();
+-            JsonElement e = o.get("items");
+-            if (e == null) {
+-                if (kind != IncidentKind.DEBRIS && kind != IncidentKind.PACKAGE) items.add("#tcgshop:fix/" + kind.key());
+-            } else if (e.isJsonArray()) {
+-                for (JsonElement x : (JsonArray) e) items.add(x.getAsString());
+-            } else if (!e.getAsString().isEmpty() && !e.getAsString().equals("hand")) items.add(e.getAsString());
+-            boolean hand = EventDef.bool(o, "hand", e != null && e.isJsonPrimitive() && e.getAsString().equals("hand") || e == null && kind.handByDefault);
+-            for (String s : items) {
+-                String id = s.startsWith("#") ? s.substring(1) : s;
+-                if (ResourceLocation.tryParse(id) == null) throw new IllegalArgumentException("incident.fix.items: invalid id " + s);
+-                if (!s.startsWith("#") && (id.endsWith("bucket") || id.equals("minecraft:flint_and_steel") || id.equals("minecraft:fire_charge")))
+-                    throw new IllegalArgumentException("incident.fix.items: never buckets or fire (" + s + ")");
+-            }
+-            if (items.isEmpty() && !hand) throw new IllegalArgumentException("incident.fix: no items and no hand, it could not be fixed");
+-            int uses = Math.max(0, Math.min(16, EventDef.integer(o, "uses", 1)));
+-            int hits = Math.max(1, Math.min(10, EventDef.integer(o, "hits", kind.defaultHits)));
+-            return new FixSpec(List.copyOf(items), hand, uses, hits, EventDef.bool(o, "consume", false));
+-        }
+-
+-        static FixSpec defaults(IncidentKind kind) { return parse(new JsonObject(), kind); }
+-
+-        boolean matches(ItemStack st) {
+-            if (st.isEmpty()) return hand;
+-            // never real water or fire, whatever a datapack says
+-            if (st.getItem() instanceof BucketItem || st.getItem() instanceof FlintAndSteelItem || st.getItem() instanceof FireChargeItem) return false;
+-            ResourceLocation id = BuiltInRegistries.ITEM.getKey(st.getItem());
+-            for (String s : items) {
+-                if (s.startsWith("#")) {
+-                    ResourceLocation t = ResourceLocation.tryParse(s.substring(1));
+-                    if (t != null && st.is(TagKey.create(Registries.ITEM, t))) return true;
+-                } else if (id.toString().equals(s)) return true;
+-            }
+-            return false;
+-        }
+-    }
+-
+-    // ------------------------------------------------------------------ lifecycle
+-
+-    @Override
+-    public void start(EventContext ctx) {
+-        if (!reviewTag.isEmpty()) ctx.instance.reviewTag = reviewTag;
+-        long d = delayMin + (delayMax > delayMin ? (long) (ctx.rng.nextDouble() * (delayMax - delayMin)) : 0);
+-        if (d > 0) {
+-            ctx.data().putLong("at", ctx.now() + d);
+-            ctx.markDirty();
+-        } else place(ctx);
+-    }
+-
+-    @Override
+-    public void tick(EventContext ctx) {
+-        CompoundTag d = ctx.data();
+-        if (ctx.instance.resolved()) return;
+-        if (!d.getBoolean("placed")) {
+-            if (ctx.now() >= d.getLong("at")) place(ctx);
+-            return;
+-        }
+-        if (d.getBoolean("fail")) {
+-            // no room for the incident: if nothing else in the event can be fixed, it is cancelled (never a negative without a fix)
+-            if (!otherFixExists(ctx)) {
+-                long uid = ctx.instance.uid;
+-                ctx.zone.events.log.removeIf(r -> r.uid == uid); // an event that never actually happened leaves no review
+-                EventManager.end(uid, "cancelled");
+-            }
+-            return;
+-        }
+-        if (ctx.now() % 200 < 20) verify(ctx.world, ctx.zone, ctx.instance, ctx.def, ctx.index, d);
+-    }
+-
+-    @Override
+-    public void onRecompute(EventContext ctx) {
+-        IncidentModule.cleanupZone(ctx.world, ctx.zone);
+-    }
+-
+-    @Override
+-    public void resolve(EventContext ctx, String how) {
+-        removeAll(ctx.world, ctx.data());
+-    }
+-
+-    @Override
+-    public void end(EventContext ctx) {
+-        removeAll(ctx.world, ctx.data());
+-    }
+-
+-    @Override
+-    public boolean providesFix() { return kind != IncidentKind.PACKAGE; }
+-
+-    @Override
+-    public Set<String> implicitRequires() {
+-        Set<String> s = new HashSet<>();
+-        if (near.equals("register")) s.add("register");
+-        if (closeDoor) s.add("door");
+-        return s;
+-    }
+-
+-    /**
+-     * Precondition for the core (EventEffect.canStart): is there room for at least one incident? That way an event with no
+-     * room never starts (no notice, no review, no spending the owner's history). With a delay it is decided on placement.
+-     */
+-    public boolean canStart(ServerLevel w, ShopZones.Zone z) {
+-        if (delayMax > 0) return true;
+-        if (!disable.isEmpty() && IncidentPlacer.displays(w, z).isEmpty()) return false; // its lock would have nowhere to go
+-        List<BlockPos> anchors = IncidentPlacer.anchors(w, z, near);
+-        Random rng = new Random(w.getGameTime() ^ z.id.getLeastSignificantBits());
+-        if (!IncidentPlacer.candidates(w, z, anchors, near.equals("outside_door"), rng, countMin).isEmpty()) return true;
+-        return !anchors.isEmpty() && !IncidentPlacer.candidates(w, z, List.of(), false, rng, countMin).isEmpty();
+-    }
+-
+-    private boolean otherFixExists(EventContext ctx) {
+-        List<EventEffect> effs = ctx.def.effectsFor(ctx.instance.variant);
+-        for (int i = 0; i < effs.size(); i++) {
+-            if (i == ctx.index) continue;
+-            EventEffect e = effs.get(i);
+-            if (e instanceof IncidentEffect ie) {
+-                if (!ctx.instance.data.getCompound("e" + i).getBoolean("fail")) return true;
+-            } else if (e.providesFix()) return true;
+-        }
+-        return false;
+-    }
+-
+-    // ------------------------------------------------------------------ placement
+-
+-    private void place(EventContext ctx) {
+-        CompoundTag d = ctx.data();
+-        if (d.getBoolean("placed")) return;
+-        d.putBoolean("placed", true);
+-        ServerLevel w = ctx.world;
+-        ShopZones.Zone z = ctx.zone;
+-        EventInstance inst = ctx.instance;
+-        int want = countMin + (countMax > countMin ? ctx.rng.nextInt(countMax - countMin + 1) : 0);
+-        Random rng = ctx.rng;
+-
+-        List<BlockPos> anchors = IncidentPlacer.anchors(w, z, near);
+-        List<BlockPos> cands = IncidentPlacer.candidates(w, z, anchors, near.equals("outside_door"), rng, want);
+-        boolean fallback = false;
+-        if (cands.isEmpty() && !anchors.isEmpty()) { // plan B: floor
+-            cands = IncidentPlacer.candidates(w, z, List.of(), false, rng, want);
+-            fallback = true;
+-        }
+-        List<ShopDisplayBlockEntity> displays = disable.isEmpty() ? List.of() : IncidentPlacer.displays(w, z);
+-        List<BlockPos> displayPos = new ArrayList<>();
+-        for (ShopDisplayBlockEntity de : displays) displayPos.add(de.getBlockPos());
+-        List<BlockPos> doors = closeDoor ? IncidentPlacer.doors(w, z) : List.of();
+-
+-        ListTag list = new ListTag();
+-        boolean locked = false;
+-        for (BlockPos p : cands) {
+-            if (list.size() >= want) break;
+-            if (!IncidentPlacer.safe(w, z, p)) continue; // re-check: the previous one may be next to it
+-            if (!w.setBlock(p, TcgBlocks.INCIDENT.defaultBlockState().setValue(IncidentBlock.KIND, kind), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE))
+-                continue;
+-            if (w.getBlockEntity(p) instanceof IncidentBlockEntity be) be.init(inst.uid, z.id, ctx.index, fix.hits(), inst.end);
+-            CompoundTag r = new CompoundTag();
+-            r.putLong("p", p.asLong());
+-            r.putString("k", kind.key());
+-            // locks for this piece
+-            if (!disable.isEmpty()) {
+-                BlockPos dp = IncidentPlacer.nearest(p, displayPos, 3.5);
+-                // randomly on the floor (plan B) or with no display nearby: the nearest one with no limit, so the event
+-                // always has the lock that defines it
+-                if (dp == null && (fallback || !locked)) dp = IncidentPlacer.nearest(p, displayPos, 1024);
+-                if (dp != null) {
+-                    if (disable.equals("display")) {
+-                        inst.disableDisplay(dp);
+-                        r.putLong("d", dp.asLong());
+-                        locked = true;
+-                    } else {
+-                        int slot = stockedSlot(w, dp, rng, list);
+-                        if (slot >= 0) {
+-                            inst.disableSlot(dp, slot);
+-                            r.putLong("d", dp.asLong());
+-                            r.putInt("s", slot);
+-                            locked = true;
+-                        }
+-                    }
+-                }
+-            }
+-            if (closeDoor && !doors.isEmpty() && list.isEmpty()) { // one door per event: the one nearest the first piece
+-                BlockPos door = IncidentPlacer.nearest(p, doors, 64);
+-                if (door != null) {
+-                    inst.closeDoor(door);
+-                    r.putLong("o", door.asLong());
+-                }
+-            }
+-            if (registerDown) {
+-                inst.setRegisterDown(true);
+-                r.putBoolean("r", true);
+-            }
+-            list.add(r);
+-        }
+-        d.put("b", list);
+-        if (list.isEmpty()) {
+-            d.putBoolean("fail", true);
+-            dev.tcgshop.TcgShop.LOGGER.info("[events] {}: no safe spot for incident {} in {}'s shop", inst.defId, kind.key(), z.ownerName);
+-        } else {
+-            if (lighting >= 0) inst.setLightingOverride(lighting);
+-            if (!message.isEmpty()) ctx.tellOwner(Component.translatable(message).withStyle(ChatFormatting.GOLD), false);
+-        }
+-        ctx.invalidate();
+-        ctx.markDirty();
+-    }
+-
+-    /** A stocked display slot not yet locked by this piece of the event (or -1). list = the one being placed. */
+-    private static int stockedSlot(ServerLevel w, BlockPos dp, Random rng, ListTag list) {
+-        if (!(w.getBlockEntity(dp) instanceof ShopDisplayBlockEntity de)) return -1;
+-        Set<Integer> used = new HashSet<>();
+-        for (int i = 0; i < list.size(); i++) if (list.getCompound(i).getLong("d") == dp.asLong()) used.add(list.getCompound(i).getInt("s"));
+-        List<Integer> ok = new ArrayList<>();
+-        for (int i = 0; i < de.getContainerSize(); i++) if (!de.getItem(i).isEmpty() && !used.contains(i)) ok.add(i);
+-        return ok.isEmpty() ? -1 : ok.get(rng.nextInt(ok.size()));
+-    }
+-
+-    // ------------------------------------------------------------------ fix / remove
+-
+-    /** Is this piece of the event already completed? */
+-    boolean done(CompoundTag d) {
+-        if (!d.getBoolean("placed")) return false;
+-        if (d.getBoolean("fail")) return true;
+-        ListTag list = d.getList("b", Tag.TAG_COMPOUND);
+-        int fixed = 0;
+-        for (int i = 0; i < list.size(); i++) if (list.getCompound(i).getBoolean("f")) fixed++;
+-        return resolveWhen.equals("any") ? fixed > 0 : fixed >= list.size();
+-    }
+-
+-    /**
+-     * An incident of this piece has been fixed (owner's tool, or removed some other way): releases its locks,
+-     * gives the package reward and, if all of the event's incidents are done, resolves it.
+-     */
+-    void onFixed(ServerLevel w, ShopZones.Zone z, EventInstance inst, EventDef def, int index, BlockPos pos, String how,
+-                 ServerPlayer player) {
+-        CompoundTag d = inst.data.getCompound("e" + index);
+-        ListTag list = d.getList("b", Tag.TAG_COMPOUND);
+-        CompoundTag rec = null;
+-        for (int i = 0; i < list.size(); i++) if (list.getCompound(i).getLong("p") == pos.asLong()) rec = list.getCompound(i);
+-        if (rec == null || rec.getBoolean("f")) return;
+-        rec.putBoolean("f", true);
+-        release(inst, rec);
+-        if (done(d) && lighting >= 0 && !actorHoldsLight(inst, def)) inst.setLightingOverride(-1);
+-        reapplyLocks(inst, def); // whatever another piece (of this or another effect) still locks goes back in place
+-        if (kind == IncidentKind.PACKAGE && player != null && z.canManage(player.getUUID())) openPackage(w, z, player, new Random(inst.uid * 31 + pos.asLong()));
+-        ShopZones.get(w).setDirty();
+-        if (allIncidentsDone(inst, def)) EventManager.resolve(inst.uid, how);
+-        else {
+-            EventManager.invalidate(z);
+-            if (player != null && kind != IncidentKind.PACKAGE) {
+-                int left = 0;
+-                for (int i = 0; i < list.size(); i++) if (!list.getCompound(i).getBoolean("f")) left++;
+-                player.displayClientMessage(Component.translatable("tcgshop.incident.left", left).withStyle(ChatFormatting.YELLOW), true);
+-            }
+-        }
+-    }
+-
+-    /**
+-     * Releases a piece's locks. EventInstance locks do not track who set them, so they are
+-     * simply removed and then {@link #reapplyLocks} puts back the ones any other live piece still holds.
+-     */
+-    private static void release(EventInstance inst, CompoundTag rec) {
+-        if (rec.contains("d")) inst.enableDisplay(BlockPos.of(rec.getLong("d")));
+-        if (rec.contains("o")) inst.openDoor(BlockPos.of(rec.getLong("o")));
+-        if (rec.getBoolean("r")) inst.setRegisterDown(false);
+-    }
+-
+-    /**
+-     * Re-applies every lock still held by the instance's live pieces: unfixed incidents (from
+-     * any "incident" effect) and the lk_* of "actor" effects. Idempotent (they are sets). An actor's light
+-     * is not re-applied (its level is not saved): whoever removes it must check {@link #actorHoldsLight} first.
+-     * For the core/actors: call it after releasing locks with enableDisplay/openDoor/setRegisterDown/setLightingOverride.
+-     */
+-    public static void reapplyLocks(EventInstance inst, EventDef def) {
+-        if (def == null || inst.resolved()) return;
+-        List<EventEffect> effs = def.effectsFor(inst.variant);
+-        for (int i = 0; i < effs.size(); i++) {
+-            CompoundTag d = inst.data.getCompound("e" + i);
+-            EventEffect e = effs.get(i);
+-            if (e instanceof IncidentEffect ie) {
+-                if (!d.getBoolean("placed") || d.getBoolean("fail")) continue;
+-                ListTag list = d.getList("b", Tag.TAG_COMPOUND);
+-                for (int k = 0; k < list.size(); k++) {
+-                    CompoundTag r = list.getCompound(k);
+-                    if (r.getBoolean("f")) continue;
+-                    if (r.contains("d")) {
+-                        BlockPos dp = BlockPos.of(r.getLong("d"));
+-                        if (r.contains("s")) inst.disableSlot(dp, r.getInt("s"));
+-                        else inst.disableDisplay(dp);
+-                    }
+-                    if (r.contains("o")) inst.closeDoor(BlockPos.of(r.getLong("o")));
+-                    if (r.getBoolean("r")) inst.setRegisterDown(true);
+-                }
+-                if (ie.lighting >= 0 && !list.isEmpty() && !ie.done(d)) inst.setLightingOverride(ie.lighting);
+-            } else if (e instanceof ActorEffect) {
+-                if (d.contains("lk_disp")) inst.disableDisplay(BlockPos.of(d.getLong("lk_disp")));
+-                ListTag sl = d.getList("lk_slots", Tag.TAG_STRING);
+-                for (int k = 0; k < sl.size(); k++) {
+-                    String s = sl.getString(k);
+-                    int c = s.indexOf(':');
+-                    if (c <= 0) continue;
+-                    try {
+-                        inst.disableSlot(BlockPos.of(Long.parseLong(s.substring(0, c))), Integer.parseInt(s.substring(c + 1)));
+-                    } catch (NumberFormatException ignored) {}
+-                }
+-                if (d.contains("lk_door")) inst.closeDoor(BlockPos.of(d.getLong("lk_door")));
+-                if (d.getBoolean("lk_reg")) inst.setRegisterDown(true);
+-            }
+-        }
+-    }
+-
+-    /** Does any "actor" effect of the instance hold its light? (then the real light is not restored) */
+-    static boolean actorHoldsLight(EventInstance inst, EventDef def) {
+-        if (def == null) return false;
+-        List<EventEffect> effs = def.effectsFor(inst.variant);
+-        for (int i = 0; i < effs.size(); i++)
+-            if (effs.get(i) instanceof ActorEffect && inst.data.getCompound("e" + i).getBoolean("lk_light")) return true;
+-        return false;
+-    }
+-
+-    /** Are ALL of the instance's "incident" pieces completed? */
+-    static boolean allIncidentsDone(EventInstance inst, EventDef def) {
+-        if (def == null) return true;
+-        List<EventEffect> effs = def.effectsFor(inst.variant);
+-        for (int i = 0; i < effs.size(); i++)
+-            if (effs.get(i) instanceof IncidentEffect ie && !ie.done(inst.data.getCompound("e" + i))) return false;
+-        return true;
+-    }
+-
+-    /** Every 10 s: if an incident is gone (command, another mod...), it counts as fixed. Loaded chunks only. */
+-    private void verify(ServerLevel w, ShopZones.Zone z, EventInstance inst, EventDef def, int index, CompoundTag d) {
+-        ListTag list = d.getList("b", Tag.TAG_COMPOUND);
+-        for (int i = 0; i < list.size(); i++) {
+-            CompoundTag r = list.getCompound(i);
+-            if (r.getBoolean("f")) continue;
+-            BlockPos p = BlockPos.of(r.getLong("p"));
+-            if (!w.hasChunk(p.getX() >> 4, p.getZ() >> 4)) continue;
+-            if (!w.getBlockState(p).is(TcgBlocks.INCIDENT)) {
+-                onFixed(w, z, inst, def, index, p, "gone", null);
+-                if (!EventManager.isUnresolved(inst.uid)) return;
+-            }
+-        }
+-    }
+-
+-    /** Removes all remaining incidents (only in loaded chunks: the rest remove themselves on load). */
+-    private static void removeAll(ServerLevel w, CompoundTag d) {
+-        ListTag list = d.getList("b", Tag.TAG_COMPOUND);
+-        for (int i = 0; i < list.size(); i++) {
+-            CompoundTag r = list.getCompound(i);
+-            BlockPos p = BlockPos.of(r.getLong("p"));
+-            if (w.hasChunk(p.getX() >> 4, p.getZ() >> 4)) IncidentModule.removeSilently(w, p);
+-        }
+-    }
+-
+-    // ------------------------------------------------------------------ package
+-
+-    /** Small reward on opening the package, with a weekly cap per owner (and the money under the core's cap). */
+-    private void openPackage(ServerLevel w, ShopZones.Zone z, ServerPlayer p, Random rng) {
+-        long day = w.getDayTime() / 24000;
+-        IncidentState st = IncidentState.get(w.getServer());
+-        if (weeklyCap <= 0 || st.packagesThisWeek(z.owner, day) >= weeklyCap) {
+-            p.displayClientMessage(Component.translatable("tcgshop.incident.package.empty").withStyle(ChatFormatting.GRAY), false);
+-            return;
+-        }
+-        st.addPackage(z.owner, day);
+-        int n = 0;
+-        if (!loot.isEmpty()) {
+-            LootTable table = w.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.parse(loot)));
+-            LootParams params = new LootParams.Builder(w)
+-                    .withParameter(LootContextParams.ORIGIN, p.position())
+-                    .create(LootContextParamSets.CHEST);
+-            for (int k = 0; k < rolls; k++)
+-                for (ItemStack s : table.getRandomItems(params)) {
+-                    if (s.isEmpty() || !IncidentModule.safeLoot(s)) continue;
+-                    n += s.getCount();
+-                    p.getInventory().placeItemBackInInventory(s);
+-                }
+-        }
+-        long money = moneyMax > 0 ? moneyMin + (moneyMax > moneyMin ? (long) (rng.nextDouble() * (moneyMax - moneyMin)) : 0) : 0;
+-        long given = money > 0 ? EventManager.grantMoney(w, z, money, true) : 0;
+-        p.displayClientMessage(Component.translatable(n > 0 || given > 0 ? "tcgshop.incident.package.opened" : "tcgshop.incident.package.empty", n)
+-                .withStyle(n > 0 || given > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY), false);
+-    }
+-}
+diff --git a/tcgshop/events/incident/IncidentKind.java b/tcgshop/events/incident/IncidentKind.java
+deleted file mode 100644
+index 91288cd..0000000
+--- a/tcgshop/events/incident/IncidentKind.java
++++ /dev/null
+@@ -1,45 +0,0 @@
+-package dev.tcgshop.events.incident;
+-
+-import java.util.Locale;
+-import net.minecraft.util.StringRepresentable;
+-
+-/**
+- * Incident kinds (KIND property of the tcgshop:incident block). Each has its default fix
+- * (tag #tcgshop:fix/&lt;kind&gt; and/or empty hand), its outline height and how many hits it takes by default.
+- */
+-public enum IncidentKind implements StringRepresentable {
+-    PUDDLE(false, 2, 1),
+-    DEBRIS(true, 5, 3),
+-    DIRT(false, 2, 2),
+-    DROPPINGS(false, 2, 1),
+-    SCORCH(false, 1, 1),
+-    SPARKS(false, 3, 1),
+-    MESS(false, 3, 2),
+-    PACKAGE(true, 9, 1);
+-
+-    /** Is it fixed with an empty hand if the definition says nothing else? */
+-    public final boolean handByDefault;
+-    /** Outline height (in 1/16 of a block) so it can be targeted. */
+-    public final int height;
+-    /** Default hits to remove it. */
+-    public final int defaultHits;
+-
+-    IncidentKind(boolean hand, int height, int hits) {
+-        this.handByDefault = hand;
+-        this.height = height;
+-        this.defaultHits = hits;
+-    }
+-
+-    public String key() { return name().toLowerCase(Locale.ROOT); }
+-
+-    @Override
+-    public String getSerializedName() { return key(); }
+-
+-    public static IncidentKind parse(String s) {
+-        try {
+-            return valueOf(s.trim().toUpperCase(Locale.ROOT));
+-        } catch (IllegalArgumentException e) {
+-            throw new IllegalArgumentException("unknown incident.kind '" + s + "' (puddle|debris|dirt|droppings|scorch|sparks|mess|package)");
+-        }
+-    }
+-}
+diff --git a/tcgshop/events/incident/IncidentModule.java b/tcgshop/events/incident/IncidentModule.java
+deleted file mode 100644
+index 01094c0..0000000
+--- a/tcgshop/events/incident/IncidentModule.java
++++ /dev/null
+@@ -1,250 +0,0 @@
+-package dev.tcgshop.events.incident;
+-
+-import dev.tcgshop.events.EffectTypes;
+-import dev.tcgshop.events.EventDef;
+-import dev.tcgshop.events.EventEffect;
+-import dev.tcgshop.events.EventInstance;
+-import dev.tcgshop.events.EventManager;
+-import dev.tcgshop.events.EventRegistry;
+-import dev.tcgshop.shop.ShopZones;
+-import dev.tcgshop.shop.TcgBlocks;
+-import java.util.ArrayList;
+-import java.util.List;
+-import net.minecraft.ChatFormatting;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.core.particles.BlockParticleOption;
+-import net.minecraft.core.particles.ParticleTypes;
+-import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.sounds.SoundEvent;
+-import net.minecraft.sounds.SoundEvents;
+-import net.minecraft.sounds.SoundSource;
+-import net.minecraft.world.InteractionHand;
+-import net.minecraft.world.entity.LivingEntity;
+-import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.level.block.Block;
+-import net.minecraft.world.level.block.Blocks;
+-import net.minecraft.world.level.block.entity.BlockEntity;
+-import net.minecraft.world.level.block.state.BlockState;
+-
+-/**
+- * Incident module (puddles, debris, sparks, scorch marks...): tcgshop:incident block, tools to
+- * fix them (tcgshop:mop, tcgshop:repair_kit) and the "incident" effect type. Contract: dev/tcgshop/events/EFFECTS.md.
+- *
+- * API for the core: {@link #cleanupZone} (cheap sweep of a shop's orphaned incidents; meant for the
+- * ShopLife recompute, critique E4).
+- */
+-public final class IncidentModule {
+-    private IncidentModule() {}
+-
+-    /** true while we ourselves are removing an incident (so onStateReplaced does not count it as "fixed"). */
+-    private static boolean silent;
+-
+-    /** Server and common (TcgShop.onInitialize, before datapacks load). */
+-    public static void init() {
+-        EffectTypes.register("incident", IncidentEffect::new);
+-    }
+-
+-    /** Client (TcgShopClient.onInitializeClient): translucent render layer for the block. */
+-    public static void initClient() {
+-        IncidentClient.init();
+-    }
+-
+-    // ------------------------------------------------------------------ cleanup
+-
+-    /** Removes an incident without notifying anyone (no neighbors, no drops, not counted as fixed). */
+-    public static void removeSilently(ServerLevel w, BlockPos pos) {
+-        if (!w.getBlockState(pos).is(TcgBlocks.INCIDENT)) return;
+-        silent = true;
+-        try {
+-            w.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+-        } finally {
+-            silent = false;
+-        }
+-    }
+-
+-    /**
+-     * Sweep of a shop's orphaned incidents (events already ended or fixed, deleted shops): walks
+-     * only the block entities in the zone's LOADED chunks, so it is cheap. The effect calls it on every
+-     * recompute; the core can also call it after ShopLife.recompute for shops without events.
+-     */
+-    public static int cleanupZone(ServerLevel w, ShopZones.Zone z) {
+-        if (EventManager.server() == null) return 0;
+-        List<BlockPos> orphans = new ArrayList<>();
+-        for (BlockEntity be : IncidentPlacer.zoneBlockEntities(w, z))
+-            if (be instanceof IncidentBlockEntity ie && !ie.stillWanted(w)) orphans.add(be.getBlockPos());
+-        for (BlockPos p : orphans) removeSilently(w, p);
+-        return orphans.size();
+-    }
+-
+-    /**
+-     * 1.1 (cleanliness update): floor-mess incidents (puddle, dirt, droppings, mess) still waiting in the zone, only
+-     * from its loaded chunks. Each counts like one dropping in the cleanliness score (Cleanliness.visibleDirt).
+-     */
+-    public static int floorDirt(ServerLevel w, ShopZones.Zone z) {
+-        int n = 0;
+-        for (BlockEntity be : IncidentPlacer.zoneBlockEntities(w, z)) {
+-            if (!(be instanceof IncidentBlockEntity ie)) continue;
+-            BlockState st = be.getBlockState();
+-            if (!st.is(TcgBlocks.INCIDENT)) continue;
+-            IncidentKind k = st.getValue(IncidentBlock.KIND);
+-            if ((k == IncidentKind.PUDDLE || k == IncidentKind.DIRT || k == IncidentKind.DROPPINGS || k == IncidentKind.MESS) && ie.stillWanted(w)) n++;
+-        }
+-        return n;
+-    }
+-
+-    /** 1.3.5 (F2): where the floor-mess incidents counted by {@link #floorDirt} are (loaded chunks only), for the cleaning robot. */
+-    public static List<BlockPos> floorDirtSpots(ServerLevel w, ShopZones.Zone z) {
+-        List<BlockPos> out = new ArrayList<>();
+-        for (BlockEntity be : IncidentPlacer.zoneBlockEntities(w, z)) {
+-            if (!(be instanceof IncidentBlockEntity)) continue;
+-            BlockState st = be.getBlockState();
+-            if (!st.is(TcgBlocks.INCIDENT)) continue;
+-            IncidentKind k = st.getValue(IncidentBlock.KIND);
+-            if (k == IncidentKind.PUDDLE || k == IncidentKind.DIRT || k == IncidentKind.DROPPINGS || k == IncidentKind.MESS) out.add(be.getBlockPos().immutable());
+-        }
+-        return out;
+-    }
+-
+-    /**
+-     * 1.3.5 (F2): the cleaning robot cleans a floor-mess incident: it counts as fixed (how = "robot", no player, so no
+-     * package loot), exactly like the owner's last mop swipe; an orphaned one is simply removed. True = something was removed.
+-     */
+-    public static boolean fixByRobot(ServerLevel w, BlockPos pos) {
+-        BlockState state = w.getBlockState(pos);
+-        if (!state.is(TcgBlocks.INCIDENT)) return false;
+-        IncidentKind kind = state.getValue(IncidentBlock.KIND);
+-        if (kind != IncidentKind.PUDDLE && kind != IncidentKind.DIRT && kind != IncidentKind.DROPPINGS && kind != IncidentKind.MESS) return false;
+-        if (!(w.getBlockEntity(pos) instanceof IncidentBlockEntity be) || !be.stillWanted(w)) {
+-            removeSilently(w, pos);
+-            return true;
+-        }
+-        EventInstance inst = EventManager.instance(be.eventUid);
+-        ShopZones.Zone z = zoneOf(w, be, pos);
+-        int index = be.effectIndex;
+-        removeSilently(w, pos);
+-        if (inst == null || z == null) return true;
+-        EventDef def = EventRegistry.get(inst.defId);
+-        IncidentEffect eff = effectOf(def, inst, index);
+-        if (eff != null) eff.onFixed(w, z, inst, def, index, pos, "robot", null);
+-        else if (EventManager.isUnresolved(inst.uid) && IncidentEffect.allIncidentsDone(inst, def)) EventManager.resolve(inst.uid, "robot");
+-        return true;
+-    }
+-
+-    /** The block disappears some other way (creative, command, wither...): counts as fixed, no reward. */
+-    static void onBlockGone(ServerLevel w, BlockPos pos, IncidentBlockEntity be) {
+-        if (silent || be.eventUid < 0 || !EventManager.isUnresolved(be.eventUid)) return;
+-        EventInstance inst = EventManager.instance(be.eventUid);
+-        ShopZones.Zone z = zoneOf(w, be, pos);
+-        if (inst == null || z == null) return;
+-        EventDef def = EventRegistry.get(inst.defId);
+-        IncidentEffect eff = effectOf(def, inst, be.effectIndex);
+-        if (eff != null) eff.onFixed(w, z, inst, def, be.effectIndex, pos, "removed", null);
+-    }
+-
+-    // ------------------------------------------------------------------ fix (owner's click)
+-
+-    static void onPlayerUse(ServerLevel w, BlockPos pos, BlockState state, ServerPlayer p, ItemStack stack, InteractionHand hand) {
+-        if (!(w.getBlockEntity(pos) instanceof IncidentBlockEntity be) || !be.stillWanted(w)) {
+-            removeSilently(w, pos);
+-            return;
+-        }
+-        EventInstance inst = EventManager.instance(be.eventUid);
+-        ShopZones.Zone z = zoneOf(w, be, pos);
+-        if (inst == null || z == null) {
+-            removeSilently(w, pos);
+-            return;
+-        }
+-        // critique C3: ShopProtection does not cover onUse; only the owner (or an op in creative) fixes or opens
+-        if (!z.canManage(p.getUUID()) && !(p.isCreative() && p.hasPermissions(2))) {
+-            p.displayClientMessage(Component.translatable("tcgshop.incident.not_owner").withStyle(ChatFormatting.RED), true);
+-            return;
+-        }
+-        IncidentKind kind = state.getValue(IncidentBlock.KIND);
+-        // the package is the owner's reward: an op does not open it for them (neither takes the loot nor uses up their weekly cap)
+-        if (kind == IncidentKind.PACKAGE && !z.canManage(p.getUUID())) {
+-            p.displayClientMessage(Component.translatable("tcgshop.incident.not_owner").withStyle(ChatFormatting.RED), true);
+-            return;
+-        }
+-        EventDef def = EventRegistry.get(inst.defId);
+-        IncidentEffect eff = effectOf(def, inst, be.effectIndex);
+-        IncidentEffect.FixSpec spec = eff != null ? eff.fix : IncidentEffect.FixSpec.defaults(kind);
+-        // empty main hand: if the hand is not enough but the tool is in the other hand, that one is used
+-        if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND && !spec.matches(stack)) {
+-            ItemStack off = p.getOffhandItem();
+-            if (!off.isEmpty() && spec.matches(off)) {
+-                stack = off;
+-                hand = InteractionHand.OFF_HAND;
+-            }
+-        }
+-        if (!spec.matches(stack)) {
+-            p.displayClientMessage(Component.translatable("tcgshop.incident.need." + kind.key()).withStyle(ChatFormatting.YELLOW), true);
+-            return;
+-        }
+-        if (!stack.isEmpty() && spec.uses() > 0) {
+-            if (stack.isDamageableItem()) stack.hurtAndBreak(spec.uses(), p, LivingEntity.getSlotForHand(hand));
+-            else if (spec.consume()) stack.consume(spec.uses(), p);
+-        }
+-        p.swing(hand, true);
+-        be.hitsLeft--;
+-        be.setChanged();
+-        feedback(w, pos, state, kind, be.hitsLeft <= 0);
+-        if (be.hitsLeft > 0) {
+-            p.displayClientMessage(Component.translatable("tcgshop.incident.hits_left", be.hitsLeft).withStyle(ChatFormatting.YELLOW), true);
+-            return;
+-        }
+-        String how = how(stack);
+-        int index = be.effectIndex;
+-        removeSilently(w, pos);
+-        if (eff != null) eff.onFixed(w, z, inst, def, index, pos, how, p);
+-        else if (EventManager.isUnresolved(inst.uid) && IncidentEffect.allIncidentsDone(inst, def)) EventManager.resolve(inst.uid, how);
+-    }
+-
+-    private static String how(ItemStack st) {
+-        if (st.isEmpty()) return "hand";
+-        if (st.is(dev.tcgshop.item.TcgItems.REPAIR_KIT)) return "repair_kit";
+-        if (st.is(net.minecraft.tags.ItemTags.SHOVELS)) return "shovel";
+-        return BuiltInRegistries.ITEM.getKey(st.getItem()).getPath();
+-    }
+-
+-    private static void feedback(ServerLevel w, BlockPos pos, BlockState state, IncidentKind kind, boolean last) {
+-        double x = pos.getX() + 0.5, y = pos.getY() + 0.15, z = pos.getZ() + 0.5;
+-        SoundEvent s = switch (kind) {
+-            case PUDDLE, DROPPINGS -> SoundEvents.WET_GRASS_BREAK;
+-            case DIRT -> SoundEvents.SHOVEL_FLATTEN;
+-            case DEBRIS -> SoundEvents.GRAVEL_BREAK;
+-            case SCORCH, SPARKS -> SoundEvents.SMITHING_TABLE_USE;
+-            case MESS -> SoundEvents.SCAFFOLDING_BREAK;
+-            case PACKAGE -> SoundEvents.BARREL_OPEN;
+-        };
+-        w.playSound(null, pos, s, SoundSource.BLOCKS, 0.7f, 0.9f + w.random.nextFloat() * 0.3f);
+-        w.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), x, y, z, last ? 12 : 5, 0.3, 0.05, 0.3, 0.05);
+-        if (last) {
+-            w.sendParticles(kind == IncidentKind.PACKAGE ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.POOF, x, y + 0.2, z, 4, 0.25, 0.1, 0.25, 0.01);
+-            if (kind != IncidentKind.PACKAGE) w.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.4f, 1.4f);
+-        }
+-    }
+-
+-    // ------------------------------------------------------------------ utilities
+-
+-    static ShopZones.Zone zoneOf(ServerLevel w, IncidentBlockEntity be, BlockPos pos) {
+-        ShopZones zs = ShopZones.get(w);
+-        ShopZones.Zone z = be.zoneId != null ? zs.byId(be.zoneId) : null;
+-        return z != null ? z : zs.at(pos);
+-    }
+-
+-    static IncidentEffect effectOf(EventDef def, EventInstance inst, int index) {
+-        if (def == null || index < 0) return null;
+-        List<EventEffect> effs = def.effectsFor(inst.variant);
+-        return index < effs.size() && effs.get(index) instanceof IncidentEffect ie ? ie : null;
+-    }
+-
+-    /** Package rewards: no cards, packs, boxes or shop items even if someone edits the table. */
+-    static boolean safeLoot(ItemStack st) {
+-        if (dev.masterball.api.card.CardInfo.isCard(st) || dev.masterball.api.card.CardInfo.isPack(st)) return false;
+-        String ns = BuiltInRegistries.ITEM.getKey(st.getItem()).getNamespace();
+-        return !ns.equals("tcgshop") && !ns.equals(dev.masterball.api.card.CardInfo.NS);
+-    }
+-}
+diff --git a/tcgshop/events/incident/IncidentPlacer.java b/tcgshop/events/incident/IncidentPlacer.java
+deleted file mode 100644
+index c364330..0000000
+--- a/tcgshop/events/incident/IncidentPlacer.java
++++ /dev/null
+@@ -1,192 +0,0 @@
+-package dev.tcgshop.events.incident;
+-
+-import dev.tcgshop.TcgShop;
+-import dev.tcgshop.shop.DecorBlocks;
+-import dev.tcgshop.shop.ShopDisplayBlockEntity;
+-import dev.tcgshop.shop.ShopLife;
+-import dev.tcgshop.shop.ShopZones;
+-import dev.tcgshop.shop.TcgBlocks;
+-import java.util.ArrayList;
+-import java.util.Collections;
+-import java.util.LinkedHashSet;
+-import java.util.List;
+-import java.util.Random;
+-import java.util.Set;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.core.Direction;
+-import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.tags.BlockTags;
+-import net.minecraft.world.level.block.Block;
+-import net.minecraft.world.level.block.DiodeBlock;
+-import net.minecraft.world.level.block.LeverBlock;
+-import net.minecraft.world.level.block.LightningRodBlock;
+-import net.minecraft.world.level.block.NoteBlock;
+-import net.minecraft.world.level.block.ObserverBlock;
+-import net.minecraft.world.level.block.RedStoneWireBlock;
+-import net.minecraft.world.level.block.RedstoneLampBlock;
+-import net.minecraft.world.level.block.TargetBlock;
+-import net.minecraft.world.level.block.TntBlock;
+-import net.minecraft.world.level.block.TripWireBlock;
+-import net.minecraft.world.level.block.TripWireHookBlock;
+-import net.minecraft.world.level.block.entity.BlockEntity;
+-import net.minecraft.world.level.block.piston.MovingPistonBlock;
+-import net.minecraft.world.level.block.piston.PistonBaseBlock;
+-import net.minecraft.world.level.block.piston.PistonHeadBlock;
+-import net.minecraft.world.level.block.state.BlockState;
+-import net.minecraft.world.level.chunk.LevelChunk;
+-
+-/**
+- * Where an incident can go. Only called on PLACEMENT (once per event), never every tick (critique B8/G12).
+- *
+- * Rules (critique E1): in AIR, inside z.box(), on top of a full solid top face of a block that has
+- * no block entity and is not a shop block; and with no neighbor (sides and above) that is redstone, fluid, door,
+- * trapdoor, fence gate, rail, pressure plate, button, fire, portal, block entity or tcgshop block (displays, statue
+- * pieces, core...). "Near" something = 2 blocks or less but never touching it on a face.
+- */
+-final class IncidentPlacer {
+-    private IncidentPlacer() {}
+-
+-    // ------------------------------------------------------------------ anchors
+-
+-    /** Shop doors (those cached in the recompute; if there has been no recompute yet, they are searched once). */
+-    static List<BlockPos> doors(ServerLevel w, ShopZones.Zone z) {
+-        List<BlockPos> d = z.events.doors;
+-        if (z.events.lastRecompute < 0 || d == null) d = ShopLife.shopDoors(w, z);
+-        return d == null ? List.of() : d;
+-    }
+-
+-    /** The shop's sales displays (block entities in the zone's chunks, as the recompute does). */
+-    static List<ShopDisplayBlockEntity> displays(ServerLevel w, ShopZones.Zone z) {
+-        List<ShopDisplayBlockEntity> out = new ArrayList<>();
+-        for (BlockEntity be : zoneBlockEntities(w, z)) if (be instanceof ShopDisplayBlockEntity d && !d.isHome()) out.add(d);
+-        return out;
+-    }
+-
+-    static List<BlockPos> registers(ServerLevel w, ShopZones.Zone z) {
+-        List<BlockPos> out = new ArrayList<>();
+-        for (BlockEntity be : zoneBlockEntities(w, z))
+-            if (be instanceof DecorBlocks.DecorEntity && be.getBlockState().is(TcgBlocks.CASH_REGISTER)) out.add(be.getBlockPos());
+-        return out;
+-    }
+-
+-    /** Block entities inside the zone, only from already-loaded chunks (never loads chunks). */
+-    static List<BlockEntity> zoneBlockEntities(ServerLevel w, ShopZones.Zone z) {
+-        List<BlockEntity> out = new ArrayList<>();
+-        int half = z.size() / 2;
+-        int cx0 = (z.core.getX() - half) >> 4, cx1 = (z.core.getX() + half) >> 4, cz0 = (z.core.getZ() - half) >> 4, cz1 = (z.core.getZ() + half) >> 4;
+-        for (int cx = cx0; cx <= cx1; cx++)
+-            for (int cz = cz0; cz <= cz1; cz++) {
+-                LevelChunk ch = w.getChunkSource().getChunkNow(cx, cz);
+-                if (ch == null) continue;
+-                for (BlockEntity be : ch.getBlockEntities().values()) if (z.contains(be.getBlockPos())) out.add(be);
+-            }
+-        return out;
+-    }
+-
+-    /** Anchors by "near": door | outside_door | display | register | core | floor (empty list = random floor). */
+-    static List<BlockPos> anchors(ServerLevel w, ShopZones.Zone z, String near) {
+-        return switch (near) {
+-            case "door", "outside_door" -> doors(w, z);
+-            case "display" -> {
+-                List<BlockPos> l = new ArrayList<>();
+-                for (ShopDisplayBlockEntity d : displays(w, z)) l.add(d.getBlockPos());
+-                yield l;
+-            }
+-            case "register" -> registers(w, z);
+-            case "core" -> List.of(z.core);
+-            default -> List.of();
+-        };
+-    }
+-
+-    // ------------------------------------------------------------------ candidates
+-
+-    /**
+-     * Valid spots, already shuffled with rng and sorted by preference (inside the building first; outside first if
+-     * preferOutside). With anchors: around them; without anchors: random sampling of the shop floor.
+-     */
+-    static List<BlockPos> candidates(ServerLevel w, ShopZones.Zone z, List<BlockPos> anchors, boolean preferOutside, Random rng, int want) {
+-        Set<BlockPos> found = new LinkedHashSet<>();
+-        if (!anchors.isEmpty()) {
+-            List<BlockPos> a = new ArrayList<>(anchors);
+-            Collections.shuffle(a, rng);
+-            for (BlockPos an : a) {
+-                for (int dy = -1; dy <= 1; dy++)
+-                    for (int dx = -2; dx <= 2; dx++)
+-                        for (int dz = -2; dz <= 2; dz++) {
+-                            if (Math.abs(dx) + Math.abs(dz) <= 1 && dy == 0) continue; // never touching the anchor on a face
+-                            BlockPos p = an.offset(dx, dy, dz);
+-                            if (safe(w, z, p)) found.add(p.immutable());
+-                        }
+-                if (found.size() >= want * 6) break;
+-            }
+-        } else {
+-            int half = z.size() / 2, size = half * 2 + 1;
+-            for (int i = 0; i < 160 && found.size() < want * 6; i++) {
+-                int x = z.core.getX() - half + rng.nextInt(size), zz = z.core.getZ() - half + rng.nextInt(size);
+-                for (int y = z.core.getY() + 2; y >= z.core.getY() - ShopZones.BELOW + 1; y--) {
+-                    BlockPos p = new BlockPos(x, y, zz);
+-                    if (safe(w, z, p)) { found.add(p); break; }
+-                }
+-            }
+-        }
+-        List<BlockPos> in = new ArrayList<>(), out = new ArrayList<>();
+-        for (BlockPos p : found) (w.canSeeSky(p) ? out : in).add(p);
+-        Collections.shuffle(in, rng);
+-        Collections.shuffle(out, rng);
+-        List<BlockPos> all = new ArrayList<>(preferOutside ? out : in);
+-        all.addAll(preferOutside ? in : out);
+-        return all;
+-    }
+-
+-    /** Can an incident be placed here without touching anything of the player's? */
+-    static boolean safe(ServerLevel w, ShopZones.Zone z, BlockPos p) {
+-        if (!z.contains(p) || !w.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return false;
+-        if (!w.getBlockState(p).isAir()) return false;
+-        BlockPos d = p.below();
+-        BlockState floor = w.getBlockState(d);
+-        if (!floor.isFaceSturdy(w, d, Direction.UP) || floor.hasBlockEntity() || floor.isSignalSource() || isOurs(floor)
+-                || !floor.getFluidState().isEmpty() || floor.getBlock() instanceof TntBlock || floor.getBlock() instanceof RedstoneLampBlock)
+-            return false;
+-        for (Direction dir : Direction.values()) {
+-            if (dir == Direction.DOWN) continue;
+-            BlockPos n = p.relative(dir);
+-            // neighbor in another unloaded chunk (zone edge): not read (loading it would stall the main thread)
+-            if (!w.hasChunk(n.getX() >> 4, n.getZ() >> 4)) return false;
+-            if (bad(w.getBlockState(n))) return false;
+-        }
+-        return true;
+-    }
+-
+-    private static boolean isOurs(BlockState s) {
+-        return BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().equals(TcgShop.MOD_ID);
+-    }
+-
+-    /** Forbidden neighbor: redstone, fluids, doors, block entities, fire, tcgshop pieces (including another incident). */
+-    static boolean bad(BlockState n) {
+-        if (n.isAir()) return false;
+-        if (!n.getFluidState().isEmpty() || n.hasBlockEntity() || n.isSignalSource()) return true;
+-        if (n.is(BlockTags.DOORS) || n.is(BlockTags.TRAPDOORS) || n.is(BlockTags.FENCE_GATES) || n.is(BlockTags.RAILS)
+-                || n.is(BlockTags.PRESSURE_PLATES) || n.is(BlockTags.BUTTONS) || n.is(BlockTags.FIRE) || n.is(BlockTags.CAMPFIRES)
+-                || n.is(BlockTags.PORTALS)) return true;
+-        Block b = n.getBlock();
+-        if (b instanceof RedStoneWireBlock || b instanceof DiodeBlock || b instanceof ObserverBlock || b instanceof PistonBaseBlock
+-                || b instanceof PistonHeadBlock || b instanceof MovingPistonBlock || b instanceof TripWireBlock || b instanceof TripWireHookBlock
+-                || b instanceof NoteBlock || b instanceof TntBlock || b instanceof RedstoneLampBlock || b instanceof TargetBlock
+-                || b instanceof LightningRodBlock || b instanceof LeverBlock) return true;
+-        return isOurs(n);
+-    }
+-
+-    // ------------------------------------------------------------------ utilities
+-
+-    /** The closest to p within maxDist (or null). */
+-    static BlockPos nearest(BlockPos p, List<BlockPos> list, double maxDist) {
+-        BlockPos best = null;
+-        double bd = maxDist * maxDist;
+-        for (BlockPos q : list) {
+-            double d = q.distSqr(p);
+-            if (d <= bd) { bd = d; best = q; }
+-        }
+-        return best;
+-    }
+-}
+diff --git a/tcgshop/events/incident/IncidentState.java b/tcgshop/events/incident/IncidentState.java
+deleted file mode 100644
+index 8a8d23b..0000000
+--- a/tcgshop/events/incident/IncidentState.java
++++ /dev/null
+@@ -1,62 +0,0 @@
+-package dev.tcgshop.events.incident;
+-
+-import net.minecraft.core.HolderLookup;
+-import net.minecraft.nbt.CompoundTag;
+-import net.minecraft.server.MinecraftServer;
+-import net.minecraft.world.level.saveddata.SavedData;
+-import java.util.HashMap;
+-import java.util.Map;
+-import java.util.UUID;
+-
+-/**
+- * The incident module's own (world) state: how many reward packages each owner has opened this in-game
+- * week (weekly cap per OWNER, across all their shops and worlds; critique C1/F #88).
+- */
+-public final class IncidentState extends SavedData {
+-    private static final Factory<IncidentState> TYPE = new Factory<>(IncidentState::new, IncidentState::fromNbt, null);
+-
+-    private record Week(long week, int count) {}
+-
+-    private final Map<UUID, Week> packages = new HashMap<>();
+-
+-    public static IncidentState get(MinecraftServer server) {
+-        return server.overworld().getDataStorage().computeIfAbsent(TYPE, "tcgshop_incidents");
+-    }
+-
+-    /** Reward packages opened by that owner in the week (day / 7). */
+-    public int packagesThisWeek(UUID owner, long day) {
+-        Week w = packages.get(owner);
+-        return w == null || w.week() != day / 7 ? 0 : w.count();
+-    }
+-
+-    public void addPackage(UUID owner, long day) {
+-        packages.put(owner, new Week(day / 7, packagesThisWeek(owner, day) + 1));
+-        setDirty();
+-    }
+-
+-    private static IncidentState fromNbt(CompoundTag nbt, HolderLookup.Provider lookup) {
+-        IncidentState s = new IncidentState();
+-        CompoundTag p = nbt.getCompound("packages");
+-        for (String k : p.getAllKeys()) {
+-            try {
+-                CompoundTag c = p.getCompound(k);
+-                s.packages.put(UUID.fromString(k), new Week(c.getLong("w"), c.getInt("n")));
+-            } catch (IllegalArgumentException ignored) {
+-            }
+-        }
+-        return s;
+-    }
+-
+-    @Override
+-    public CompoundTag save(CompoundTag nbt, HolderLookup.Provider lookup) {
+-        CompoundTag p = new CompoundTag();
+-        for (Map.Entry<UUID, Week> e : packages.entrySet()) {
+-            CompoundTag c = new CompoundTag();
+-            c.putLong("w", e.getValue().week());
+-            c.putInt("n", e.getValue().count());
+-            p.put(e.getKey().toString(), c);
+-        }
+-        nbt.put("packages", p);
+-        return nbt;
+-    }
+-}
+diff --git a/tcgshop/events/incident/IncidentToolItem.java b/tcgshop/events/incident/IncidentToolItem.java
+deleted file mode 100644
+index e6fb55c..0000000
+--- a/tcgshop/events/incident/IncidentToolItem.java
++++ /dev/null
+@@ -1,60 +0,0 @@
+-package dev.tcgshop.events.incident;
+-
+-import dev.tcgshop.shop.TcgBlocks;
+-import java.util.List;
+-import net.minecraft.ChatFormatting;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.world.InteractionResult;
+-import net.minecraft.world.item.Item;
+-import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.item.TooltipFlag;
+-import net.minecraft.world.item.context.UseOnContext;
+-import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.block.state.BlockState;
+-
+-/**
+- * Tools for fixing incidents: tcgshop:mop (mop: puddles, droppings, mess) and tcgshop:repair_kit
+- * (repair kit: sparks, scorch marks, broken showcases). On their own they do nothing: the incident block
+- * checks the tag #tcgshop:fix/&lt;kind&gt; and takes durability from them.
+- */
+-public class IncidentToolItem extends Item {
+-    private final String key;
+-
+-    public IncidentToolItem(Properties settings, String key) {
+-        super(settings);
+-        this.key = key;
+-    }
+-
+-    /** While sneaking, the game does not call the block: the tool fixes it anyway (same path as a normal click). */
+-    @Override
+-    public InteractionResult useOn(UseOnContext context) {
+-        Level w = context.getLevel();
+-        BlockPos pos = context.getClickedPos();
+-        BlockState state = w.getBlockState(pos);
+-        if (!state.is(TcgBlocks.INCIDENT)) {
+-            // 1.1 (cleanliness update): the mop also cleans droppings (even while sneaking) and scrubs grime off your shop's floor
+-            if (!"mop".equals(key)) return super.useOn(context);
+-            if (w.isClientSide) { // mirror the server: only a dropping or your own shop's floor consumes the click (else the off hand still works)
+-                boolean floor = context.getClickedFace() == net.minecraft.core.Direction.UP && context.getPlayer() != null
+-                        && dev.tcgshop.shop.ShopZones.CLIENT_OWNS.test(context.getPlayer(), pos.above());
+-                return floor ? InteractionResult.SUCCESS : super.useOn(context);
+-            }
+-            if (!(context.getPlayer() instanceof ServerPlayer sp)) return InteractionResult.PASS;
+-            return super.useOn(context);
+-        }
+-        if (w.isClientSide) return InteractionResult.SUCCESS;
+-        if (context.getPlayer() instanceof ServerPlayer sp)
+-            IncidentModule.onPlayerUse((ServerLevel) w, pos, state, sp, context.getItemInHand(), context.getHand());
+-        return InteractionResult.SUCCESS;
+-    }
+-
+-    @Override
+-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag type) {
+-        tooltip.add(Component.translatable("item.tcgshop." + key + ".tip").withStyle(ChatFormatting.GRAY));
+-        int max = stack.getMaxDamage();
+-        if (max > 0) tooltip.add(Component.translatable("item.tcgshop.incident_tool.uses", max - stack.getDamageValue(), max).withStyle(ChatFormatting.DARK_AQUA));
+-    }
+-}
+diff --git a/tcgshop/item/TcgItems.java b/tcgshop/item/TcgItems.java
+index 2bbb617..1436717 100644
+--- a/tcgshop/item/TcgItems.java
++++ b/tcgshop/item/TcgItems.java
+@@ -37,7 +37,6 @@ public final class TcgItems {
+     public static final Item BOX_GLOVES = register("box_gloves", new BoxGlovesItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+     public static final Item MANAGER_GOGGLES = register("manager_goggles", new ManagerGogglesItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+     public static final Item TCG_PHONE = register("tcg_phone", new PhoneItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+-    public static final Item REPAIR_KIT = register("repair_kit", new dev.tcgshop.events.incident.IncidentToolItem(new Item.Properties().durability(12), "repair_kit"));
+     /** 1.2: Grade-Breaking Pliers (buy-only): crack a slab below Grade 5.0 into a partially damaged card (Card Restorer). */
+     public static final Item GRADE_PLIERS = register("grade_pliers", new GradePliersItem(new Item.Properties().durability(GradePliersItem.USES).rarity(Rarity.UNCOMMON)));
+     public static final Item WHOLESALER_SPAWN_EGG = register("wholesaler_spawn_egg",
+@@ -60,7 +59,6 @@ public final class TcgItems {
+                         e.accept(BOX_GLOVES);
+                         e.accept(MANAGER_GOGGLES);
+                         e.accept(TCG_PHONE);
+-                        e.accept(REPAIR_KIT);
+                         e.accept(GRADE_PLIERS); // 1.2
+                         for (dev.tcgshop.shop.ShopTier t : dev.tcgshop.shop.ShopTier.values()) e.accept(dev.tcgshop.shop.TcgBlocks.CORE_ITEMS.get(t));
+                         e.accept(dev.tcgshop.shop.TcgBlocks.DISPLAY_CASE_ITEM);
+diff --git a/tcgshop/phone/PhoneSystemsSelfTest.java b/tcgshop/phone/PhoneSystemsSelfTest.java
+index 0ca5f1c..f83042a 100644
+--- a/tcgshop/phone/PhoneSystemsSelfTest.java
++++ b/tcgshop/phone/PhoneSystemsSelfTest.java
+@@ -174,7 +174,7 @@ public final class PhoneSystemsSelfTest {
+             ShopDisplayBlockEntity be = (ShopDisplayBlockEntity) w.getBlockEntity(pos);
+             be.setItem(0, new ItemStack(TcgItems.MANAGER_GOGGLES));
+             be.setPrice(0, 1000);
+-            if (be.getContainerSize() > 1) { be.setItem(1, new ItemStack(TcgItems.REPAIR_KIT)); be.setPrice(1, 400); }
++            if (be.getContainerSize() > 1) { be.setItem(1, new ItemStack(TcgItems.TCG_PHONE)); be.setPrice(1, 400); }
+             int n = ShopServer.markupAll(null, be, 25);
+             check(n >= 1 && be.price(0) == 1250, "markup +25% gave " + be.price(0));
+             if (be.getContainerSize() > 1) check(be.price(1) == 500, "second slot +25% gave " + be.price(1));
+diff --git a/tcgshop/shop/ShopLife.java b/tcgshop/shop/ShopLife.java
+index 89980d8..a9cc6a8 100644
+--- a/tcgshop/shop/ShopLife.java
++++ b/tcgshop/shop/ShopLife.java
+@@ -405,7 +405,6 @@ public final class ShopLife {
+             return;
+         }
+         dev.tcgshop.events.EventManager.onRecompute(world, z, register, doorList); // 0.9 events: conditions and goals
+-        dev.tcgshop.events.incident.IncidentModule.cleanupZone(world, z); // 0.9: sweep of orphaned incidents
+         z.lastCalc = world.getGameTime();
+         ShopZones.get(world).setDirty();
+         ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
+diff --git a/tcgshop/shop/ShopOpenClose.java b/tcgshop/shop/ShopOpenClose.java
+index ce61755..d70c91e 100644
+--- a/tcgshop/shop/ShopOpenClose.java
++++ b/tcgshop/shop/ShopOpenClose.java
+@@ -212,7 +212,6 @@ public final class ShopOpenClose {
+         here.restore(z, pos);
+         if (!moved) {
+             if (frozen >= 0) dev.tcgshop.events.EventManager.shiftFrozen(sw, z, Math.max(0, sw.getGameTime() - frozen));
+-            dev.tcgshop.events.EventManager.onShopRestoredInPlace(sw, z);
+         }
+         long day = sw.getDayTime() / 24000;
+         if (z.lastWageDay >= 0) z.lastWageDay = day; // dormant days are not paid
+diff --git a/tcgshop/shop/ShopServer.java b/tcgshop/shop/ShopServer.java
+index a74bf18..3fc70d5 100644
+--- a/tcgshop/shop/ShopServer.java
++++ b/tcgshop/shop/ShopServer.java
+@@ -114,7 +114,6 @@ public final class ShopServer {
+         FIXED.put(TcgBlocks.MYSTERY_BOX, MYSTERY_PRICE);
+         FIXED.put(TcgItems.MANAGER_GOGGLES, 2_000L); // 1.0 (EconomyConfig.gogglesPriceVersion migrates old files)
+         FIXED.put(TcgItems.TCG_PHONE, 5_000L); // 1.0 (PhoneConfig.configVersion 2 migrates old economy files)
+-        FIXED.put(TcgItems.REPAIR_KIT, 1_500L);
+         FIXED.put(TcgItems.GRADE_PLIERS, 25_000L); // 1.2: Grade-Breaking Pliers (8 cracks)
+         FIXED.putAll(CleanBlocks.PRICES); // 1.1 cleanliness update: wall freshener, wide door, decor objects
+         FIXED.putAll(BlackShelves.PRICES); // 1.2: the Noir shelves (14,000 - 140,000)
+@@ -183,7 +182,7 @@ public final class ShopServer {
+         for (Item it : dev.tcgshop.casino.CasinoBlocks.ITEMS) g.add(new ItemStack(it)); // 1.0 beta 3 casino
+         for (Item it : new Item[]{TcgBlocks.CARD_STAND_ITEM, TcgBlocks.DISPLAY_CASE_ITEM, TcgBlocks.PACK_SHELF_ITEM, TcgBlocks.GONDOLA_ITEM,
+                 TcgBlocks.BOX_PALLET_ITEM, TcgBlocks.PEDESTAL_ITEM, TcgBlocks.CARD_WALL_ITEM, TcgBlocks.CASH_REGISTER_ITEM, TcgBlocks.POSTER_ITEM, TcgBlocks.PLAY_TABLE_ITEM,
+-                TcgBlocks.THEFT_DETECTOR_ITEM, TcgItems.MANAGER_GOGGLES, TcgItems.TCG_PHONE, TcgItems.NERD_GLOVES, TcgItems.BOX_GLOVES, TcgItems.GENERAL_BINDER, TcgItems.PERSONAL_BINDER, TcgItems.REPAIR_KIT,
++                TcgBlocks.THEFT_DETECTOR_ITEM, TcgItems.MANAGER_GOGGLES, TcgItems.TCG_PHONE, TcgItems.NERD_GLOVES, TcgItems.BOX_GLOVES, TcgItems.GENERAL_BINDER, TcgItems.PERSONAL_BINDER,
+                 TcgItems.GRADE_PLIERS})
+             g.add(new ItemStack(it));
+         List<Item> dolls = new ArrayList<>();
+diff --git a/tcgshop/shop/TcgBlocks.java b/tcgshop/shop/TcgBlocks.java
+index 75c0c1a..eca3d32 100644
+--- a/tcgshop/shop/TcgBlocks.java
++++ b/tcgshop/shop/TcgBlocks.java
+@@ -92,16 +92,6 @@ public final class TcgBlocks {
+     public static final DecorBlocks.RouletteBlock ROULETTE = register("roulette", new DecorBlocks.RouletteBlock(furniture(SoundType.WOOD)));
+     public static final BoosterBox.BoxBlock BOOSTER_BOX = register("booster_box", new BoosterBox.BoxBlock(
+             BlockBehaviour.Properties.of().strength(0.6f).sound(SoundType.WOOL).noOcclusion()));
+-    /**
+-     * 0.9 events: incident (puddle, debris, sparks...). No item or creative tab; unbreakable by hand, no
+-     * drops, no collision, "solid" so water does not wash it away, non-flammable, pistons cannot move it.
+-     */
+-    public static final dev.tcgshop.events.incident.IncidentBlock INCIDENT = register("incident", new dev.tcgshop.events.incident.IncidentBlock(
+-            BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(-1.0f, 3_600_000.0f).noCollission().noOcclusion().noLootTable()
+-                    .forceSolidOn().randomTicks().sound(SoundType.WOOL).isValidSpawn((st, w, p, type) -> false)
+-                    .lightLevel(st -> st.getValue(dev.tcgshop.events.incident.IncidentBlock.KIND) == dev.tcgshop.events.incident.IncidentKind.SPARKS ? 4 : 0)
+-                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+-
+     public static final Item CARD_STAND_ITEM = item("card_stand", new BlockItem(CARD_STAND, new Item.Properties()));
+     public static final Item DISPLAY_CASE_ITEM = item("display_case", new BlockItem(DISPLAY_CASE, new Item.Properties()));
+     public static final Item PACK_SHELF_ITEM = item("pack_shelf", new BlockItem(PACK_SHELF, new Item.Properties()));
+@@ -141,9 +131,6 @@ public final class TcgBlocks {
+     public static final BlockEntityType<DecorBlocks.DecorEntity> DECOR_BE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "decor"),
+             BlockEntityType.Builder.of(DecorBlocks.DecorEntity::new, CASH_REGISTER, POSTER, PLAY_TABLE, THEFT_DETECTOR, ROULETTE).build(null));
+-    public static final BlockEntityType<dev.tcgshop.events.incident.IncidentBlockEntity> INCIDENT_BE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "incident"),
+-            BlockEntityType.Builder.of(dev.tcgshop.events.incident.IncidentBlockEntity::new, INCIDENT).build(null));
+ 
+     private TcgBlocks() {}
+ 

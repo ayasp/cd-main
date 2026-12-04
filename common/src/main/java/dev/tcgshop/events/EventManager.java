@@ -576,15 +576,6 @@ public final class EventManager {
     }
 
     /**
-     * 1.1: a dormant shop is restored on the same spot. Its incident blocks were swept while it was dormant (an incident
-     * block whose event cannot be found removes itself), so incident events end now without penalty; the rest resume.
-     * Runs after {@link #onShopRestoring}, so the negative unfixed ones have already ended with their penalty.
-     */
-    public static void onShopRestoredInPlace(ServerLevel w, ShopZones.Zone z) {
-        endQuietlyIf(w, z, (inst, e, i) -> e instanceof dev.tcgshop.events.incident.IncidentEffect);
-    }
-
-    /**
      * 1.1: a dormant shop is about to be restored (moved = to another spot or dimension). Called against the world it
      * went dormant in, BEFORE the zone moves, so whatever the events left in the world (incident blocks...) is cleaned up
      * where it really is. Simple rule, so breaking and re-placing the core never wipes bad news for free:

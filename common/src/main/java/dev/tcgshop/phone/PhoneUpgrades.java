@@ -469,17 +469,6 @@ public final class PhoneUpgrades {
         return spawnNear(w, p, TcgEntities.WHOLESALER.create(w));
     }
 
-    /** Spawns the black market dealer next to the player, with their offer, for that player only (if there isn't one nearby already). */
-    public static boolean spawnBlackMarketNear(ServerPlayer p) {
-        ServerLevel w = p.serverLevel();
-        if (!w.getEntitiesOfClass(dev.tcgshop.entity.BlackMarketEntity.class, p.getBoundingBox().inflate(128), t -> true).isEmpty()) return true;
-        dev.tcgshop.entity.BlackMarketEntity m = TcgEntities.BLACK_MARKET.create(w);
-        if (m == null) return false;
-        m.setForPlayer(p.getUUID());
-        m.rollOffer();
-        return spawnNear(w, p, m);
-    }
-
     /** Places an entity on free ground 4-9 blocks from the player. */
     public static boolean spawnNearPlayer(ServerLevel w, ServerPlayer p, @Nullable PathfinderMob ent) {
         return spawnNear(w, p, ent);

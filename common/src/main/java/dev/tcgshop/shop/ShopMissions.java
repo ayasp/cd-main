@@ -61,7 +61,6 @@ public final class ShopMissions {
         DECOR("decor", Category.DECOR, 3, 1),          // minimum decoration
         VARIETY("variety", Category.VARIETY, 6, 1),    // 6 different products
         BOX("box", Category.STOCK, 1, 2),              // a booster box for sale
-        CLEAN("clean", Category.CLEAN, 1, 1),          // no bad smell or monsters inside
         PLAY("play", Category.COMFORT, 1, 1),          // play table or 2 seats
         REVIEWS("reviews", Category.REVIEWS, 5, 2),    // 5 reviews averaging 3★ or more
         TIER("tier", Category.TIER, 1, 2),             // Stone shop or better
@@ -124,7 +123,6 @@ public final class ShopMissions {
         FULL_STAFF("full_staff", Category.STAFF, 3, 4),
         REGISTERS_2("registers_2", Category.STAFF, 2, 2),
         // ---- cleanliness
-        SPOTLESS("spotless", Category.CLEAN, 1, 2),
         PEST_FREE("pest_free", Category.CLEAN, 1, 3),
         // ---- security
         DETECTORS_2("detectors_2", Category.SECURITY, 2, 2),
@@ -227,7 +225,7 @@ public final class ShopMissions {
 
     /** What ShopLife.recompute has seen of the shop. */
     public static final class Snapshot {
-        public int stockedDisplays, stocked, variety, decor, price, smell, hostilesInside, seats, playTables;
+        public int stockedDisplays, stocked, variety, decor, price, hostilesInside, seats, playTables;
         public boolean boosterBox, register, envKnown;
         public double roof, walls, light;
         // 1.0
@@ -273,7 +271,6 @@ public final class ShopMissions {
                 case DECOR, DECOR_6, DECOR_10, DECOR_20 -> s.decor;
                 case VARIETY, VARIETY_12, VARIETY_20, VARIETY_35, VARIETY_60 -> s.variety;
                 case BOX -> bool(s.boosterBox);
-                case CLEAN -> bool(s.smell < 20 && z.poops.isEmpty() && s.hostilesInside == 0); // 1.1: no droppings either
                 case PLAY -> bool(s.playTables >= 1 || s.seats >= 2);
                 case REVIEWS -> nrev >= 5 && avg < 3 ? Math.min(4, nrev) : nrev;
                 case TIER -> bool(tier.atLeast(ShopTier.STONE));
@@ -310,7 +307,6 @@ public final class ShopMissions {
                 case CASHIER2 -> bool(z.cashier2);
                 case FULL_STAFF -> bool(z.cashier) + bool(z.cashier2) + bool(z.guard);
                 case REGISTERS_2 -> s.registers;
-                case SPOTLESS -> bool(z.smell == 0 && z.poops.isEmpty() && z.grime <= 10 && s.stocked > 0); // 1.1: no droppings, hardly any grime
                 case PEST_FREE -> bool(s.hostilesInside == 0 && s.hostilesNear == 0 && s.stocked > 0);
                 case DETECTORS_2 -> z.detectors;
                 case CATCH_1, CATCH_10 -> z.detained;
@@ -681,7 +677,7 @@ public final class ShopMissions {
         StringBuilder guards = new StringBuilder();
         for (int i = 0; i < z.guardCount(); i++) { if (i > 0) guards.append(", "); guards.append(z.guardNameOf(i)); }
         d.putString("guard_name", z.guardCount() > 1 ? guards.toString() : z.guardName);
-        // 1.2: every cashier (up to 5), guard count, janitors and partners (Group B)
+        // 1.2: every cashier (up to 5), guard count and partners (Group B)
         StringBuilder cashiers = new StringBuilder();
         for (int i = 0; i < 5; i++) if (z.hasCashier(i)) { if (cashiers.length() > 0) cashiers.append(", "); cashiers.append(z.cashierNameOf(i)); }
         d.putString("cashier_names", cashiers.toString());
@@ -689,9 +685,6 @@ public final class ShopMissions {
         d.putInt("cashiers_max", ShopServer.cashierCap(z));
         d.putInt("guards", z.guardCount());
         d.putInt("guards_max", ShopServer.guardCap(z));
-        d.putString("janitor_names", String.join(", ", z.janitors));
-        d.putInt("janitors", z.janitorCount());
-        d.putInt("janitors_max", ShopServer.janitorCap(z));
         d.putString("partner_names", ShopZones.Zone.partnersOn() ? String.join(", ", z.partners.values()) : "");
         d.putInt("partners", ShopZones.Zone.partnersOn() ? z.partners.size() : 0);
         d.putString("wages", PriceService.format(z.wagesPaid));
@@ -701,11 +694,6 @@ public final class ShopMissions {
         d.putInt("stolen", z.stolen);
         d.putInt("detained", z.detained);
         d.putInt("recovered", z.recovered);
-        d.putInt("smell", z.smell);
-        d.putInt("grime", z.grime); // 1.1 cleanliness
-        d.putInt("poops", z.poops.size());
-        d.putInt("graffiti", z.graffiti.size()); // 1.1: Group C review
-        d.putInt("clean", Cleanliness.score(z));
         return d;
     }
 

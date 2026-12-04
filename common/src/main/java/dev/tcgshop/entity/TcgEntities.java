@@ -37,14 +37,6 @@ public final class TcgEntities {
             EntityType.Builder.of(EmployeeEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
                     .build("employee"));
 
-    public static final EntityType<BeggarEntity> BEGGAR = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "beggar"),
-            EntityType.Builder.of(BeggarEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
-                    .build("beggar"));
-    public static final EntityType<BlackMarketEntity> BLACK_MARKET = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "black_market"),
-            EntityType.Builder.of(BlackMarketEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
-                    .build("black_market"));
     public static final EntityType<FurnitureSellerEntity> FURNITURE_SELLER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "furniture_seller"),
             EntityType.Builder.of(FurnitureSellerEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
@@ -54,10 +46,6 @@ public final class TcgEntities {
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "unique_collector"),
             EntityType.Builder.of(UniqueCollectorEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
                     .build("unique_collector"));
-    public static final EntityType<RivalTaunterEntity> RIVAL = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "rival"),
-            EntityType.Builder.of(RivalTaunterEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
-                    .build("rival"));
     // 1.0 Wandering Duelist (world/duelist/WanderingDuelists)
     public static final EntityType<WanderingDuelistEntity> WANDERING_DUELIST = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "wandering_duelist"),
@@ -69,13 +57,6 @@ public final class TcgEntities {
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "engineer"),
             EntityType.Builder.of(EngineerEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
                     .build("engineer"));
-
-    // 1.2: the janitor (shop staff, entity/JanitorEntity)
-    public static final EntityType<JanitorEntity> JANITOR = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "janitor"),
-            EntityType.Builder.of(JanitorEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
-                    .build("janitor"));
-
 
     private TcgEntities() {}
 
@@ -91,14 +72,10 @@ public final class TcgEntities {
         Platform.INSTANCE.entityAttributes(TRADER, TraderEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(CUSTOMER, CustomerEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(EMPLOYEE, EmployeeEntity.createAttributes());
-        Platform.INSTANCE.entityAttributes(BEGGAR, BeggarEntity.createAttributes());
-        Platform.INSTANCE.entityAttributes(BLACK_MARKET, BlackMarketEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(FURNITURE_SELLER, FurnitureSellerEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(UNIQUE_COLLECTOR, UniqueCollectorEntity.createAttributes());
-        Platform.INSTANCE.entityAttributes(RIVAL, RivalTaunterEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(WANDERING_DUELIST, WanderingDuelistEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(ENGINEER, EngineerEntity.createAttributes());
-        Platform.INSTANCE.entityAttributes(JANITOR, JanitorEntity.createAttributes()); // 1.2
         ServerEvents.LEVEL_TICK_END.register(EngineerEntity::spawner); // 1.1: CREATive Engineer visits (Create installed only)
 
         // Furniture seller: visits players who have a shop (phase 10500 of every half day)
@@ -119,8 +96,6 @@ public final class TcgEntities {
     private static void wholesalerSpawner(net.minecraft.server.level.ServerLevel world) {
         if (world.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
         long phase = world.getGameTime() % 12000;
-        if (phase == 3000) blackMarketSpawner(world);
-        if (phase == 9000) beggarSpawner(world);
         boolean trader = phase == 0;
         if (phase != 6000 && !trader) return;
         var players = world.players();
@@ -222,46 +197,4 @@ public final class TcgEntities {
         return null;
     }
 
-    /** Card beggar: sometimes hangs around an online player's shop (or near the player if they have none). */
-    private static void beggarSpawner(net.minecraft.server.level.ServerLevel world) {
-        var players = world.players();
-        if (players.isEmpty() || world.random.nextDouble() > dev.tcgshop.EconomyConfig.INSTANCE.beggarChance) return;
-        var p = players.get(world.random.nextInt(players.size()));
-        if (!world.getEntitiesOfClass(BeggarEntity.class, p.getBoundingBox().inflate(96), e -> true).isEmpty()) return;
-        net.minecraft.world.phys.Vec3 center = p.position();
-        for (dev.tcgshop.shop.ShopZones.Zone z : dev.tcgshop.shop.ShopZones.get(world).all())
-            if (z.canManage(p.getUUID()) && z.core.getCenter().distanceToSqr(p.position()) < 96 * 96) // 1.2: partners too
-                { center = z.core.getCenter(); break; }
-        var pos = groundNear(world, center, 8, 20);
-        if (pos == null) return;
-        BeggarEntity b = BEGGAR.create(world);
-        if (b == null) return;
-        b.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, world.random.nextFloat() * 360f, 0f);
-        world.addFreshEntity(b);
-        p.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.beggar.arrived").withStyle(net.minecraft.ChatFormatting.GRAY), false);
-    }
-
-    /** Black marketeer: extremely rare, appears near a player and only tells that player. */
-    private static void blackMarketSpawner(net.minecraft.server.level.ServerLevel world) {
-        var players = world.players();
-        if (players.isEmpty() || world.random.nextDouble() > dev.tcgshop.EconomyConfig.INSTANCE.blackMarketChance) return;
-        var p = players.get(world.random.nextInt(players.size()));
-        if (!world.getEntitiesOfClass(BlackMarketEntity.class, p.getBoundingBox().inflate(128), e -> true).isEmpty()) return;
-        var pos = groundNear(world, p.position(), 6, 12);
-        if (pos == null) return;
-        BlackMarketEntity m = BLACK_MARKET.create(world);
-        if (m == null) return;
-        m.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, world.random.nextFloat() * 360f, 0f);
-        m.setForPlayer(p.getUUID());
-        m.rollOffer();
-        world.addFreshEntity(m);
-        world.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 30, 0.4, 0.8, 0.4, 0.02);
-        p.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.bm.arrived").withStyle(net.minecraft.ChatFormatting.DARK_PURPLE, net.minecraft.ChatFormatting.ITALIC), false);
-        p.playNotifySound(net.minecraft.sounds.SoundEvents.AMBIENT_CAVE.value(), net.minecraft.sounds.SoundSource.AMBIENT, 1f, 0.8f);
-    }
-
-    /** For testing: force the spawn. */
-    public static void debugSpawn(net.minecraft.server.level.ServerLevel world, boolean beggar) {
-        if (beggar) beggarSpawner(world); else blackMarketSpawner(world);
-    }
 }

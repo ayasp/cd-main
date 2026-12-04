@@ -1737,9 +1737,9 @@ public class PhoneScreen extends Screen {
     }
 
     private void staffTab(GuiGraphics ctx, ShopClient.ZoneInfo z, int px, int py, int pw, int mouseX, int mouseY) {
-        // 1.2: three crews, each "x / max" with + Hire / - Fire: cashiers (day shift, up to 5), guards (always, up to 5) and
-        // janitors (cleaning). Older servers (no "cashiers" key) keep the two register posts.
-        int cw = (pw - 12) / 3;
+        // 1.2: two crews, each "x / max" with + Hire / - Fire: cashiers (day shift, up to 5) and guards (always, up to 5).
+        // Older servers (no "cashiers" key) keep the register post.
+        int cw = (pw - 6) / 2;
         if (z.ext().contains("cashiers")) {
             CompoundTag ex = z.ext();
             List<String> cn = new ArrayList<>();
@@ -1749,14 +1749,6 @@ public class PhoneScreen extends Screen {
         } else staffCard(ctx, z, px, py, cw, "cashier", z.cashier(), z.cashierName(), ShopServer.CASHIER_HIRE, ShopServer.CASHIER_WAGE,
                 new ItemStack(TcgBlocks.CASH_REGISTER_ITEM), mouseX, mouseY);
         guardCard(ctx, z, px + cw + 6, py, cw, mouseX, mouseY);
-        if (z.ext().contains("janitors_max")) {
-            List<String> jn = new ArrayList<>();
-            net.minecraft.nbt.ListTag jl = z.ext().getList("janitor_names", 8);
-            for (int i = 0; i < jl.size(); i++) jn.add(jl.getString(i));
-            crewCard(ctx, z, px + (cw + 6) * 2, py, cw, "janitors", new ItemStack(dev.tcgshop.item.TcgItems.MOP), z.ext().getInt("janitors"),
-                    z.ext().getInt("janitors_max"), jn, z.ext().getLong("janitor_hire"), z.ext().getLong("janitor_wage"), "janitor", mouseX, mouseY);
-        } else staffCard(ctx, z, px + (cw + 6) * 2, py, cw, "cashier2", z.ext().getBoolean("cashier2"), z.ext().getString("cashier2_name"),
-                ShopServer.CASHIER_HIRE, ShopServer.CASHIER_WAGE, new ItemStack(TcgBlocks.CASH_REGISTER_ITEM), mouseX, mouseY);
         boolean day = z.ext().getBoolean("day");
         int y2 = paragraph(ctx, Component.translatable(day ? "tcgshop.phone.shift_day" : "tcgshop.phone.shift_night"), px + 4, py + 90, pw - 8,
                 day ? 0xFF8BE08B : 0xFFFFC266);
@@ -1791,7 +1783,7 @@ public class PhoneScreen extends Screen {
     }
 
     /**
-     * 1.2: a crew card (cashiers, janitors): how many are hired of the most this shop allows, their names, the hiring price
+     * 1.2: a crew card (cashiers): how many are hired of the most this shop allows, their names, the hiring price
      * and wage each, + Hire / - Fire (the last hired one). max 0 = that crew is turned off on this server.
      */
     private void crewCard(GuiGraphics ctx, ShopClient.ZoneInfo z, int x, int y, int w, String titleKey, ItemStack icon, int n, int max, List<String> names,
@@ -1883,7 +1875,6 @@ public class PhoneScreen extends Screen {
 
     private static final ItemStack[] CASHIER_ICONS = {new ItemStack(Items.SUGAR), new ItemStack(Items.LEATHER_BOOTS), new ItemStack(Items.SPYGLASS), new ItemStack(Items.GOLD_INGOT)};
     private static final ItemStack[] GUARD_ICONS = {new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.GOLDEN_APPLE), new ItemStack(Items.ENDER_EYE)};
-    private static final ItemStack[] JANITOR_ICONS = {new ItemStack(Items.FEATHER), new ItemStack(Items.COMPASS)};
 
     /**
      * One clear card per upgrade, for the cashiers (shared by both registers) and the guards (shared by every guard): its
@@ -1893,9 +1884,8 @@ public class PhoneScreen extends Screen {
         int[] cup = z.ext().getIntArray("cup"), gup = z.ext().getIntArray("gup");
         boolean anyCashier = z.cashier() || z.ext().getBoolean("cashier2"), anyGuard = z.guard();
         int cols = pw >= 300 ? 2 : 1, gap = 5, cw = (pw - gap * (cols - 1) - 4) / cols, chh = 54, head = 16;
-        int rowsC = (4 + cols - 1) / cols, rowsJ = (2 + cols - 1) / cols;
-        boolean janitors = z.ext().contains("jup"); // 1.2 servers
-        int contentH = (head + rowsC * (chh + gap)) * 2 + 6 + (janitors ? head + rowsJ * (chh + gap) + 6 : 0);
+        int rowsC = (4 + cols - 1) / cols;
+        int contentH = (head + rowsC * (chh + gap)) * 2 + 6;
         listScroll = Mth.clamp(listScroll, 0, Math.max(0, contentH - ph));
         ctx.enableScissor(px, py, px + pw, py + ph);
         int y = py - (int) listScroll;
@@ -1931,24 +1921,6 @@ public class PhoneScreen extends Screen {
             upgradeCard(ctx, z, cx, cy, cw, chh, py, ph, GUARD_ICONS[i], Component.translatable("tcgshop.guardup.stat." + key),
                     "tcgshop.guardup.effect." + key + ".", lv, max, lv < max ? dev.tcgshop.shop.GuardUpgrades.cost(s, lv + 1) : -1,
                     anyGuard, false, null, false, "guard_up_" + key, wallet, mouseX, mouseY);
-        }
-        if (janitors) { // 1.2: janitors (shared by every janitor of the shop)
-            y += rowsC * (chh + gap) + 6;
-            int[] jup = z.ext().getIntArray("jup");
-            boolean anyJanitor = z.ext().getInt("janitors") > 0;
-            ctx.drawString(font, Component.translatable("tcgshop.phone.up.janitors").withStyle(ChatFormatting.BOLD), px + 2, y + 3, 0xFF7FE0C8, false);
-            if (!anyJanitor) ctx.drawString(font, Component.translatable("tcgshop.phone.up.need_janitor"), px + 4 + font.width(Component.translatable("tcgshop.phone.up.janitors").withStyle(ChatFormatting.BOLD)) + 6, y + 3, 0xFFFF9F6B, false);
-            y += head;
-            dev.tcgshop.shop.JanitorUpgrades.Stat[] js = dev.tcgshop.shop.JanitorUpgrades.Stat.values();
-            for (int i = 0; i < js.length; i++) {
-                var s = js[i];
-                int lv = i < jup.length ? jup[i] : 0, max = dev.tcgshop.shop.JanitorUpgrades.MAX_LEVEL;
-                String key = s.name().toLowerCase(Locale.ROOT);
-                int cx = px + (i % cols) * (cw + gap), cy = y + (i / cols) * (chh + gap);
-                upgradeCard(ctx, z, cx, cy, cw, chh, py, ph, JANITOR_ICONS[i], Component.translatable("tcgshop.janup.stat." + key),
-                        "tcgshop.janup.effect." + key + ".", lv, max, lv < max ? dev.tcgshop.shop.JanitorUpgrades.cost(s, lv + 1) : -1,
-                        anyJanitor, false, null, false, "janitor_up_" + key, wallet, mouseX, mouseY);
-            }
         }
         ctx.disableScissor();
         if (contentH > ph) {

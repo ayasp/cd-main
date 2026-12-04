@@ -157,10 +157,6 @@ public class EconomyConfig {
     public int collectorHuntVersion = 0;
 
     // --- Special encounters ---
-    /** Chance (every half day) of the card beggar / the black-market dealer appearing. */
-    public double beggarChance = 0.25, blackMarketChance = 0.02;
-    /** Chance that the black-market dealer offers a pack from the locked sets. */
-    public double blackMarketLockedChance = 0.12;
 
     // --- 1.0 onboarding (onboarding/*) ---
     /** Money given once, when a new player (one who got the 1.0 starter kit) opens their first pack. 0 = off. */
@@ -169,10 +165,6 @@ public class EconomyConfig {
     public boolean uniqueCollectorEnabled = true;
     public int uniqueCollectorPlayTicks = 60_000;
     public long uniqueCollectorOffer = 5_000;
-    /** One-time taunting rival: on/off, play time without owning a shop before he shows up (96,000 = 4 Minecraft days), value of the card he throws. */
-    public boolean taunterEnabled = true;
-    public int taunterNoShopPlayTicks = 96_000;
-    public long taunterCardValue = 15_000;
     /** Extra Wholesaler visits for players without a shop: chance of each of the two extra rolls every half day. 0 = off. */
     public double wholesalerNoShopChance = 0.35;
     /** 1.0 migration marker: starterPackCount in tcgshop.json moved from the old default 3 to 5. Absent in old files = 0. */
@@ -267,17 +259,11 @@ public class EconomyConfig {
     public String cashierHaggleMinTier = "iron";
     /** Most guards a shop can hire (1-5; 1.2: 5, the shop tier may allow fewer, see ShopServer.guardCap). */
     public int maxGuards = 5;
-    // --- 1.2 staff and shop access (shop/ShopServer, entity/JanitorEntity, shop/JanitorUpgrades; new keys: older files get these defaults) ---
+    // --- 1.2 staff and shop access (shop/ShopServer; new keys: older files get these defaults) ---
     /** 1.2 migration marker: maxGuards moved from the old default 3 to 5. Absent in old files = 0. */
     public int staffCapsVersion = 0;
     /** Most cashiers a shop can hire (1-5; the shop tier may allow fewer). */
     public int maxCashiers = 5;
-    /** Most janitors a shop can hire (0-5; the shop tier may allow fewer). 0 = janitors off. */
-    public int maxJanitors = 3;
-    /** Janitor hiring price and daily wage. */
-    public long janitorHire = 25_000, janitorWage = 12_000;
-    /** Price multiplier of the janitor upgrades (speed, range). */
-    public double janitorUpgradeCostMult = 1.0;
     /** Guards attack hostile mobs (vanilla monsters and other mods' hostile mobs) in and around the shop. */
     public boolean guardsFightMobs = true;
     /** Most partners (other players with the owner's permissions) one shop can have (0 = partners off). */
@@ -290,7 +276,7 @@ public class EconomyConfig {
     /** Hostile mobs (vanilla and other mods') can never target or hurt the mod's NPCs. */
     public boolean npcsIgnoredByMobs = true;
     // --- 1.2 staff raise requests (shop/StaffRaises; new keys: older files get these defaults) ---
-    /** Employees (cashiers, guards, janitors) ask the owner for a raise through the phone. false = never. */
+    /** Employees (cashiers, guards) ask the owner for a raise through the phone. false = never. */
     public boolean staffRaises = true;
     /** Base days between two requests of the same employee (skilled and senior staff ask a little more often), and the minimum. */
     public int raiseIntervalDays = 7, raiseMinIntervalDays = 3;
@@ -477,10 +463,8 @@ public class EconomyConfig {
         _help.put("repWeightAesthetics/Value/Safety", "Weight of Aesthetics, Value and Safety in the total reputation.");
         _help.put("infamyPerKill/infamyDecayPerDay", "Reputation you lose for killing a shop NPC and how much you recover each day.");
         _help.put("collector*", "1.0: stealing a card from the Wandering Collector. collectorTheftRepLoss/Infamy: reputation points and infamy all your shops lose if you escape (and, with collectorKillPenaltyChance, if you kill him). collectorDeathRepLoss/Infamy: the loss if he kills you (the stolen card vanishes too). collectorRobbedHealth/Damage: his health and hit damage while he hunts you.");
-        _help.put("beggarChance/blackMarketChance", "Chance every half Minecraft day that the card beggar / the black marketeer (very rare) appears.");
         _help.put("startingMoney", "1.0: money a new player receives once, when they open their first pack (only players who got the 1.0 starter kit). 0 = off.");
         _help.put("uniqueCollector*", "1.0: one-time unique collector. After uniqueCollectorPlayTicks of play time (60,000 = 2.5 Minecraft days) he visits once and offers uniqueCollectorOffer for one card you own.");
-        _help.put("taunter*", "1.0: one-time taunting rival. After taunterNoShopPlayTicks of play time without a shop (96,000 = 4 Minecraft days) he throws you a card worth about taunterCardValue and teases you into opening a shop.");
         _help.put("wholesalerNoShopChance", "1.0: players without a shop get two extra Wholesaler rolls every half Minecraft day with this chance each. 0 = off.");
         _help.put("gradingBaseFees/gradingValuePct", "Grading cost per card: fixed + % of the value (economy, standard, express).");
         _help.put("restore*/damagedValueFactor", "1.2: Grade-Breaking Pliers crack a slab below Grade 5.0 into a partially damaged card worth damagedValueFactor of the undamaged card (at most 0.39). The Card Restorer (phone, CobbleGrade app, Restore tab) charges restoreBaseFee + restoreValuePct of the undamaged value per card and takes restoreHours in-game hours. It returns the card graded with a new certificate: the grade is rolled like normal grading (the owner whole-grade table of its print era, 2016 or earlier = old, with a random decimal) and if that roll is below the grade the slab had, the card keeps the cracked grade instead (never worse). restoreHighChance and restoreHighChanceOld are legacy keys and no longer change anything. 1.3 speeds (picked in the Restore tab): Economy takes restoreEconomyHours, Standard restoreHours, Express restoreExpressHours, and the fee is multiplied by restoreSpeedFeeMult (economy, standard, express; default x0.7 / x1 / x2). The difficulty in tcgshop.json multiplies the fees (costs).");
@@ -504,7 +488,6 @@ public class EconomyConfig {
         _help.put("cashierUpgradeCostMult/cashierHaggleMinTier", "1.1: price multiplier of the cashier upgrades (phone, Shop app, Upgrades tab) and the shop tier needed for the top one, \"handles hagglers\" (it also needs Speed, Range and Accuracy at level 3).");
         _help.put("maxGuards", "1.2: most guards one shop can hire (1-5). Each extra guard is paid its own wage. Lower shop tiers allow fewer: 3 below Gold, 4 at Gold and Lapis, 5 from Diamond.");
         _help.put("maxCashiers", "1.2: most cashiers one shop can hire (1-5). Lower shop tiers allow fewer: 2 below Iron, 3 at Iron and Gold, 4 at Lapis, 5 from Diamond. Cashiers beyond the number of cash registers help at the nearest one.");
-        _help.put("maxJanitors/janitorHire/janitorWage/janitorUpgradeCostMult", "1.2: janitors walk the shop and clean droppings, graffiti, grime and the bad smell. Most per shop (0-5, 0 = off; lower tiers allow fewer: 1 below Stone, 2 from Stone to Iron, 3 at Gold, 4 at Lapis, 5 from Diamond), hiring price, daily wage and the price multiplier of their upgrades (speed, range).");
         _help.put("guardsFightMobs", "1.2: guards attack hostile mobs (zombies, skeletons, spiders... and other mods' hostile mobs) inside the shop or within their leash range. Never pets, Pokemon, villagers, players or the mod's NPCs.");
         _help.put("staffRaises/raise*", "1.2: employees ask for a raise through the phone (Messages app: Accept / Decline / Counter-offer; the owner and every partner can answer). The size grows with seniority, the shop tier, its daily revenue and the staff upgrades (from raiseBasePct up to raiseMaxPct per request; all raises together at most raiseMaxTotalPct of the base wage); requests come every raiseIntervalDays days (skilled or senior staff a little more often, never under raiseMinIntervalDays). Accepting raises that employee's wage for good. Declining (or not answering within raiseAnswerDays days) costs raiseDeclineMorale morale: below raiseSlowMorale they work slower (down to raiseMinWorkFactor at 0), and from the raiseQuitAfterDeclines-th decline in a row they may quit (raiseQuitChance, growing with each further decline). A counter-offer proposes half the raise and succeeds with raiseCounterBaseChance + up to raiseCounterCharismaBonus from your charisma; a refused counter-offer counts as a decline with half the morale loss. Morale recovers raiseMoraleRecoveryPerDay every paid day.");
         _help.put("maxPartners", "1.2: most partners one shop can have. Partners have the owner's permissions in that shop (open/close, register, staff, upgrades, prices, building, displays); only the owner adds or removes partners, abandons the shop or uses its core item. 0 = off: partners already added keep their place in the save but lose every right until this is raised again. Lowering it only blocks adding new ones.");
@@ -644,14 +627,9 @@ public class EconomyConfig {
         if (repWeightAesthetics + repWeightValue + repWeightSafety <= 0) { repWeightAesthetics = 0.35; repWeightValue = 0.4; repWeightSafety = 0.25; }
         infamyPerKill = Math.max(0, Math.min(100, infamyPerKill));
         infamyDecayPerDay = Math.max(0, Math.min(100, infamyDecayPerDay));
-        beggarChance = clamp(beggarChance, 0, 1);
-        blackMarketChance = clamp(blackMarketChance, 0, 1);
-        blackMarketLockedChance = clamp(blackMarketLockedChance, 0, 1);
         startingMoney = Math.max(0, startingMoney);
         uniqueCollectorPlayTicks = Math.max(0, uniqueCollectorPlayTicks);
         uniqueCollectorOffer = Math.max(0, uniqueCollectorOffer);
-        taunterNoShopPlayTicks = Math.max(0, taunterNoShopPlayTicks);
-        taunterCardValue = Math.max(0, taunterCardValue);
         wholesalerNoShopChance = clamp(wholesalerNoShopChance, 0, 1);
         repSoftCap = Math.max(0, Math.min(100, repSoftCap));
         repTopExponent = clamp(repTopExponent, 1, 5);
@@ -681,10 +659,6 @@ public class EconomyConfig {
         if (cashierHaggleMinTier == null || dev.tcgshop.shop.ShopTier.byKey(cashierHaggleMinTier) == null) cashierHaggleMinTier = "iron";
         maxGuards = Math.max(1, Math.min(5, maxGuards));
         maxCashiers = Math.max(1, Math.min(5, maxCashiers));
-        maxJanitors = Math.max(0, Math.min(5, maxJanitors));
-        janitorHire = Math.max(0, janitorHire);
-        janitorWage = Math.max(0, janitorWage);
-        janitorUpgradeCostMult = clamp(janitorUpgradeCostMult, 0, 100);
         maxPartners = Math.max(0, Math.min(32, maxPartners));
         coreUpgradeCreditRate = clamp(coreUpgradeCreditRate, 0, 1);
         raiseIntervalDays = Math.max(1, Math.min(365, raiseIntervalDays));

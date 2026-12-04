@@ -92,16 +92,6 @@ public final class TcgBlocks {
     public static final DecorBlocks.RouletteBlock ROULETTE = register("roulette", new DecorBlocks.RouletteBlock(furniture(SoundType.WOOD)));
     public static final BoosterBox.BoxBlock BOOSTER_BOX = register("booster_box", new BoosterBox.BoxBlock(
             BlockBehaviour.Properties.of().strength(0.6f).sound(SoundType.WOOL).noOcclusion()));
-    /**
-     * 0.9 events: incident (puddle, debris, sparks...). No item or creative tab; unbreakable by hand, no
-     * drops, no collision, "solid" so water does not wash it away, non-flammable, pistons cannot move it.
-     */
-    public static final dev.tcgshop.events.incident.IncidentBlock INCIDENT = register("incident", new dev.tcgshop.events.incident.IncidentBlock(
-            BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(-1.0f, 3_600_000.0f).noCollission().noOcclusion().noLootTable()
-                    .forceSolidOn().randomTicks().sound(SoundType.WOOL).isValidSpawn((st, w, p, type) -> false)
-                    .lightLevel(st -> st.getValue(dev.tcgshop.events.incident.IncidentBlock.KIND) == dev.tcgshop.events.incident.IncidentKind.SPARKS ? 4 : 0)
-                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
-
     public static final Item CARD_STAND_ITEM = item("card_stand", new BlockItem(CARD_STAND, new Item.Properties()));
     public static final Item DISPLAY_CASE_ITEM = item("display_case", new BlockItem(DISPLAY_CASE, new Item.Properties()));
     public static final Item PACK_SHELF_ITEM = item("pack_shelf", new BlockItem(PACK_SHELF, new Item.Properties()));
@@ -141,9 +131,6 @@ public final class TcgBlocks {
     public static final BlockEntityType<DecorBlocks.DecorEntity> DECOR_BE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "decor"),
             BlockEntityType.Builder.of(DecorBlocks.DecorEntity::new, CASH_REGISTER, POSTER, PLAY_TABLE, THEFT_DETECTOR, ROULETTE).build(null));
-    public static final BlockEntityType<dev.tcgshop.events.incident.IncidentBlockEntity> INCIDENT_BE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "incident"),
-            BlockEntityType.Builder.of(dev.tcgshop.events.incident.IncidentBlockEntity::new, INCIDENT).build(null));
 
     private TcgBlocks() {}
 

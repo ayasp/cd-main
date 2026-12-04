@@ -49,9 +49,6 @@ public final class ToolItemRenderer implements ClientPlatform.ItemRenderer {
         tool(TcgItems.NERD_GLOVES, "nerd_gloves", extra);
         tool(TcgItems.BOX_GLOVES, "box_gloves", extra); // 1.1
         tool(TcgItems.MANAGER_GOGGLES, "manager_goggles", extra);
-        tool(TcgItems.DEODORANT_SPRAY, "deodorant_spray", extra);
-        tool(TcgItems.MOP, "mop", extra);
-        tool(TcgItems.REPAIR_KIT, "repair_kit", extra);
         tool(TcgItems.GENERAL_BINDER, "general_binder", extra);
         tool(TcgItems.PERSONAL_BINDER, "personal_binder", extra);
         PhoneItemRenderer.register(extra);

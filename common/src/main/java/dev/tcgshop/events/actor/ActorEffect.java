@@ -667,6 +667,28 @@ public final class ActorEffect implements EventEffect {
         return false;
     }
 
+    /** Re-applies the locks still held by the instance's live "actor" effects (their lk_* keys). Idempotent (they are sets). */
+    static void reapplyActorLocks(EventInstance inst, EventDef def) {
+        if (def == null || inst.resolved()) return;
+        List<EventEffect> effs = def.effectsFor(inst.variant);
+        for (int i = 0; i < effs.size(); i++) {
+            if (!(effs.get(i) instanceof ActorEffect)) continue;
+            CompoundTag d = inst.data.getCompound("e" + i);
+            if (d.contains("lk_disp")) inst.disableDisplay(BlockPos.of(d.getLong("lk_disp")));
+            ListTag sl = d.getList("lk_slots", Tag.TAG_STRING);
+            for (int k = 0; k < sl.size(); k++) {
+                String s = sl.getString(k);
+                int c = s.indexOf(':');
+                if (c <= 0) continue;
+                try {
+                    inst.disableSlot(BlockPos.of(Long.parseLong(s.substring(0, c))), Integer.parseInt(s.substring(c + 1)));
+                } catch (NumberFormatException ignored) {}
+            }
+            if (d.contains("lk_door")) inst.closeDoor(BlockPos.of(d.getLong("lk_door")));
+            if (d.getBoolean("lk_reg")) inst.setRegisterDown(true);
+        }
+    }
+
     private void undoLocks(EventContext ctx, CompoundTag d) {
         if (ctx.instance.resolved()) return; // the core already removed them
         boolean ch = false;
@@ -684,7 +706,7 @@ public final class ActorEffect implements EventEffect {
         }
         if (d.getBoolean("lk_reg")) { ctx.instance.setRegisterDown(false); d.remove("lk_reg"); ch = true; }
         if (d.getBoolean("lk_light")) { ctx.instance.setLightingOverride(-1); d.remove("lk_light"); ch = true; }
-        if (ch) dev.tcgshop.events.incident.IncidentEffect.reapplyLocks(ctx.instance, ctx.def);
+        if (ch) reapplyActorLocks(ctx.instance, ctx.def);
         if (ch) ctx.invalidate();
     }
 

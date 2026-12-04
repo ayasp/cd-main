@@ -177,7 +177,6 @@ public record EventConditions(List<String> biomes, List<String> notBiomes, Set<S
             case "actors" -> dev.tcgshop.events.actor.ActorModule.available();
             case "cobblemon" -> Platform.INSTANCE.isModLoaded("cobblemon");
             case "grading_order" -> dev.tcgshop.grading.GradingService.hasPending(world.getServer(), z.owner);
-            case "clean" -> z.smell == 0 && dev.tcgshop.shop.Cleanliness.score(z) >= 90 && !z.flags.contains("hostile"); // 1.1: droppings, graffiti and grime count too
             case "no_cashier" -> !z.cashier && !z.cashier2;
             default -> true;
         };

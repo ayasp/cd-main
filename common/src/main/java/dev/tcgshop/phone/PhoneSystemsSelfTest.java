@@ -172,9 +172,9 @@ public final class PhoneSystemsSelfTest {
         try {
             check(w.getBlockEntity(pos) instanceof ShopDisplayBlockEntity, "no display block entity");
             ShopDisplayBlockEntity be = (ShopDisplayBlockEntity) w.getBlockEntity(pos);
-            be.setItem(0, new ItemStack(TcgItems.MOP));
+            be.setItem(0, new ItemStack(TcgItems.MANAGER_GOGGLES));
             be.setPrice(0, 1000);
-            if (be.getContainerSize() > 1) { be.setItem(1, new ItemStack(TcgItems.REPAIR_KIT)); be.setPrice(1, 400); }
+            if (be.getContainerSize() > 1) { be.setItem(1, new ItemStack(TcgItems.TCG_PHONE)); be.setPrice(1, 400); }
             int n = ShopServer.markupAll(null, be, 25);
             check(n >= 1 && be.price(0) == 1250, "markup +25% gave " + be.price(0));
             if (be.getContainerSize() > 1) check(be.price(1) == 500, "second slot +25% gave " + be.price(1));

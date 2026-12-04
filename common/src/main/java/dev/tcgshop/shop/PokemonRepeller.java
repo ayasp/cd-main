@@ -47,7 +47,7 @@ import org.jetbrains.annotations.Nullable;
  *   <li><b>Where:</b> placed inside a shop its placer owns or is a partner of ({@link #placeProblem}); it works only while
  *       that is true. <b>One per shop:</b> a second one can't be placed where one is loaded; if two still end up in the
  *       same shop only the oldest works and the other shows "spare".</li>
- *   <li><b>Area:</b> the shop's zone plus {@link CleanConfig#repellerMargin} blocks around it (default 16) in every
+ *   <li><b>Area:</b> the shop's zone plus {@link #REPELLER_MARGIN} blocks around it (default 16) in every
  *       direction.</li>
  *   <li><b>Shooing (every 0.5 s):</b> each wild Pokémon in the area is sent walking away from the shop (navigation
  *       target past the area's edge plus a gentle outward nudge, with purple sparks). One still inside the shop itself
@@ -102,7 +102,7 @@ public final class PokemonRepeller {
     public static void init() {
         ServerEvents.TICK_END.register(PokemonRepeller::tick);
         ServerEvents.ENTITY_LOAD.register((entity, world) -> {
-            if (SERVER.isEmpty() || FRESH.size() >= FRESH_MAX || !CleanConfig.INSTANCE.repellerEnabled) return;
+            if (SERVER.isEmpty() || FRESH.size() >= FRESH_MAX || !REPELLER_ENABLED) return;
             if (CobblemonWild.isPokemon(entity)) FRESH.add(entity);
         });
         ServerEvents.STOPPED.register(s -> {
@@ -119,9 +119,14 @@ public final class PokemonRepeller {
         return id != null && id.equals(id());
     }
 
-    /** The repeller's price (CleanConfig.repellerPrice; a fixed itemPrices entry in tcgshop-economy.json overrides it). */
+    /** Repeller settings (were config/tcgshop-clean.json): on, price, margin around the zone. */
+    static final boolean REPELLER_ENABLED = true;
+    static final long REPELLER_PRICE = 50_000_000L;
+    static final int REPELLER_MARGIN = 16;
+
+    /** The repeller's price (REPELLER_PRICE; a fixed itemPrices entry in tcgshop-economy.json overrides it). */
     public static long price() {
-        return CleanConfig.INSTANCE.repellerPrice;
+        return REPELLER_PRICE;
     }
 
     // ------------------------------------------------------------------ tracking
@@ -166,11 +171,11 @@ public final class PokemonRepeller {
         be.retryAt = 0;
         be.setChanged();
         if (placer instanceof ServerPlayer sp) {
-            Component msg = !CleanConfig.INSTANCE.repellerEnabled // same order as state(): disabled, then no Cobblemon
+            Component msg = !REPELLER_ENABLED // same order as state(): disabled, then no Cobblemon
                     ? Component.translatable("tcgshop.repeller.status_disabled").withStyle(ChatFormatting.GRAY)
                     : !CobblemonWild.available()
                     ? Component.translatable("tcgshop.repeller.placed_idle").withStyle(ChatFormatting.YELLOW)
-                    : Component.translatable("tcgshop.repeller.placed", CleanConfig.INSTANCE.repellerMargin).withStyle(ChatFormatting.LIGHT_PURPLE);
+                    : Component.translatable("tcgshop.repeller.placed", REPELLER_MARGIN).withStyle(ChatFormatting.LIGHT_PURPLE);
             sp.displayClientMessage(msg, false);
         }
         w.playSound(null, be.getBlockPos(), SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.6f, 1.4f);
@@ -187,7 +192,7 @@ public final class PokemonRepeller {
         if (be.owner == null || !z.canManage(be.owner)) return STATE_NO_SHOP;
         if (z.dormant) return STATE_DORMANT;
         if (primary(w, z) != be) return STATE_SPARE;
-        if (!CleanConfig.INSTANCE.repellerEnabled) return STATE_DISABLED;
+        if (!REPELLER_ENABLED) return STATE_DISABLED;
         if (CobblemonWild.type() == null) return STATE_NO_COBBLEMON;
         return STATE_ACTIVE;
     }
@@ -213,7 +218,7 @@ public final class PokemonRepeller {
             case STATE_DORMANT -> Component.translatable("tcgshop.repeller.status_dormant").withStyle(ChatFormatting.YELLOW);
             case STATE_DISABLED -> Component.translatable("tcgshop.repeller.status_disabled").withStyle(ChatFormatting.GRAY);
             case STATE_NO_COBBLEMON -> Component.translatable("tcgshop.repeller.status_no_cobblemon").withStyle(ChatFormatting.GRAY);
-            default -> Component.translatable("tcgshop.repeller.status", CleanConfig.INSTANCE.repellerMargin, be.shooed, be.removed)
+            default -> Component.translatable("tcgshop.repeller.status", REPELLER_MARGIN, be.shooed, be.removed)
                     .withStyle(ChatFormatting.LIGHT_PURPLE);
         };
         p.displayClientMessage(msg, true);
@@ -263,7 +268,7 @@ public final class PokemonRepeller {
         be.state = st;
         if (st == STATE_ACTIVE && z != null) {
             be.zoneId = z.id;
-            be.area = z.box().inflate(Math.max(0, CleanConfig.INSTANCE.repellerMargin));
+            be.area = z.box().inflate(Math.max(0, REPELLER_MARGIN));
         } else {
             be.zoneId = null;
             be.area = null;

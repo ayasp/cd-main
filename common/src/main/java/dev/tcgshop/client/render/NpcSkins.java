@@ -34,7 +34,7 @@ public final class NpcSkins {
 
     /** Roles with their own skin sets (must match tools/gen_npc_skins.py COUNTS). */
     private static final String[] ROLES = {
-            "customer", "cashier", "guard", "wholesaler", "beggar", "black_market", "furniture_seller", "trader", "scalper",
+            "customer", "cashier", "guard", "wholesaler", "furniture_seller", "trader", "scalper",
             "mayor", "engineer", "janitor", "manager", "card_expert", // 1.1 NPC update; 1.2 janitor; 1.3 (C4b) general manager, card expert
             "tourist", "park_operator", "park_mechanic", "park_mascot"}; // 1.3 (C7) theme park
     private static final int MAX_PROBE = 512;

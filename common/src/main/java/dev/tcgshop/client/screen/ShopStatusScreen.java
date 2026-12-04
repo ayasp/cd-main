@@ -581,13 +581,11 @@ public class ShopStatusScreen extends Screen {
         Ui.glass(ctx, lx, ly - 3, lw, bottom - ly + 3, 5);
         ctx.drawString(font, Component.translatable("tcgshop.status.staff").withStyle(ChatFormatting.BOLD), lx + 6, ly + 1, Ui.GOLD);
         ly += 14;
-        if (d.contains("cashiers")) { // 1.2: every cashier, guards x/max, janitors and partners (compact cards)
+        if (d.contains("cashiers")) { // 1.2: every cashier, guards x/max and partners (compact cards)
             ly = crewCard(ctx, lx, ly, lw, Component.translatable("tcgshop.status.cashiers", d.getInt("cashiers"), d.getInt("cashiers_max")),
                     d.getInt("cashiers") > 0, d.getString("cashier_names"), 0xFF42A5F5);
             ly = crewCard(ctx, lx, ly, lw, Component.translatable("tcgshop.status.guards", d.getInt("guards"), d.getInt("guards_max")),
                     d.getInt("guards") > 0, d.getString("guard_name"), 0xFFEF5350);
-            ly = crewCard(ctx, lx, ly, lw, Component.translatable("tcgshop.status.janitors", d.getInt("janitors"), d.getInt("janitors_max")),
-                    d.getInt("janitors") > 0, d.getString("janitor_names"), 0xFF8BC34A);
             ly = crewCard(ctx, lx, ly, lw, Component.translatable("tcgshop.status.partners", d.getInt("partners")),
                     d.getInt("partners") > 0, d.getString("partner_names"), 0xFFFFB300);
         } else {
@@ -623,23 +621,6 @@ public class ShopStatusScreen extends Screen {
         ry += 12;
         ry = row(ctx, rx, ry, rw, Component.translatable("tcgshop.status.seats"), Component.literal(String.valueOf(d.getInt("seats"))), Ui.TEXT);
         ry = row(ctx, rx, ry, rw, Component.translatable("tcgshop.status.play_tables"), Component.literal(String.valueOf(d.getInt("play_tables"))), Ui.TEXT);
-        int smell = d.getInt("smell");
-        if (d.contains("clean") && ry + 11 <= bottom) { // 1.1 cleanliness update
-            int clean = d.getInt("clean");
-            ry = row(ctx, rx, ry, rw, Component.translatable("tcgshop.status.clean"), Component.literal(clean + "%"), clean >= 75 ? GREEN : clean >= 45 ? ORANGE : RED);
-        }
-        if (ry + 11 <= bottom)
-            ry = row(ctx, rx, ry, rw, Component.translatable("tcgshop.status.smell"), Component.literal(smell + "/100"), smell >= 45 ? RED : smell >= 20 ? ORANGE : GREEN);
-        if (d.contains("grime") && ry + 11 <= bottom) {
-            int grime = d.getInt("grime");
-            ry = row(ctx, rx, ry, rw, Component.translatable("tcgshop.status.grime"), Component.literal(grime + "/100"), grime >= 45 ? RED : grime >= 20 ? ORANGE : GREEN);
-        }
-        if (d.contains("poops") && ry + 11 <= bottom) {
-            int poops = d.getInt("poops");
-            ry = row(ctx, rx, ry, rw, Component.translatable("tcgshop.status.poops"), Component.literal(String.valueOf(poops)), poops > 0 ? RED : GREEN);
-        }
-        if (d.getInt("graffiti") > 0 && ry + 11 <= bottom) // only when there is some (little room left)
-            row(ctx, rx, ry, rw, Component.translatable("tcgshop.status.graffiti"), Component.literal(String.valueOf(d.getInt("graffiti"))), RED);
         return null;
     }
 

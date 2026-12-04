@@ -22,7 +22,7 @@ public final class NpcLines {
             Map.entry("nothing", 38), Map.entry("deal_timeout", 21), Map.entry("cashier", 35), Map.entry("guard", 35),
             Map.entry("reason", 224), Map.entry("trader_hello", 32), Map.entry("regular_back", 71), Map.entry("leave_happy", 65),
             Map.entry("leave_sad", 58), Map.entry("ouch", 23), Map.entry("thief_battle", 21), Map.entry("checkout", 58),
-            Map.entry("smell_complain", 20), Map.entry("spray_thanks", 18), Map.entry("neg_accept_collector", 3), Map.entry("neg_accept_beginner", 3),
+            Map.entry("neg_accept_collector", 3), Map.entry("neg_accept_beginner", 3),
             Map.entry("neg_accept_expert", 3), Map.entry("neg_accept_negotiator", 3), Map.entry("neg_accept_desperate", 3), Map.entry("neg_accept_casual", 3),
             Map.entry("neg_counter_collector", 3), Map.entry("neg_counter_beginner", 3), Map.entry("neg_counter_expert", 3), Map.entry("neg_counter_negotiator", 3),
             Map.entry("neg_counter_desperate", 3), Map.entry("neg_counter_casual", 3), Map.entry("neg_hold_collector", 2), Map.entry("neg_hold_beginner", 2),
@@ -50,11 +50,7 @@ public final class NpcLines {
             Map.entry("charm_smalltalk_bad", 15), Map.entry("charm_joke_good", 25),
             Map.entry("charm_joke_bad", 25), Map.entry("charm_compliment_good", 20), Map.entry("charm_compliment_bad", 20), Map.entry("charm_story_good", 20),
             Map.entry("charm_story_bad", 20), Map.entry("charm_enough", 10), Map.entry("greedy_leave", 30), Map.entry("statue_missing", 20),
-            Map.entry("statue_love", 25), Map.entry("statue_more", 20), Map.entry("comment_decor_low", 20), Map.entry("comment_decor_high", 20),
-            // 1.1 cleanliness update (tools/gen_lang_12_clean.py)
-            Map.entry("dirty_complain", 16), Map.entry("poop_complain", 16), Map.entry("clean_praise", 12),
-            // 1.2 janitor (tools/gen_lang_13_staff.py)
-            Map.entry("janitor", 12), Map.entry("janitor_poop", 8), Map.entry("janitor_graffiti", 8), Map.entry("janitor_done", 8));
+            Map.entry("statue_love", 25), Map.entry("statue_more", 20), Map.entry("comment_decor_low", 20), Map.entry("comment_decor_high", 20));
 
     private NpcLines() {}
 

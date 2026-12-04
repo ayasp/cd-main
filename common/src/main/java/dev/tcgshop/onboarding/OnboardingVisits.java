@@ -7,7 +7,6 @@ import dev.masterball.api.card.CardInfo;
 import dev.tcgshop.EconomyConfig;
 import dev.tcgshop.TcgShop;
 import dev.tcgshop.economy.CobbleDollarsBridge;
-import dev.tcgshop.entity.RivalTaunterEntity;
 import dev.tcgshop.entity.TcgEntities;
 import dev.tcgshop.entity.UniqueCollectorEntity;
 import dev.tcgshop.entity.WholesalerEntity;
@@ -46,9 +45,6 @@ import java.util.UUID;
  * <ul>
  *   <li>the unique collector ({@link UniqueCollectorEntity}): after {@link EconomyConfig#uniqueCollectorPlayTicks} of play
  *   time he walks up to you, likes one card you own and offers {@link EconomyConfig#uniqueCollectorOffer} for it;</li>
- *   <li>the taunting rival ({@link RivalTaunterEntity}): after {@link EconomyConfig#taunterNoShopPlayTicks} of play time
- *   without ever having a shop he throws you a card worth about {@link EconomyConfig#taunterCardValue}, calls you a
- *   beggar and teases you into opening a shop, then leaves.</li>
  * </ul>
  * Play time is the vanilla PLAY_TIME statistic (saved with the player, counts only while online). Also hosts the extra
  * Wholesaler visits for players without a shop ({@link WholesalerEntity#newcomerSpawner}) and the first-pack money
@@ -57,7 +53,6 @@ import java.util.UUID;
 public final class OnboardingVisits {
     /** Player tags: the visitor already came (never again). */
     public static final String COLLECTOR_TAG = "tcgshop_unique_collector_seen";
-    public static final String TAUNTER_TAG = "tcgshop_taunter_seen";
     /** How often (server ticks) online players are checked. */
     private static final int CHECK_EVERY = 200;
     /** Minimum server ticks between two onboarding visits to the same player (in this session). */
@@ -67,10 +62,7 @@ public final class OnboardingVisits {
     public static final Map<String, Integer> LINES = Map.ofEntries(
             Map.entry("collector.arrive", 5), Map.entry("collector.like", 5), Map.entry("collector.accept", 5),
             Map.entry("collector.decline", 5), Map.entry("collector.gone", 3), Map.entry("collector.other", 3),
-            Map.entry("collector.idle_leave", 3), Map.entry("collector.wait", 4),
-            Map.entry("taunter.intro", 6), Map.entry("taunter.throw", 6), Map.entry("taunter.beggar", 8),
-            Map.entry("taunter.push", 8), Map.entry("taunter.leave", 5), Map.entry("taunter.poke", 6),
-            Map.entry("taunter.other", 3));
+            Map.entry("collector.idle_leave", 3), Map.entry("collector.wait", 4));
 
     private static final Map<UUID, Integer> LAST_VISIT = new HashMap<>();
     private static List<ResourceLocation> cardPool;
@@ -124,16 +116,9 @@ public final class OnboardingVisits {
         if (last != null && now - last < GAP_TICKS) return;
         EconomyConfig eco = EconomyConfig.INSTANCE;
         var tags = p.getTags();
-        boolean wantsTaunter = eco.taunterEnabled && !tags.contains(TAUNTER_TAG);
         boolean wantsCollector = eco.uniqueCollectorEnabled && !tags.contains(COLLECTOR_TAG);
-        if (!wantsTaunter && !wantsCollector) return;
+        if (!wantsCollector) return;
         int played = playTicks(p);
-        // the taunter only for players who never had a shop (the Meowth tutorial tag marks anyone who ever created one)
-        if (wantsTaunter && played >= eco.taunterNoShopPlayTicks && !tags.contains(Onboarding.TUTORIAL_TAG)
-                && Onboarding.ownedShops(p) == 0 && spawnTaunter(p)) {
-            LAST_VISIT.put(p.getUUID(), now);
-            return;
-        }
         if (wantsCollector && played >= eco.uniqueCollectorPlayTicks && CobbleDollarsBridge.isAvailable()) {
             if (spawnCollector(p)) LAST_VISIT.put(p.getUUID(), now);
             // failed (no card yet, or no free spot around the player): retry in about a minute instead of every check,
@@ -188,20 +173,6 @@ public final class OnboardingVisits {
         below.sort((a, b) -> Long.compare(b.value(), a.value()));
         int top = Math.max(1, Math.min(5, below.size()));
         return below.get(p.getRandom().nextInt(top)).want();
-    }
-
-    // ------------------------------------------------------------------ taunting rival
-
-    public static boolean spawnTaunter(ServerPlayer p) {
-        ServerLevel w = p.serverLevel();
-        RivalTaunterEntity e = TcgEntities.RIVAL.create(w);
-        if (e == null) return false;
-        e.setup(p, EconomyConfig.INSTANCE.taunterCardValue);
-        if (!PhoneUpgrades.spawnNearPlayer(w, p, e)) return false;
-        p.addTag(TAUNTER_TAG);
-        w.sendParticles(ParticleTypes.CLOUD, e.getX(), e.getY() + 0.5, e.getZ(), 10, 0.3, 0.4, 0.3, 0.02);
-        p.displayClientMessage(Component.translatable("tcgshop.onb.taunter.arrived").withStyle(ChatFormatting.YELLOW), false);
-        return true;
     }
 
     private static List<ResourceLocation> cardPool() {

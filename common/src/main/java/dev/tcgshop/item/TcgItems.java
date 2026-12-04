@@ -37,10 +37,6 @@ public final class TcgItems {
     public static final Item BOX_GLOVES = register("box_gloves", new BoxGlovesItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
     public static final Item MANAGER_GOGGLES = register("manager_goggles", new ManagerGogglesItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
     public static final Item TCG_PHONE = register("tcg_phone", new PhoneItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
-    public static final Item DEODORANT_SPRAY = register("deodorant_spray", new DeodorantSprayItem(new Item.Properties().durability(72)));
-    /** 0.9 events: mop (puddles, droppings, mess) and repair kit (sparks, scorch marks, showcases). */
-    public static final Item MOP = register("mop", new dev.tcgshop.events.incident.IncidentToolItem(new Item.Properties().durability(64), "mop"));
-    public static final Item REPAIR_KIT = register("repair_kit", new dev.tcgshop.events.incident.IncidentToolItem(new Item.Properties().durability(12), "repair_kit"));
     /** 1.2: Grade-Breaking Pliers (buy-only): crack a slab below Grade 5.0 into a partially damaged card (Card Restorer). */
     public static final Item GRADE_PLIERS = register("grade_pliers", new GradePliersItem(new Item.Properties().durability(GradePliersItem.USES).rarity(Rarity.UNCOMMON)));
     public static final Item WHOLESALER_SPAWN_EGG = register("wholesaler_spawn_egg",
@@ -63,9 +59,6 @@ public final class TcgItems {
                         e.accept(BOX_GLOVES);
                         e.accept(MANAGER_GOGGLES);
                         e.accept(TCG_PHONE);
-                        e.accept(DEODORANT_SPRAY);
-                        e.accept(MOP);
-                        e.accept(REPAIR_KIT);
                         e.accept(GRADE_PLIERS); // 1.2
                         for (dev.tcgshop.shop.ShopTier t : dev.tcgshop.shop.ShopTier.values()) e.accept(dev.tcgshop.shop.TcgBlocks.CORE_ITEMS.get(t));
                         e.accept(dev.tcgshop.shop.TcgBlocks.DISPLAY_CASE_ITEM);
@@ -89,7 +82,6 @@ public final class TcgItems {
                         for (Item it : dev.tcgshop.shop.CleanBlocks.CATALOG) e.accept(it); // 1.1 wall freshener, wide door, decor
                         for (Item it : dev.tcgshop.shop.BlackShelves.ITEMS) e.accept(it); // 1.2 Noir shelves
                         for (Item it : dev.tcgshop.shop.LightingBlocks.ITEMS) e.accept(it); // 1.4.0 (F7) Lighting collection
-                        e.accept(dev.tcgshop.shop.CleaningRobot.ITEM); // 1.3.5 cleaning robot
                         e.accept(dev.tcgshop.shop.PokemonRepeller.ITEM); // 1.3.5 (F5) Pokemon repeller
                         for (String set : new String[]{"mew151", "prismaticevolutions", "eskies", "baseset", "drivals", "crising"})
                             e.accept(dev.tcgshop.shop.BoosterBox.of(set));

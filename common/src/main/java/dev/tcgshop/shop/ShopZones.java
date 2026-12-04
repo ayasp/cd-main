@@ -79,19 +79,6 @@ public class ShopZones extends SavedData {
         /** 1.1: copies of each decor id in the shop (last recompute; not saved, synced to the owner for the decor tooltips). */
         public Map<net.minecraft.resources.ResourceLocation, Integer> decorCopies = new java.util.HashMap<>();
         public int decor, detectors, displays, buzz;
-        /** Shop's bad smell (0-100): brought by some customers and removed with the deodorant spray. */
-        public int smell;
-        /** 1.1 (cleanliness update): grime from foot traffic (0-100) and the droppings on the floor (block positions). See Cleanliness. */
-        public int grime;
-        public final java.util.Set<Long> poops = new java.util.LinkedHashSet<>();
-        /**
-         * 1.2 (lucky mop): the droppings that appeared naturally (customers / Pokemon, Cleanliness.tick; ext "poops_n"). Only
-         * these can pop out a pack when a player mops them; droppings placed by commands, events or tests never roll.
-         */
-        public final java.util.Set<Long> naturalPoops = new java.util.HashSet<>();
-        /** 1.1: graffiti on the shop's walls (block positions, GraffitiBlock) and floor-mess incidents seen on the last tick (not saved). */
-        public final java.util.Set<Long> graffiti = new java.util.LinkedHashSet<>();
-        public int floorDirt;
         /** Latest reviews (most recent first) and regular customers who can come back. */
         public final java.util.List<Review> reviews = new java.util.ArrayList<>();
         public final java.util.List<Regular> regulars = new java.util.ArrayList<>();
@@ -160,8 +147,6 @@ public class ShopZones extends SavedData {
         /** 1.2 (staff caps): cashiers hired beyond the two registers' posts (0-3, ext "cashiers_extra"; slots 2-4) and their names. */
         public int extraCashiers;
         public final String[] extraCashierNames = {"", "", ""};
-        /** 1.2: janitors hired (ext "janitor_names", one entry per janitor, slot = index). See JanitorEntity. */
-        public final java.util.List<String> janitors = new java.util.ArrayList<>();
         /**
          * 1.2: shop partners (ext "partners"): player uuid -> last known name. A partner manages the shop exactly like the
          * owner ({@link #canManage}) except the owner-only actions: adding / removing partners, abandoning the dormant shop,
@@ -243,9 +228,6 @@ public class ShopZones extends SavedData {
             if (slot == 0) cashier = false; else cashier2 = false;
             return who;
         }
-
-        /** 1.2: janitors hired. */
-        public int janitorCount() { return janitors.size(); }
 
         /** Name of the guard in `slot` (0-2). */
         public String guardNameOf(int slot) {
@@ -410,7 +392,7 @@ public class ShopZones extends SavedData {
             c.putString("cashier_name", cashierName);
             c.putString("guard_name", guardName);
             c.putLong("last_wage_day", lastWageDay);
-            c.putIntArray("metrics", new int[]{stolen, detained, recovered, customers, complaints, dealsAccepted, whales, reputation, decor, detectors, displays, buzz, smell});
+            c.putIntArray("metrics", new int[]{stolen, detained, recovered, customers, complaints, dealsAccepted, whales, reputation, decor, detectors, displays, buzz});
             CompoundTag f = new CompoundTag();
             factors.forEach(f::putInt);
             c.put("factors", f);
@@ -456,11 +438,6 @@ public class ShopZones extends SavedData {
                 x.putInt("cashiers_extra", extraCashiers);
                 for (int i = 0; i < extraCashierNames.length; i++) x.putString("cashier_name_" + (i + 2), extraCashierNames[i]);
             }
-            if (!janitors.isEmpty()) { // 1.2 janitors
-                ListTag jl = new ListTag();
-                for (String n : janitors) jl.add(net.minecraft.nbt.StringTag.valueOf(n));
-                x.put("janitor_names", jl);
-            }
             if (!partners.isEmpty()) { // 1.2 partners
                 ListTag pl = new ListTag();
                 partners.forEach((u, n) -> {
@@ -476,11 +453,7 @@ public class ShopZones extends SavedData {
                 staffMood.forEach((k, m) -> sm.put(k, m.write()));
                 x.put("staff_mood", sm);
             }
-            if (grime > 0) x.putInt("grime", grime); // 1.1 cleanliness: only written when set
             if (stockValue > 0) x.putLong("stock_v", stockValue); // 1.1 Ranking: only written when set
-            if (!poops.isEmpty()) x.putLongArray("poops", poops.stream().mapToLong(Long::longValue).toArray());
-            if (!naturalPoops.isEmpty()) x.putLongArray("poops_n", naturalPoops.stream().filter(poops::contains).mapToLong(Long::longValue).toArray());
-            if (!graffiti.isEmpty()) x.putLongArray("graffiti", graffiti.stream().mapToLong(Long::longValue).toArray());
             c.put("ext", x);
             return c;
         }
@@ -510,10 +483,10 @@ public class ShopZones extends SavedData {
             z.guardName = c.getString("guard_name");
             z.lastWageDay = c.contains("last_wage_day") ? c.getLong("last_wage_day") : -1;
             int[] m = c.getIntArray("metrics");
-            int[] v = new int[13];
+            int[] v = new int[12];
             System.arraycopy(m, 0, v, 0, Math.min(m.length, v.length));
             z.stolen = v[0]; z.detained = v[1]; z.recovered = v[2]; z.customers = v[3]; z.complaints = v[4];
-            z.dealsAccepted = v[5]; z.whales = v[6]; z.reputation = m.length > 7 ? v[7] : 50; z.decor = v[8]; z.detectors = v[9]; z.displays = v[10]; z.buzz = v[11]; z.smell = v[12];
+            z.dealsAccepted = v[5]; z.whales = v[6]; z.reputation = m.length > 7 ? v[7] : 50; z.decor = v[8]; z.detectors = v[9]; z.displays = v[10]; z.buzz = v[11];
             CompoundTag f = c.getCompound("factors");
             for (String k : f.getAllKeys()) z.factors.put(k, f.getInt(k));
             net.minecraft.nbt.ListTag rl = c.getList("reviews", 10);
@@ -550,8 +523,6 @@ public class ShopZones extends SavedData {
             // 1.2: extra cashiers only exist with both register posts filled
             z.extraCashiers = z.cashier && z.cashier2 ? Math.max(0, Math.min(z.extraCashierNames.length, x.getInt("cashiers_extra"))) : 0;
             for (int i = 0; i < z.extraCashierNames.length; i++) z.extraCashierNames[i] = x.getString("cashier_name_" + (i + 2));
-            ListTag jl = x.getList("janitor_names", net.minecraft.nbt.Tag.TAG_STRING);
-            for (int i = 0; i < jl.size() && i < 5; i++) z.janitors.add(jl.getString(i));
             ListTag pl = x.getList("partners", net.minecraft.nbt.Tag.TAG_COMPOUND);
             for (int i = 0; i < pl.size(); i++) {
                 CompoundTag pc = pl.getCompound(i);
@@ -559,10 +530,6 @@ public class ShopZones extends SavedData {
             }
             CompoundTag sm = x.getCompound("staff_mood"); // 1.2 raise requests: absent = no records yet
             for (String k : sm.getAllKeys()) z.staffMood.put(k, StaffRaises.Mood.read(sm.getCompound(k)));
-            z.grime = Math.max(0, Math.min(100, x.getInt("grime"))); // 1.1 cleanliness: absent = clean
-            for (long l : x.getLongArray("poops")) z.poops.add(l);
-            for (long l : x.getLongArray("poops_n")) if (z.poops.contains(l)) z.naturalPoops.add(l); // 1.2: absent = none natural
-            for (long l : x.getLongArray("graffiti")) z.graffiti.add(l);
             return z;
         }
     }
@@ -699,12 +666,6 @@ public class ShopZones extends SavedData {
     /** 1.1: puts a dormant shop (from any dimension) back in this dimension's active list at a new core position. */
     public void restore(Zone z, BlockPos core) {
         dormant.remove(z);
-        if (!z.core.equals(core)) { // moved: the droppings / graffiti of the old site are not in this shop any more
-            z.poops.clear();
-            z.naturalPoops.clear();
-            z.graffiti.clear();
-            z.floorDirt = 0;
-        }
         z.core = core.immutable();
         z.dormant = false;
         z.frozenAt = -1;

@@ -103,10 +103,9 @@ public final class StaffRaisesSelfTest {
             z.partners.put(partner, "selftest-partner");
             z.addCashier("Selftest Ana");
             z.addGuard("Selftest Bruno");
-            z.janitors.add("Selftest Cleo");
             long day = PhoneMessages.day(server);
             long base = ShopServer.dailyWages(z);
-            check(base == ShopServer.CASHIER_WAGE + ShopServer.GUARD_WAGE + ShopServer.JANITOR_WAGE, "wages without raises");
+            check(base == ShopServer.CASHIER_WAGE + ShopServer.GUARD_WAGE, "wages without raises");
             // first day: records appear, nobody asks yet
             StaffRaises.daily(server, z, day, w.random);
             check(z.staffMood.size() == 3, "a record per employee");
@@ -142,18 +141,6 @@ public final class StaffRaisesSelfTest {
             PhoneMessages.Msg bm = request(server, owner);
             check(StaffRaises.answer(server, owner, "selftest-owner", 20, bm.id, "counter", 0.5).equals(StaffRaises.ST_COUNTERED), "counter accepted");
             check(bruno.bonusPct == StaffRaises.counterPct(bAsked), "counter raise = half");
-            // Cleo: two declines in a row with a forced low roll -> she quits
-            StaffRaises.Mood cleo = z.staffMood.get(StaffRaises.key(StaffRaises.ROLE_JANITOR, "Selftest Cleo"));
-            cleo.nextAskDay = day;
-            StaffRaises.daily(server, z, day, w.random);
-            PhoneMessages.Msg c1 = request(server, owner);
-            check(StaffRaises.answer(server, owner, "selftest-owner", 1, c1.id, "decline", 0.0).equals(StaffRaises.ST_DECLINED), "first decline");
-            check(cleo.morale < 100 && cleo.declines == 1 && StaffRaises.workFactor(z, StaffRaises.ROLE_JANITOR, "Selftest Cleo") <= 1, "morale fell");
-            cleo.nextAskDay = day;
-            StaffRaises.daily(server, z, day, w.random);
-            PhoneMessages.Msg c2 = request(server, owner);
-            check(StaffRaises.answer(server, owner, "selftest-owner", 1, c2.id, "decline", 0.0).equals(StaffRaises.ST_QUIT), "second decline: she quits");
-            check(z.janitors.isEmpty() && !z.staffMood.containsKey(StaffRaises.key(StaffRaises.ROLE_JANITOR, "Selftest Cleo")), "she left the shop");
             // an ignored request expires (= a decline)
             ana.nextAskDay = day;
             StaffRaises.daily(server, z, day, w.random);
@@ -175,7 +162,7 @@ public final class StaffRaisesSelfTest {
             StaffRaises.Mood ra = rz.staffMood.get(StaffRaises.key(StaffRaises.ROLE_CASHIER, "Selftest Ana"));
             check(ra != null && ra.bonusPct == ana.bonusPct && ra.declines == ana.declines, "zone save keeps the records");
             String extra = reviewFixes(server, w, z, owner, partner, day);
-            return "asked +" + asked + "% accepted by partner, counter +" + bruno.bonusPct + "%, janitor quit after 2 declines, expiry and firing ok; " + extra;
+            return "asked +" + asked + "% accepted by partner, counter +" + bruno.bonusPct + "%, expiry and firing ok; " + extra;
         } finally {
             zones.remove(z);
             PhoneMessages.purge(server, owner);

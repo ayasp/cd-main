@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
  *  · perk: "wholesale_discount" (factor &lt; 1 on the next purchase from the Wholesaler or on the phone), "phone_markup"
  *    (factor &gt; 1 on the phone while it lasts: "supplier delay"), "grading_discount" (next shipment to
  *    CobbleGrade), "hire_discount" (next hire). Valid while the event lasts (uses = how many purchases).
- *  · spawn: "wholesaler" or "black_market" next to the owner (the same ones the phone calls).
+ *  · spawn: "wholesaler" next to the owner (the same one the phone calls).
  *  · speedup: fraction (0-0.9) of the remaining time of ONE pending CobbleGrade order.
  */
 public final class SupplierEffect implements EventEffect {
@@ -32,7 +32,7 @@ public final class SupplierEffect implements EventEffect {
         speedup = EventDef.clamp(EventDef.dbl(o, "speedup", 0), 0, 0.9);
         uses = Math.max(1, EventDef.integer(o, "uses", 1));
         if (!PERKS.contains(perk)) throw new IllegalArgumentException("unknown supplier.perk: " + perk);
-        if (!List.of("", "wholesaler", "black_market").contains(spawn)) throw new IllegalArgumentException("unknown supplier.spawn: " + spawn);
+        if (!List.of("", "wholesaler").contains(spawn)) throw new IllegalArgumentException("unknown supplier.spawn: " + spawn);
         if (perk.equals("phone_markup") ? factor < 1 || factor > 1.5 : !perk.isEmpty() && (factor <= 0.3 || factor > 1))
             throw new IllegalArgumentException("supplier.factor out of range");
     }
@@ -43,8 +43,7 @@ public final class SupplierEffect implements EventEffect {
                 perk.equals("phone_markup") ? 9999 : uses, ctx.instance.end);
         ServerPlayer owner = ctx.owner();
         if (owner != null && !spawn.isEmpty()) {
-            boolean ok = spawn.equals("wholesaler") ? dev.tcgshop.phone.PhoneUpgrades.spawnWholesalerNear(owner)
-                    : dev.tcgshop.phone.PhoneUpgrades.spawnBlackMarketNear(owner);
+            boolean ok = dev.tcgshop.phone.PhoneUpgrades.spawnWholesalerNear(owner);
             if (!ok) owner.displayClientMessage(Component.translatable("tcgshop.event.supplier.no_room").withStyle(ChatFormatting.GRAY), true);
         }
         if (speedup > 0) {

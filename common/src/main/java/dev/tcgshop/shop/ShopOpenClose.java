@@ -209,11 +209,9 @@ public final class ShopOpenClose {
         // a guard of the old spot that has not ticked away yet is removed, so the respawn below never doubles him
         if (z.guard) dev.tcgshop.entity.EmployeeEntity.removeFor(f.world, z, false);
         f.zones.removeDormant(z);
-        if (moved) Cleanliness.forgetSite(f.world, z); // its droppings / graffiti stay behind: removed where loaded, forgotten
         here.restore(z, pos);
         if (!moved) {
             if (frozen >= 0) dev.tcgshop.events.EventManager.shiftFrozen(sw, z, Math.max(0, sw.getGameTime() - frozen));
-            dev.tcgshop.events.EventManager.onShopRestoredInPlace(sw, z);
         }
         long day = sw.getDayTime() / 24000;
         if (z.lastWageDay >= 0) z.lastWageDay = day; // dormant days are not paid
