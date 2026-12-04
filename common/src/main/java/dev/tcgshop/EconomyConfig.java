@@ -427,9 +427,9 @@ public class EconomyConfig {
         put("rainbow_rare", 2.9); put("trainer_gallery", 7.9); put("shiny_rare", 9.3); put("shiny_rare_gx", 2.4);
         put("shiny_ultra_rare", 28.0); put("ace_spec", 107.0); put("galarian_gallery", 4.6); put("lv_x", 0.36);
         put("rgb_rare", 0.012); put("prime", 0.52);
-        // 相場データに合わせた追加分（当たり1枚 ≒ 約51 USD になるように、中央値のない枠は API の基準価格で決定）
-        put("gold_star", 0.17); put("legend", 12.85); put("rare_break", 34.27);
-        put("shiny_rare_v", 8.57); put("shiny_rare_vmax", 6.42); put("ace_spec_bw", 10.28);
+        // 特殊枠の倍率（適正倍率の目安どおり。gold_star は現実の相場が約70万円のため大きめ）
+        put("gold_star", 50.0); put("legend", 20.0); put("rare_break", 5.0);
+        put("shiny_rare_v", 8.0); put("shiny_rare_vmax", 12.0); put("ace_spec_bw", 10.0);
         // 想定外のレア度の安全値（等倍）
         put("unknown", 1.0);
         // 特典（クエスト・クラフト入手があるため、悪用防止で据え置き）
