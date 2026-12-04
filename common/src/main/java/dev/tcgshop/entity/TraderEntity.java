@@ -68,7 +68,8 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
     @org.jetbrains.annotations.Nullable private UUID robber;
     /** Id of the card that was stolen from him (for messages; saved with him). */
     private String stolenCard = "";
-    /** Ticks hunting / ticks with the thief out of reach / ticks left before leaving (-1 = not leaving). */
+    /** Ticks with the thief out of reach / ticks left before leaving (-1 = not leaving). */
+    int awayTicks, leaveTicks = -1;
     // ---- 1.1: visiting a shop (TcgEntities.shopCollectorSpawner). Null = a normal wandering visit.
     /** Core of the shop he came to see: he walks there and lingers around it (restrictTo). */
     @org.jetbrains.annotations.Nullable private net.minecraft.core.BlockPos shopHome;
