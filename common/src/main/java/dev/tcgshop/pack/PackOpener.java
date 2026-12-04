@@ -153,7 +153,6 @@ public final class PackOpener {
                 else player.getInventory().placeItemBackInInventory(st.copy());
             }
             CardAdvancements.creditPull(player, pk.cards, pk.prices);
-            dev.tcgshop.collection.Titles.creditPulls(player, col, pk.cards);
             announce(player, pk.cards, pk.prices);
         }
         if (!toStore.isEmpty() && !CollectionService.store(player, toStore)) {
@@ -221,7 +220,6 @@ public final class PackOpener {
                 else player.getInventory().placeItemBackInInventory(st.copy());
             }
             CardAdvancements.creditPull(player, cards, prices);
-            dev.tcgshop.collection.Titles.creditPulls(player, col, cards);
             if (minTier >= 0) for (int k = 0; k < cards.size(); k++) {
                 if (Rarity.of(cards.get(k)).tier < minTier) continue;
                 hits++;

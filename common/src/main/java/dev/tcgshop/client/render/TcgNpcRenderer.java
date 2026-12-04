@@ -3,7 +3,6 @@ package dev.tcgshop.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.tcgshop.TcgShop;
-import dev.tcgshop.collection.Titles;
 import dev.tcgshop.entity.NpcIdentity;
 import dev.tcgshop.entity.TcgNpc;
 import net.minecraft.ChatFormatting;
@@ -373,8 +372,6 @@ public class TcgNpcRenderer<T extends Mob & TcgNpc> extends HumanoidMobRenderer<
     /** The line, as the old code built it every frame. */
     static MutableComponent roleLine(String roleKey, @org.jetbrains.annotations.Nullable String title) {
         MutableComponent line = Component.translatable(roleKey).withStyle(ChatFormatting.GRAY);
-        if (title != null && !title.isEmpty()) line = line.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
-                .append(Titles.display(title).copy().withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC));
         return line;
     }
 

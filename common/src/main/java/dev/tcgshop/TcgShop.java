@@ -272,14 +272,12 @@ public class TcgShop {
         dev.tcgshop.events.actor.ActorModule.init();
 
         Platform.INSTANCE.serverReloadListener(ResourceLocation.fromNamespaceAndPath(MOD_ID, "prices"), new PriceService.ReloadListener());
-        Platform.INSTANCE.serverReloadListener(ResourceLocation.fromNamespaceAndPath(MOD_ID, "species"), new dev.tcgshop.collection.Titles.ReloadListener());
         Platform.INSTANCE.serverReloadListener(ResourceLocation.fromNamespaceAndPath(MOD_ID, "ptcg_cards"), new dev.tcgshop.ptcg.PtcgCards.ReloadListener());
         Platform.INSTANCE.serverReloadListener(ResourceLocation.fromNamespaceAndPath(MOD_ID, "events"), new dev.tcgshop.events.EventRegistry());
 
         PlayerEvents.JOIN.register(player -> {
             syncPrices(player);
             player.server.execute(() -> {
-                dev.tcgshop.collection.Titles.broadcast(player.server);
                 dev.tcgshop.shop.ShopServer.syncZones(player);
                 dev.tcgshop.onboarding.Onboarding.onJoin(player);
                 dev.tcgshop.collection.CollectionService.syncOwned(player); // 1.2: "owned / missing" badges right from the start

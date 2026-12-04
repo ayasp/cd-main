@@ -4,7 +4,6 @@ import dev.masterball.api.card.CardInfo;
 import dev.masterball.api.card.Rarity;
 import dev.tcgshop.client.screen.Draw;
 import dev.tcgshop.collection.BinderData;
-import dev.tcgshop.collection.Titles;
 import dev.tcgshop.network.BinderActionPayload;
 import dev.tcgshop.pricing.PriceService;
 import org.lwjgl.glfw.GLFW;
@@ -954,7 +953,7 @@ public class GeneralBinderScreen extends Screen {
         for (String opt : options) {
             if (ry > y + h - 18) break;
             boolean sel = opt.equals(ClientCollection.title);
-            Component label = opt.isEmpty() ? Component.translatable("tcgshop.binder.no_title") : Titles.display(opt);
+            Component label = opt.isEmpty() ? Component.translatable("tcgshop.binder.no_title") : Component.literal(opt);
             Ui.chip(ctx, x + 8, ry, w - 16, 15, label, sel, Ui.in(mouseX, mouseY, x + 8, ry, w - 16, 15), 0xFFB983FF, 0);
             areas.add(new Area(x + 8, ry, w - 16, 15, () -> ClientCollection.action(BinderActionPayload.TITLE_SET, opt, 0)));
             ry += 17;

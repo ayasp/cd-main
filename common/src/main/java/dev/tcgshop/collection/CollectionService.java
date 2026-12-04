@@ -695,7 +695,7 @@ public final class CollectionService {
         List<Long> stats = List.of(pd.totalObtained, (long) pd.packsOpened, (long) pd.packsRuined, (long) pd.godPacks, (long) pd.credited.size(),
                 dev.tcgshop.EconomyConfig.INSTANCE.setCompleteMoney,
                 (long) (dev.tcgshop.advancement.CardAdvancements.masterBall() == null ? 0 : dev.tcgshop.EconomyConfig.INSTANCE.setCompleteMasterBalls));
-        List<String> titles = Titles.available(pd);
+        List<String> titles = List.of(); // 1.5: titles removed
         String title = pd.title == null ? "" : pd.title;
         boolean hasGeneral = d != null;
         Map<String, Integer> counts = d == null ? Map.of() : d.counts;

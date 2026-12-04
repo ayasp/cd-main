@@ -340,7 +340,6 @@ public final class SealedCases implements EmpireSystem {
         }
         CardAdvancements.creditPull(p, cards, prices); // 1.3.5: noted as pulled BEFORE filing, so the set reward check sees them
         if (!CollectionService.store(p, copies)) for (ItemStack st : copies) p.getInventory().placeItemBackInInventory(st);
-        dev.tcgshop.collection.Titles.creditPulls(p, col, cards);
         CollectionService.dirty(p);
         return cards;
     }

@@ -2,7 +2,6 @@ package dev.tcgshop.mixin.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.tcgshop.client.binder.ClientCollection;
-import dev.tcgshop.collection.Titles;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -36,7 +35,7 @@ public abstract class PlayerEntityRendererMixin {
         boolean hasTitle = key != null && !key.isEmpty();
         if (!hasTitle && noble == null) return;
         tcgshop$drawing = true;
-        if (hasTitle) ((PlayerEntityRendererInvoker) this).tcgshop$renderLabel(player, Titles.display(key).copy().withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC),
+        if (hasTitle) ((PlayerEntityRendererInvoker) this).tcgshop$renderLabel(player, Component.literal(key).copy().withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC),
                 matrices, consumers, light, tickDelta);
         if (noble != null) {
             matrices.pushPose();
@@ -60,7 +59,7 @@ public abstract class PlayerEntityRendererMixin {
         matrices.pushPose();
         matrices.translate(0, 0.25f, 0);
         if (hasTitle) {
-            ((PlayerEntityRendererInvoker) this).tcgshop$renderLabel(player, Titles.display(key).copy().withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC),
+            ((PlayerEntityRendererInvoker) this).tcgshop$renderLabel(player, Component.literal(key).copy().withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC),
                     matrices, consumers, light, tickDelta);
             matrices.translate(0, 0.25f, 0);
         }

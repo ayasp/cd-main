@@ -8,7 +8,6 @@ import dev.tcgshop.client.binder.Catalog;
 import dev.tcgshop.client.binder.ClientCollection;
 import dev.tcgshop.client.binder.StylePainter;
 import dev.tcgshop.client.binder.Ui;
-import dev.tcgshop.collection.Titles;
 import dev.tcgshop.item.TcgItems;
 import dev.tcgshop.network.BinderActionPayload;
 import dev.tcgshop.network.StaffPayload;
@@ -2380,7 +2379,7 @@ public class PhoneScreen extends Screen {
             int x = sx + 12 + (i % cols) * (cw + gap), y = y0 + (i / cols) * 20;
             if (y > sy + sh - 26) break;
             boolean sel = opt.equals(ClientCollection.title);
-            Component label = opt.isEmpty() ? Component.translatable("tcgshop.binder.no_title") : Titles.display(opt);
+            Component label = opt.isEmpty() ? Component.translatable("tcgshop.binder.no_title") : Component.literal(opt);
             Ui.chip(ctx, x, y, cw, 16, label, sel, Ui.in(mouseX, mouseY, x, y, cw, 16), 0xFFB983FF, 0);
             areas.add(new Area(x, y, cw, 16, () -> ClientCollection.action(BinderActionPayload.TITLE_SET, opt, 0)));
         }

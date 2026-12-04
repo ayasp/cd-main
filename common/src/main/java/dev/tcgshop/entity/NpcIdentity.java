@@ -1,6 +1,5 @@
 package dev.tcgshop.entity;
 
-import dev.tcgshop.collection.Titles;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -444,12 +443,6 @@ public final class NpcIdentity {
 
     /** With probability `chance`, a "species|tier" title of a Pokémon that has cards; otherwise "". */
     public static String randomTitle(RandomSource r, float chance) {
-        if (r.nextFloat() >= chance) return "";
-        List<String> species = new ArrayList<>(Titles.allSpecies());
-        if (species.isEmpty()) return "";
-        String sp = species.get(r.nextInt(species.size()));
-        float f = r.nextFloat();
-        Titles.Tier t = f < 0.5f ? Titles.Tier.FAN : f < 0.8f ? Titles.Tier.ENTHUSIAST : f < 0.95f ? Titles.Tier.OBSESSED : Titles.Tier.DEMENTED;
-        return sp + "|" + t.key;
+        return ""; // 1.5: titles are removed; NPCs have names only
     }
 }

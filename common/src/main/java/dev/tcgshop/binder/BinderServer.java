@@ -10,7 +10,6 @@ import dev.tcgshop.collection.BinderSlots;
 import dev.tcgshop.collection.BinderTag;
 import dev.tcgshop.collection.CardCollection;
 import dev.tcgshop.collection.CollectionService;
-import dev.tcgshop.collection.Titles;
 import dev.tcgshop.item.TcgItems;
 import dev.tcgshop.network.BinderActionPayload;
 import dev.tcgshop.network.OpenBinderPayload;
@@ -105,10 +104,6 @@ public final class BinderServer {
                 }
             }
             case BinderActionPayload.STORE_HELD -> QuickStore.storeHeld(player, p.amount(), p.arg()); // 1.3.5 (F1)
-            case BinderActionPayload.TITLE_SET -> {
-                Titles.select(player, p.arg());
-                CollectionService.sync(player);
-            }
             case BinderActionPayload.PERSONAL_PLACE, BinderActionPayload.PERSONAL_REMOVE,
                  BinderActionPayload.PERSONAL_ADD_PAGE, BinderActionPayload.PERSONAL_STYLE,
                  BinderActionPayload.PERSONAL_REMOVE_MANY, BinderActionPayload.PERSONAL_MOVE,

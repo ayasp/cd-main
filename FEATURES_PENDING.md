@@ -209,3 +209,12 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
 - Status: (1) stolen-card checks REMOVED from all call sites (done). Left: the unused stolen-card methods in
   `entity/CollectorTheft` (refuseHot, isHot, isStolen, sayHot) and the lang key `tcgshop.collector_theft.hot` /
   `.tooltip`: delete with step (2). Next: (2) collector hunt removal and the new fine, (3) titles.
+
+
+## M. Status 2026-12-04: step 3 (titles) DONE in code
+- `collection/Titles` deleted; every call site replaced or removed (player label, NPC role line, binder, phone,
+  pack opening credits, set completion, NPC names are name only).
+- Left for a cleanup pass (dead, no titles are produced any more): the titles tab in GeneralBinderScreen and the
+  titles list in PhoneScreen, `ClientCollection.titles/playerTitles/title`, `TitlesPayload` and the `titles`/`title`
+  fields of CollectionSyncPayload / CollectionDeltaPayload, `BinderActionPayload.TITLE_SET`, and the comments that
+  still mention Titles (PhoneItem, PhoneScreen, PhoneTier).

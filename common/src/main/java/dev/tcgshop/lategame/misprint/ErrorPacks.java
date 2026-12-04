@@ -122,7 +122,6 @@ public final class ErrorPacks implements EmpireSystem {
         CardAdvancements.creditPull(p, cards, prices); // 1.3.5: noted as pulled BEFORE filing, so the set reward check sees them
         boolean toBinder = CollectionService.hasCardStorage(p) && CollectionService.store(p, copies);
         if (!toBinder) for (ItemStack cst : copies) p.getInventory().placeItemBackInInventory(cst);
-        dev.tcgshop.collection.Titles.creditPulls(p, col, cards);
         CollectionService.dirty(p);
         // show
         p.sendSystemMessage(Component.translatable(toBinder ? "tcgshop.errorpacks.opened_binder" : "tcgshop.errorpacks.opened_inv", CardsKit.setName(set))
