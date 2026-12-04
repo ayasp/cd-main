@@ -1,0 +1,19 @@
+{
+  "_comment": "#105 shop comparison: if you are the top-rated one (or rep >= 60 when playing solo), good reputation",
+  "category": "neutral",
+  "tier": "rare",
+  "template": "contest",
+  "duration": 600,
+  "effects": [
+    {
+      "type": "reward",
+      "rank": "rep",
+      "rankMinRep": 60,
+      "charity": 3,
+      "money": [
+        1000,
+        2500
+      ]
+    }
+  ]
+}

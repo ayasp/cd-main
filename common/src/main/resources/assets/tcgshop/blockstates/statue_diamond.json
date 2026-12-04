@@ -1,0 +1,34 @@
+{
+ "variants": {
+  "facing=north,legacy=false": {
+   "model": "tcgshop:block/statue/diamond_c0"
+  },
+  "facing=north,legacy=true": {
+   "model": "tcgshop:block/statue_diamond_legacy"
+  },
+  "facing=east,legacy=false": {
+   "model": "tcgshop:block/statue/diamond_c0",
+   "y": 90
+  },
+  "facing=east,legacy=true": {
+   "model": "tcgshop:block/statue_diamond_legacy",
+   "y": 90
+  },
+  "facing=south,legacy=false": {
+   "model": "tcgshop:block/statue/diamond_c0",
+   "y": 180
+  },
+  "facing=south,legacy=true": {
+   "model": "tcgshop:block/statue_diamond_legacy",
+   "y": 180
+  },
+  "facing=west,legacy=false": {
+   "model": "tcgshop:block/statue/diamond_c0",
+   "y": 270
+  },
+  "facing=west,legacy=true": {
+   "model": "tcgshop:block/statue_diamond_legacy",
+   "y": 270
+  }
+ }
+}

@@ -1,0 +1,13 @@
+{
+  "_comment": "#83 (+111, +112) off-catalog vendor: the black-market merchant appears (trades a Pokémon for a pack)",
+  "category": "neutral",
+  "tier": "rare",
+  "template": "vendor",
+  "duration": 600,
+  "effects": [
+    {
+      "type": "supplier",
+      "spawn": "black_market"
+    }
+  ]
+}

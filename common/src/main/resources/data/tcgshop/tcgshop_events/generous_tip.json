@@ -1,0 +1,13 @@
+{
+  "_comment": "#42 generous tip on the next sale (capped per owner)",
+  "category": "positive",
+  "tier": "common",
+  "template": "tip",
+  "duration": "day",
+  "effects": [
+    {
+      "type": "reward",
+      "tip": 0.1
+    }
+  ]
+}

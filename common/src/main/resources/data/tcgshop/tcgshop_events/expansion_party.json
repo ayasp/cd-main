@@ -1,0 +1,29 @@
+{
+  "_comment": "#104 expansion celebration (more likely after #84): more people and more demand for the newest set",
+  "category": "positive",
+  "tier": "rare",
+  "template": "expansion",
+  "duration": "day",
+  "effects": [
+    {
+      "type": "modifier",
+      "spawnMult": 1.2,
+      "buy": [
+        {
+          "filter": "newest_set",
+          "mult": 1.3
+        }
+      ]
+    }
+  ],
+  "review": {
+    "tag": "fun_event",
+    "chance": 0.25,
+    "mood": 1
+  },
+  "notify": {
+    "lines": "expansion",
+    "count": 6,
+    "chance": 0.35
+  }
+}
