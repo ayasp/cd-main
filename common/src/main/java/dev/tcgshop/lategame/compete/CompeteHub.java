@@ -13,7 +13,6 @@ import dev.tcgshop.lategame.convention.Conventions;
 import dev.tcgshop.lategame.gangwar.GangWars;
 import dev.tcgshop.lategame.league.OfficialLeagues;
 import dev.tcgshop.lategame.peak.ShopPeak;
-import dev.tcgshop.lategame.rivalry.DonRivalry;
 import dev.tcgshop.lategame.sponsor.SponsoredPvp;
 import dev.tcgshop.lategame.worlds.WorldChampionship;
 import dev.tcgshop.phone.PhoneApps;
@@ -88,7 +87,7 @@ public final class CompeteHub {
     /** Customer arrival multiplier of a shop: convention, celebrity visit, price war (Don Cobbledome) and your ad blitz. */
     public static double arrivalMult(ServerLevel world, ShopZones.Zone z) {
         MinecraftServer s = world.getServer();
-        double m = DonRivalry.arrivalMult(s, z);
+        double m = 1; // 1.5: the rivalry with Don Cobbledome is removed
         CompeteState.ZoneCompete zc = CompeteState.get(s).peek(z.id);
         if (zc == null) return m;
         return m * Conventions.arrivalMult(s, zc) * Celebrities.arrivalMult(s, zc);
@@ -115,7 +114,6 @@ public final class CompeteHub {
         sum += put(factors, "sponsor", SponsoredPvp.repBonus(s, z.owner));
         sum += put(factors, "arena", CobbledomeArena.repBonus(s, z.owner));
         sum += put(factors, "worlds", WorldChampionship.repBonus(s, z.owner));
-        sum += put(factors, "rivalry", DonRivalry.repBonus(s, z.owner));
         CompeteState.ZoneCompete zc = CompeteState.get(s).peek(z.id);
         if (zc != null) sum += put(factors, "celebrity", Celebrities.repBonus(s, zc));
         return sum;
@@ -272,7 +270,6 @@ public final class CompeteHub {
                 () -> OfficialLeagues.process(s),
                 () -> SponsoredPvp.process(s),
                 () -> WorldChampionship.process(s),
-                () -> DonRivalry.process(s),
                 () -> GangWars.process(s),
         };
         for (Runnable r : steps) {

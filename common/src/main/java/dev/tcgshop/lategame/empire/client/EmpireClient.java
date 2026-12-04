@@ -71,7 +71,6 @@ public final class EmpireClient {
         registerPanel("arena", dev.tcgshop.lategame.arena.client.ArenaPanel::new);
         registerPanel("worlds", dev.tcgshop.lategame.worlds.client.WorldsPanel::new);
         registerPanel("celebrities", dev.tcgshop.lategame.celebrity.client.CelebritiesPanel::new);
-        registerPanel("rivalry", dev.tcgshop.lategame.rivalry.client.RivalryPanel::new);
         registerPanel("gangwar", dev.tcgshop.lategame.gangwar.client.GangPanel::new);
         // 1.3 (C6 items 23-28, 65, 66, 68)
         registerPanel("ranch", dev.tcgshop.lategame.ranch.client.RanchPanel::new);

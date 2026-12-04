@@ -133,7 +133,6 @@ public final class LateGame {
         Empire.register(new dev.tcgshop.lategame.arena.CobbledomeArena());
         Empire.register(new dev.tcgshop.lategame.worlds.WorldChampionship());
         Empire.register(new dev.tcgshop.lategame.celebrity.Celebrities());
-        Empire.register(new dev.tcgshop.lategame.rivalry.DonRivalry());
         Empire.register(new dev.tcgshop.lategame.gangwar.GangWars());
         dev.tcgshop.lategame.compete.CompeteHub.register();
         // 1.3 (C6 items 23-28, 65, 66, 68) lifestyle and Cobblemon: the Pokémon ranch, fast travel, the VIP membership,

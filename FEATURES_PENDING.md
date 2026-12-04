@@ -229,3 +229,12 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
   (`KIND_LOAN_OFFER`, MessagesApp offer box), `PhonePayloads` comment, and lang keys `tcgshop.loan.*`,
   `tcgshop.stats.credit`, `tcgshop.casino.loan_blocked`.
 - Next: step 4b (Don Cobbledome rivalry, `lategame/rivalry`).
+
+
+## O. Status 2026-12-04: step 4b (Don Cobbledome rivalry) DONE in code
+- `lategame/rivalry` (DonRivalry and its client panel) deleted; registrations in LateGame and EmpireClient removed.
+- CompeteHub: no rivalry arrivals, reputation factor or processing step (the arrival multiplier starts at 1).
+- CompeteConfig: all rivalry settings and their help texts removed.
+- Left for cleanup: lang keys `tcgshop.rivalry.*`, the rivalry text in CompeteConfig's help (one sentence), the
+  "rivalry" word in the CompeteHub and CompeteState comments.
+- Next: step 5 (seal, delivery drones, staff academy, prestige) and then the Empire (H10) and world generation (H12).

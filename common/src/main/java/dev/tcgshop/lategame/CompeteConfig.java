@@ -140,13 +140,7 @@ public class CompeteConfig {
     public int[] celebRep = {2, 3, 4, 5, 6, 8};
     public int celebAnnounceFrom = 2;
 
-    // ---------------------------------------------------------------- rivalry with Don Cobbledome (item 61)
-    public boolean rivalryEnabled = true;
     /** true = Don Cobbledome starts sabotaging every player who reached the late game (unlocking only opens the war room). */
-    public boolean rivalryAutoStart = true;
-    /** Heat (0-100) added each day, + this per Don Cobbledome piece you bought; chance of a sabotage a day = heat / 100 x rivalrySabotageMax. */
-    public int rivalryHeatDaily = 6, rivalryHeatPerPiece = 2;
-    public double rivalrySabotageMax = 0.5;
     public double priceWarCut = 0.35;
     public int priceWarHours = 24;
     public int stockRaidItems = 6;
@@ -155,15 +149,7 @@ public class CompeteConfig {
     public double poachRetentionRate = 0.0005;
     public int smearRep = 5, smearDays = 2;
     /** Defences [legal team, security contract, loyalty contracts]: price per block = max(base, capital x rate). */
-    public long[] rivalryDefenseBase = {300_000_000L, 500_000_000L, 400_000_000L};
-    public double[] rivalryDefenseRate = {0.002, 0.003, 0.002};
-    public int rivalryDefenseDays = 7, rivalryDefenseMaxDays = 60;
     /** Counterattacks [ad blitz, steal his customers, expose him]: price = max(base, capital x rate) and the heat each removes. */
-    public long[] rivalryAttackBase = {500_000_000L, 300_000_000L, 2_000_000_000L};
-    public double[] rivalryAttackRate = {0.001, 0.0005, 0.003};
-    public int[] rivalryAttackHeat = {20, 15, 50};
-    public double rivalryBlitzBonus = 0.30;
-    public int rivalryBlitzHours = 12, rivalryStealWave = 12, rivalryExposeDays = 3, rivalryExposeRep = 3;
 
     // ---------------------------------------------------------------- gang wars (item 64)
     public boolean gangEnabled = true;
@@ -312,9 +298,6 @@ public class CompeteConfig {
         celebRep = fixI(celebRep, def.celebRep, 0, 30);
         celebAnnounceFrom = i(celebAnnounceFrom, 0, 6);
 
-        rivalryHeatDaily = i(rivalryHeatDaily, 0, 100);
-        rivalryHeatPerPiece = i(rivalryHeatPerPiece, 0, 100);
-        rivalrySabotageMax = d(rivalrySabotageMax, 0.5, 0, 1);
         priceWarCut = d(priceWarCut, 0.35, 0, 0.95);
         priceWarHours = i(priceWarHours, 1, 24 * 7);
         stockRaidItems = i(stockRaidItems, 0, 64);
@@ -324,18 +307,6 @@ public class CompeteConfig {
         poachRetentionRate = d(poachRetentionRate, 0.0005, 0, 1);
         smearRep = i(smearRep, 0, 30);
         smearDays = i(smearDays, 0, 60);
-        rivalryDefenseBase = fixL(rivalryDefenseBase, def.rivalryDefenseBase);
-        rivalryDefenseRate = fixD(rivalryDefenseRate, def.rivalryDefenseRate, 0, 1);
-        rivalryDefenseDays = i(rivalryDefenseDays, 1, 365);
-        rivalryDefenseMaxDays = i(rivalryDefenseMaxDays, rivalryDefenseDays, 3650);
-        rivalryAttackBase = fixL(rivalryAttackBase, def.rivalryAttackBase);
-        rivalryAttackRate = fixD(rivalryAttackRate, def.rivalryAttackRate, 0, 1);
-        rivalryAttackHeat = fixI(rivalryAttackHeat, def.rivalryAttackHeat, 0, 100);
-        rivalryBlitzBonus = d(rivalryBlitzBonus, 0.30, 0, 10);
-        rivalryBlitzHours = i(rivalryBlitzHours, 1, 24 * 7);
-        rivalryStealWave = i(rivalryStealWave, 0, 128);
-        rivalryExposeDays = i(rivalryExposeDays, 0, 60);
-        rivalryExposeRep = i(rivalryExposeRep, 0, 30);
 
         gangStartStrength = i(gangStartStrength, 1, 100);
         gangRebuildStrength = i(gangRebuildStrength, 1, 100);
@@ -464,13 +435,6 @@ public class CompeteConfig {
         h.put("celebWhales", "Weight of whales among arriving customers x this during the visit.");
         h.put("celebRep", "Reputation of that shop during the visit.");
         h.put("celebAnnounceFrom", "Celebrities from this one up (0-5, 6 = never) are announced to the whole server.");
-        h.put("rivalryEnabled", "false = the rivalry is hidden from the Empire app and Don Cobbledome stops sabotaging.");
-        h.put("rivalryAutoStart", "true = Don Cobbledome starts sabotaging every player who reached the late game; unlocking the system opens the war room (defences and "
-                + "counterattacks). Players who have not unlocked it get a price war instead of a poaching (the retention bonus is paid in the war room). "
-                + "false = only players who unlocked it are sabotaged. It ends for good once you buy his title (last piece of the buyout).");
-        h.put("rivalryHeatDaily", "Heat (0-100) added every day, + rivalryHeatPerPiece per Don Cobbledome piece you own.");
-        h.put("rivalryHeatPerPiece", "See rivalryHeatDaily.");
-        h.put("rivalrySabotageMax", "Chance of one sabotage a day = heat / 100 x this. Sabotages: price war, buying your stock, poaching an employee, smear campaign.");
         h.put("priceWarCut", "Price war: customer arrivals at one of your shops x (1 - this) for priceWarHours in-game hours (blocked by the legal team).");
         h.put("priceWarHours", "See priceWarCut.");
         h.put("stockRaidItems", "Buying your stock: his buyers take up to this many of the priciest items on the displays of one of your loaded shops and pay stockRaidPay "
@@ -482,21 +446,6 @@ public class CompeteConfig {
         h.put("poachRetentionRate", "See poachHours.");
         h.put("smearRep", "Smear campaign: - this reputation in all your shops for smearDays days (blocked by the legal team).");
         h.put("smearDays", "See smearRep.");
-        h.put("rivalryDefenseBase", "Defences [legal team, security contract, loyalty contracts], bought rivalryDefenseDays days at a time (up to rivalryDefenseMaxDays ahead): "
-                + "price = max(base, your Ranking capital x rivalryDefenseRate).");
-        h.put("rivalryDefenseRate", "See rivalryDefenseBase.");
-        h.put("rivalryDefenseDays", "See rivalryDefenseBase.");
-        h.put("rivalryDefenseMaxDays", "See rivalryDefenseBase.");
-        h.put("rivalryAttackBase", "Counterattacks [ad blitz (arrivals + rivalryBlitzBonus in all your shops for rivalryBlitzHours), steal his customers (rivalryStealWave "
-                + "customers walk into the chosen shop), expose him (no sabotage for rivalryExposeDays days and + rivalryExposeRep reputation meanwhile)]: "
-                + "price = max(base, capital x rivalryAttackRate); each removes rivalryAttackHeat heat.");
-        h.put("rivalryAttackRate", "See rivalryAttackBase.");
-        h.put("rivalryAttackHeat", "See rivalryAttackBase.");
-        h.put("rivalryBlitzBonus", "See rivalryAttackBase.");
-        h.put("rivalryBlitzHours", "See rivalryAttackBase.");
-        h.put("rivalryStealWave", "See rivalryAttackBase.");
-        h.put("rivalryExposeDays", "See rivalryAttackBase.");
-        h.put("rivalryExposeRep", "See rivalryAttackBase.");
         h.put("gangEnabled", "false = gang wars are hidden from the Empire app and the gang stops changing your thief arrivals.");
         h.put("gangStartStrength", "Strength (0-100) of the thieves' gang that targets your shops when you unlock gang wars, and of a new gang after one is dismantled (gangRebuildStrength).");
         h.put("gangRebuildStrength", "See gangStartStrength.");
