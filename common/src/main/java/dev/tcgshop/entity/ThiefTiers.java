@@ -230,4 +230,17 @@ public final class ThiefTiers {
         }
         if (killer != null && killer != owner) dev.tcgshop.advancement.CardAdvancements.grant(killer, heist ? "stop_heist" : "stop_robbery");
     }
+
+    /**
+     * 盗難犯が品物を手に取れる成功率（客が盗難犯になったあとの判定）。
+     *
+     * 通常の品物は thiefTakeSuccessChance。thiefHighValueCd 以上の高額品は、その倍率(thiefHighValueMult)をかける。
+     * 上限は100%。ガードと感知器は、この成功率には影響しない（客が盗難犯になる確率の方で効く）。
+     */
+    public static double takeSuccessChance(long priceCd) {
+        EconomyConfig c = EconomyConfig.INSTANCE;
+        double p = Math.max(0, Math.min(1, c.thiefTakeSuccessChance));
+        if (priceCd >= c.thiefHighValueCd) p *= Math.max(0, c.thiefHighValueMult);
+        return Math.max(0, Math.min(1, p));
+    }
 }

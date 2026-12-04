@@ -29,7 +29,7 @@ import net.minecraft.sounds.SoundSource;
  *       shop's stock value), at most insuranceMaxDays ahead). While insured, every thief that escapes pays
  *       insuranceCover of what it took into the shop's claims till, collected here.</li>
  * </ul>
- * The effects are read by ShopPeak (ShopLife.thiefWeight, CustomerEntity.steal / tryDetain / escapeWithLoot).
+ * The effects are read by ShopPeak (ShopLife.thiefChance, CustomerEntity.steal / tryDetain / escapeWithLoot).
  */
 public final class ProSecurity implements EmpireSystem {
     public static final String ID = "prosecurity";

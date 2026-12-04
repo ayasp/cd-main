@@ -20,7 +20,7 @@ import java.util.Locale;
  *       two grades, Hard the worse (a restoration still never ends below the cracked grade). 0 = one roll.</li>
  *   <li>{@link #patience}: customers' haggling patience (merchantPatience) when they buy from or sell to you.</li>
  *   <li>{@link #tolerance}: how far above market customers still buy (markupFalloffLowRep / HighRep width).</li>
- *   <li>{@link #thieves}: thief spawn weight among arriving customers (ShopLife.thiefWeight).</li>
+ *   <li>{@link #thieves}: thief spawn weight among arriving customers (ShopLife.thiefChance).</li>
  * </ul>
  * Card, pack and box market prices are not scaled (they come from the market data), nor their minimum prices
  * (minPackPrice, minBoxPrice, minCardPrice), so buy/sell rates keep their anti-arbitrage gaps. The server's mode reaches clients with the economy sync (EconomyConfig.toJson).

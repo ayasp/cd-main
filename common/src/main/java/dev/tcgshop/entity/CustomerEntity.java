@@ -1401,6 +1401,16 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
     private void steal(ServerLevel world, ShopZones.Zone z, ShopDisplayBlockEntity be) {
         int tier = thiefTier();
         boolean armed = ThiefTiers.armed(tier);
+        // 機能: 盗難犯が品物を手に取れるかを判定する（成功率は ThiefTiers.takeSuccessChance）。
+        // 失敗したら何も取らずに店を離れる。武装犯（強盗・強盗団）は対象外で、必ず奪う。
+        // ガードと感知器は、この判定には影響しない。
+        if (!armed) {
+            long priceHere = ShopServer.priceOf(be.getItem(targetSlot), 1.0);
+            if (random.nextDouble() >= ThiefTiers.takeSuccessChance(priceHere)) {
+                state = State.LEAVE;
+                return;
+            }
+        }
         loot = be.removeItem(targetSlot, 1);
         if (loot.isEmpty()) { state = State.ENTER; return; }
         haul.clear();

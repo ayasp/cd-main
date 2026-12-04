@@ -307,8 +307,21 @@ public class EconomyConfig {
     public int raiseAnswerDays = 2;
     /** Hard cap of what one customer can tip, after every multiplier (at most 50,000). */
     public long maxTipPerCustomer = 50_000;
-    /** How much the reputation moves the thief chance: at 0 reputation thieves are (1 + this) times as likely, at 100 (1 - this) times. 0 = off. */
-    public double theftRepInfluence = 0.6;
+    // --- 盗難の確率（ShopLife.thiefChance / ThiefTiers.takeSuccessChance）---
+    // 機能: 客1人が盗難犯になる確率と、盗難犯が品物を手に取る成功率を決める。
+    /** 客1人が盗難犯になる基本確率（0.01 = 1%）。評判の加算の前に足される。 */
+    public double thiefBaseChance = 0.01;
+    /** 評判による加算（客1人ごと）。評判 0〜25 / 26〜50 / 51〜75 / 76〜100 の順。 */
+    public double thiefRepAdd1 = 0.03, thiefRepAdd2 = 0.015, thiefRepAdd3 = 0.01, thiefRepAdd4 = 0.005;
+    /** ガードを1人雇うごとに引かれる確率 / 感知器を1つ置くごとに引かれる確率。成功率には影響しない。 */
+    public double thiefGuardReduce = 0.01, thiefDetectorReduce = 0.005;
+    /** 盗難犯が通常の品物を手に取れる成功率（0.5 = 50%）。ガードと感知器は影響しない。 */
+    public double thiefTakeSuccessChance = 0.5;
+    /** 高額品の基準（CobbleDollars。1 CD = 1円の方式では円）。この価格以上の品物は成功率に倍率がかかる。 */
+    public long thiefHighValueCd = 30_000;
+    /** 高額品の成功率の倍率（結果は上限100%）。 */
+    public double thiefHighValueMult = 2.0;
+
 
     // --- 1.1 customers update (entity/CustomerEntity haggling and charm, shop/MarkupTolerance, shop/DecorScore, luxury statues,
     // ScalperEntity shop visits; new keys: older files get these defaults) ---
@@ -436,7 +449,11 @@ public class EconomyConfig {
         _help.put("sealedBoxPrices", "1.3.5: fixed market price in CobbleDollars of a set's sealed booster box, by set id (sridge = Skyridge, aquapolis = Aquapolis, baseset = Base Set; default 12,671,937 each). It ignores the daily market trend and the data price; customers pay it at market, the Wholesaler / phone sell it times wholesalerBuyFactor / phoneBuyFactor, and sealed cases are priced from it. Remove a set (or set 0) to price its box from the data again.");
         _help.put("sealedPackPriceAs", "1.3.5: set id -> set id whose single booster pack price (and daily trend) it copies, so those packs always cost the same (default: none). One hop only. Ignored for sets with a fixed box price while sealedPackFromBox is true.");
         _help.put("sealedPackFromBox", "1.3.5: true (default) = a set listed in sealedBoxPrices sells its single packs at exactly box price / 36 (Skyridge, Aquapolis and Base Set: 351,998 each), with no daily trend, so opening a box and selling its 36 packs never makes a profit. false = those packs are priced from the data (or sealedPackPriceAs) again.");
-        _help.put("theftRepInfluence", "1.1: the lower the reputation, the more thieves: at reputation 0 thieves are (1 + this) times as likely, at 50 unchanged, at 100 (1 - this) times. Guards, detectors and detection upgrades still lower it. 0 = off.");
+        _help.put("thiefBaseChance/thiefRepAdd1-4/thiefGuardReduce/thiefDetectorReduce",
+                "盗難犯になる確率（客1人ごと）。計算: 基本(thiefBaseChance) + 評判の加算(thiefRepAdd1: 評判0〜25, thiefRepAdd2: 26〜50, thiefRepAdd3: 51〜75, thiefRepAdd4: 76〜100) - ガード1人ごと(thiefGuardReduce) - 感知器1つごと(thiefDetectorReduce)。0〜100%に収める。減った分はほかの客の種類に比例して配分される。");
+        _help.put("thiefTakeSuccessChance/thiefHighValueCd/thiefHighValueMult",
+                "盗難犯が品物を手に取る成功率。通常の品物は thiefTakeSuccessChance。thiefHighValueCd 以上の高額品は、その倍率(thiefHighValueMult)をかけ、上限100%。ガードと感知器は影響しない。失敗すると何も取らずに店を離れる。");
+
         _help.put("markupFalloff*/haggleMarkupRepMin", "1.1: customers refuse prices above market (after the reputation premium) fast: the buy chance is multiplied by exp(-over / width), width from markupFalloffLowRep (reputation 0) to markupFalloffHighRep (100). Hagglers keep haggleMarkupRepMin of their above-market ceiling at reputation 0 (all of it at 100).");
         _help.put("charm*", "1.1: when a customer's first offer is already good for you, haggling makes them leave; instead you can tell a joke, give a compliment, tell a story or make small talk (charmChance* base success, + up to charmCharismaBonus at charisma 20, plus or minus by personality). Success raises the tip (or lowers a seller's price); charmMaxPerDeal attempts per deal (+1 from charisma 10), each option once.");
         _help.put("decorDifficulty", "1.1: how much decor the shop's decoration liking needs (Manager Goggles bar, decor tooltips). 1 = default, 2 = twice as much.");
@@ -632,7 +649,18 @@ public class EconomyConfig {
             if (!from.equals(to)) links.put(from, to);
         }
         sealedPackPriceAs = links;
-        theftRepInfluence = clamp(theftRepInfluence, 0, 0.9);
+        // 盗難の確率（範囲外の値は範囲内に直す）
+        thiefBaseChance = clamp(thiefBaseChance, 0, 1);
+        thiefRepAdd1 = clamp(thiefRepAdd1, 0, 1);
+        thiefRepAdd2 = clamp(thiefRepAdd2, 0, 1);
+        thiefRepAdd3 = clamp(thiefRepAdd3, 0, 1);
+        thiefRepAdd4 = clamp(thiefRepAdd4, 0, 1);
+        thiefGuardReduce = clamp(thiefGuardReduce, 0, 1);
+        thiefDetectorReduce = clamp(thiefDetectorReduce, 0, 1);
+        thiefTakeSuccessChance = clamp(thiefTakeSuccessChance, 0, 1);
+        thiefHighValueCd = Math.max(0, thiefHighValueCd);
+        thiefHighValueMult = clamp(thiefHighValueMult, 0, 10);
+
         markupFalloffLowRep = clamp(markupFalloffLowRep, 0.005, 2);
         markupFalloffHighRep = clamp(markupFalloffHighRep, markupFalloffLowRep, 5);
         haggleMarkupRepMin = clamp(haggleMarkupRepMin, 0, 1);

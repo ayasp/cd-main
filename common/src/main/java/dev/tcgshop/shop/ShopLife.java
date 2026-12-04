@@ -933,56 +933,59 @@ public final class ShopLife {
     }
 
     /**
-     * Type of the arriving customer: weight table (0.9: no longer has the previous version's offset, in which the
-     * picky one came out 16% instead of 15%). Events multiply each weight (Mods.typeWeight).
+     * 客1人が盗難犯になる確率（客1人ごとに独立して判定）。
+     *
+     * 計算: 基本(thiefBaseChance) + 評判の加算 - ガード1人ごと(thiefGuardReduce) - 感知器1つごと(thiefDetectorReduce)。
+     * 評判の加算は 0〜25 / 26〜50 / 51〜75 / 76〜100 で段階が変わる。0 未満は 0。
+     * その後、難易度・店の強化・対戦イベントの補正・店の段階による上乗せをかける（既存の補正をそのまま使う）。
+     * ここで減った分は、rollType で他の客の種類に比例して配分される。
      */
+    public static double thiefChance(net.minecraft.server.MinecraftServer server, ShopZones.Zone z) {
+        EconomyConfig c = dev.tcgshop.EconomyConfig.INSTANCE;
+        int rep = Math.max(0, Math.min(100, z.reputation));
+        double add = rep <= 25 ? c.thiefRepAdd1 : rep <= 50 ? c.thiefRepAdd2 : rep <= 75 ? c.thiefRepAdd3 : c.thiefRepAdd4;
+        int guards = z.guard ? Math.max(1, z.guardCount()) : 0;
+        double p = c.thiefBaseChance + add - c.thiefGuardReduce * guards - c.thiefDetectorReduce * z.detectors;
+        p = Math.max(0, p);
+        p *= dev.tcgshop.lategame.difficulty.Difficulty.active().thieves;   // 難易度
+        p *= dev.tcgshop.lategame.peak.ShopPeak.thiefMult(server, z);       // 店の強化（ex警官、監視カメラ）
+        p *= dev.tcgshop.lategame.compete.CompeteHub.thiefMult(server, z);  // 対戦イベントの補正
+        return Math.max(0, Math.min(1, p + TierDifficulty.thiefWeightAdd(z))); // 店の段階による上乗せ
+    }
+
+// 変更点: 盗難犯は thiefChance で独立判定する。外れた場合は、残りの客を従来の重みで比例配分する。
+// 機能: 1人の客が、どの種類（盗難犯、常連、ほか）として来るかを決める。
+
     private static CustomerEntity.Type rollType(ServerLevel world, ShopZones.Zone z) {
-        if (dev.tcgshop.lategame.life.LifeHub.whalesOnly(world.getServer(), z)) return CustomerEntity.Type.WHALE; // 1.3 (C6): a shop on your private island
+        if (dev.tcgshop.lategame.life.LifeHub.whalesOnly(world.getServer(), z)) return CustomerEntity.Type.WHALE; // 島の店は大口の客だけ
         dev.tcgshop.events.Mods em = dev.tcgshop.events.EventManager.mods(z);
-        double whale = (0.02 + effectiveRep(z) / 2500.0) * dev.tcgshop.lategame.peak.ShopPeak.whaleMult(world.getServer(), z) // 2% .. 6%; 1.3 (C4a): campaign, VIP lounge
-                * dev.tcgshop.lategame.compete.CompeteHub.whaleMult(world.getServer(), z); // 1.3 (C5): celebrity visit
-        double thief = thiefWeight(world.getServer(), z);
-        CustomerEntity.Type[] types = {CustomerEntity.Type.WHALE, CustomerEntity.Type.THIEF, CustomerEntity.Type.SELLER, CustomerEntity.Type.TRADER,
+
+        // 盗難犯: 客1人ごとの独立判定（thiefChance。イベントによる重みもかける）
+        double thief = Math.min(1, thiefChance(world.getServer(), z) * em.typeWeight(CustomerEntity.Type.THIEF));
+        if (world.random.nextDouble() < thief) return CustomerEntity.Type.THIEF;
+
+        // 盗難犯以外: 従来の重みで比例配分する
+        double whale = (0.02 + effectiveRep(z) / 2500.0) * dev.tcgshop.lategame.peak.ShopPeak.whaleMult(world.getServer(), z)
+                * dev.tcgshop.lategame.compete.CompeteHub.whaleMult(world.getServer(), z);
+        CustomerEntity.Type[] types = {CustomerEntity.Type.WHALE, CustomerEntity.Type.SELLER, CustomerEntity.Type.TRADER,
                 CustomerEntity.Type.HAGGLER, CustomerEntity.Type.PICKY, CustomerEntity.Type.REGULAR};
-        double[] base = {whale, thief, 0.10, 0.07, 0.09, 0.15, 0};
+        double[] base = {whale, 0.10, 0.07, 0.09, 0.15, 0};
         double rest = 1;
-        for (int i = 0; i < 6; i++) rest -= base[i];
-        base[6] = Math.max(0.05, rest);
+        for (int i = 0; i < 5; i++) rest -= base[i];
+        base[5] = Math.max(0.05, rest);
         double sum = 0;
         double[] w = new double[types.length];
         for (int i = 0; i < types.length; i++)
-            sum += (w[i] = base[i] * em.typeWeight(types[i]) * dev.tcgshop.lategame.life.LifeHub.typeWeight(world.getServer(), z, types[i])); // 1.3 (C6): shop mascot
+            sum += (w[i] = base[i] * em.typeWeight(types[i]) * dev.tcgshop.lategame.life.LifeHub.typeWeight(world.getServer(), z, types[i]));
         double r = world.random.nextDouble() * sum;
         for (int i = 0; i < types.length; i++) if ((r -= w[i]) < 0) return types[i];
         return CustomerEntity.Type.REGULAR;
     }
 
-    /**
-     * Spawn weight of a thief among arriving customers (before events). 1.0 beta 3: a guard with upgraded detection scares
-     * a few more thieves away (never below 2 %). 1.1: every extra guard scares one more point away, and the reputation
-     * scales it (EconomyConfig.theftRepInfluence): a shop with a bad name attracts many more thieves, a famous one fewer.
-     */
-    public static double thiefWeight(net.minecraft.server.MinecraftServer server, ShopZones.Zone z) {
-        int det = z.guard && server != null ? GuardUpgrades.level(server, z.id, GuardUpgrades.Stat.DETECTION) : 0;
-        int extra = Math.max(0, z.guardCount() - 1);
-        double floor = det > 0 || extra > 0 ? 0.02 : 0.03;
-        double thief = Math.max(floor, 0.1 - (z.guard ? 0.03 : 0) - extra * 0.01 - z.detectors * 0.01 - det * 0.005);
-        double infl = Math.max(0, Math.min(0.9, dev.tcgshop.EconomyConfig.INSTANCE.theftRepInfluence));
-        int rep = Math.max(0, Math.min(100, z.reputation));
-        thief *= 1 + infl * (50 - rep) / 50.0;
-        thief = Math.max(0.01, thief);
-        thief *= dev.tcgshop.lategame.difficulty.Difficulty.active().thieves; // 1.3 (C1) difficulty: Easy fewer thieves, Hard more
-        thief *= dev.tcgshop.lategame.peak.ShopPeak.thiefMult(server, z); // 1.3 (C4a): ex-cop guard, security cameras
-        thief *= dev.tcgshop.lategame.compete.CompeteHub.thiefMult(server, z); // 1.3 (C5): the thieves' gang of gang wars
-        return thief + TierDifficulty.thiefWeightAdd(z); // 1.1: higher tiers attract a few more thieves (up to +4 points at Netherite)
-    }
+// 機能: 盗難の目安（ゴーグルの盗難リスク表示など）を、実際の判定と同じ式にそろえる。
 
-    /** 1.1: share (0-1) of arriving customers who are thieves, before events (the goggles' theft risk bar). */
     public static double theftChance(net.minecraft.server.MinecraftServer server, ShopZones.Zone z) {
-        double whale = 0.02 + Math.max(0, Math.min(100, z.reputation)) / 2500.0;
-        double thief = thiefWeight(server, z);
-        double rest = Math.max(0.05, 1 - (whale + thief + 0.10 + 0.07 + 0.09 + 0.15));
-        return thief / (whale + thief + 0.10 + 0.07 + 0.09 + 0.15 + rest);
+        return thiefChance(server, z);
     }
 
     /** A walkable point on the zone's edge, at the shop's floor height. */
