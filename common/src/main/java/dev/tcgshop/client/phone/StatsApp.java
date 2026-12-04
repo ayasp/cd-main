@@ -53,7 +53,7 @@ public final class StatsApp {
         // ---------------------------------------------------------------- tiles
         int lw = Mth.clamp(Math.round(w * 0.46f), 180, 290), gap = 5, tw = (lw - gap) / 2, th = 32;
         long cash = s.getLong("cash"), profit = s.getLong("revenue") - s.getLong("costs");
-        int rep = s.getInt("rep"), repAvg = s.getInt("repAvg"), credit = s.getInt("credit");
+        int rep = s.getInt("rep"), repAvg = s.getInt("repAvg");
         int shops = s.getInt("shops");
         Object[][] tiles = {
                 {Component.translatable("tcgshop.stats.cash", shops), PriceService.format(cash), Ui.GOLD},
@@ -65,22 +65,11 @@ public final class StatsApp {
                 {Component.translatable("tcgshop.stats.tips_today"), PriceService.format(s.getLong("tipsToday")), 0xFF6BC5FF},
                 {Component.translatable("tcgshop.stats.tips_best"), PriceService.format(s.getLong("tipsBest")), 0xFF6BC5FF},
                 {Component.translatable("tcgshop.stats.charisma"), String.valueOf(s.getInt("charisma")), 0xFFE07BD8},
-                {Component.translatable("tcgshop.stats.credit"), credit + " · " + Component.translatable(LoansApp.scoreKey(credit)).getString(), LoansApp.scoreColor(credit)},
                 {Component.translatable("tcgshop.stats.missions"), s.contains("missions") ? s.getInt("missions") + "/" + s.getInt("missionsTotal") : "—", 0xFFB983FF}};
         for (int i = 0; i < tiles.length; i++) {
             int tx = x + (i % 2) * (tw + gap), ty = y + (i / 2) * (th + gap);
             if (ty + th > y + h) break;
             tile(ctx, tr, tx, ty, tw, th, (Component) tiles[i][0], (String) tiles[i][1], (int) tiles[i][2]);
-        }
-        if (s.contains("loanOwed")) {
-            int ly = y + ((tiles.length + 1) / 2) * (th + gap);
-            if (ly + 14 <= y + h) {
-                long due = s.getLong("loanDue");
-                boolean late = s.getLong("day") > due;
-                Ui.rounded(ctx, x, ly, lw, 14, 4, late ? 0x88701818 : 0x66503A10);
-                Ui.text(ctx, Component.translatable(late ? "tcgshop.stats.loan_late" : "tcgshop.stats.loan", PriceService.format(s.getLong("loanOwed")), due + 1),
-                        x, ly + 2, lw, 10, late ? 0xFFFFB0B0 : 0xFFFFE9A8, false);
-            }
         }
         // ---------------------------------------------------------------- pros and cons
         int px = x + lw + 8, pw = w - lw - 8;

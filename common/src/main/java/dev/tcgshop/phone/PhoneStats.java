@@ -98,7 +98,6 @@ public final class PhoneStats {
         long tipsToday = TipLedger.today(server, owner, day);
         int charisma = dev.tcgshop.shop.Charisma.level(server, owner);
         int score = 0; // 1.5: loans are removed
-        Object loan = null;
 
         CompoundTag d = new CompoundTag();
         d.putString("k", "stats");
@@ -119,11 +118,6 @@ public final class PhoneStats {
         d.putLong("tipsBest", tips.best);
         d.putLong("tipsToday", tipsToday);
         d.putInt("charisma", charisma);
-        d.putInt("credit", score);
-        if (loan != null) {
-            d.putLong("loanOwed", loan.owed);
-            d.putLong("loanDue", loan.due);
-        }
         if (best != null && best.missions >= 0) {
             d.putInt("missions", ShopMissions.completedCount(best));
             d.putInt("missionsTotal", ShopMissions.total());
@@ -173,12 +167,6 @@ public final class PhoneStats {
         if (tipsToday > 0) pros.add(item("tcgshop.stats.pro.tips_today", 4, null, PriceService.format(tipsToday)));
         else if (tips.total > 0) pros.add(item("tcgshop.stats.pro.tips_total", 2, null, PriceService.format(tips.total), String.valueOf(tips.count)));
         if (charisma >= 5) pros.add(item("tcgshop.stats.pro.charisma", 3, null, String.valueOf(charisma)));
-        if (loan != null) {
-            boolean late = day > loan.due;
-            cons.add(item(late ? "tcgshop.stats.con.loan_late" : "tcgshop.stats.con.loan", late ? 14 : 9, null,
-                    PriceService.format(loan.owed), String.valueOf(loan.due + 1), String.valueOf(Math.max(0, day - loan.due))));
-        }
-        if (credit != null && credit.repaid > 0 && score >= 70) pros.add(item("tcgshop.stats.pro.credit", 3, null, String.valueOf(score)));
         else if (score < 35) cons.add(item("tcgshop.stats.con.credit", 5, null, String.valueOf(score)));
         d.put("pros", write(pros));
         d.put("cons", write(cons));
