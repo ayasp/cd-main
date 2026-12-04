@@ -238,3 +238,12 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
 - Left for cleanup: lang keys `tcgshop.rivalry.*`, the rivalry text in CompeteConfig's help (one sentence), the
   "rivalry" word in the CompeteHub and CompeteState comments.
 - Next: step 5 (seal, delivery drones, staff academy, prestige) and then the Empire (H10) and world generation (H12).
+
+
+## P. Status 2026-12-04: step 5 in progress
+- DONE: delivery drones (H6): `lategame/delivery` (PokeDelivery, DeliveryPanel), `lategame/staff/Drones`,
+  `DroneEntity`, `DroneRenderer`, `DronesPanel`, the DRONE entity and its attributes, and their registrations.
+  Left for cleanup: `StaffConfig` drone settings (`dronePrice`, `maxDrones`, `droneOrderSeconds`), the lang keys
+  for drones and delivery, and `SalesHistory.CLERK_DRONE`.
+- TODO: staff academy (H7: `lategame/staff/Academy`), the seal system (H5: `lategame/mastersets` and the seal part of
+  `lategame/ultimate`), prestige (H9: `lategame/prestige`).

@@ -32,7 +32,6 @@ public final class LifeHub {
         dev.tcgshop.lategame.travel.FastTravel.register();
         dev.tcgshop.lategame.invest.Investments.register();
         Foundations.register();
-        dev.tcgshop.lategame.delivery.PokeDelivery.register();
         PrivateIsland.register();
         ServerEvents.TICK_END.register(s -> {
             if (s.getTickCount() % 200 == 61) process(s);

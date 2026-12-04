@@ -51,7 +51,6 @@ public final class StaffHub {
             server = null;
             GeneralManager.clear();
             NightShift.clear();
-            Drones.clear();
         });
         ServerEvents.TICK_END.register(StaffHub::tick);
     }
@@ -59,14 +58,12 @@ public final class StaffHub {
     private static void tick(MinecraftServer s) {
         int t = s.getTickCount();
         try {
-            if (t % 20 == 7) Drones.tick(s);
             if (t % 100 == 41) {
                 Academy.finishCourses(s);
                 NightShift.nightfall(s);
                 ensureNpcs(s);
             }
             if (t % (c().managerRoundSeconds * 20) == 13) GeneralManager.rounds(s);
-            if (t % (c().droneOrderSeconds * 20) == 29) Drones.orders(s);
         } catch (Exception e) {
             TcgShop.LOGGER.error("[staff] late-game staff tick failed", e);
         }

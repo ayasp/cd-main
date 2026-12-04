@@ -62,7 +62,6 @@ public final class EmpireClient {
         registerPanel("happiness", dev.tcgshop.lategame.staff.client.HappinessPanel::new);
         registerPanel("gmanager", dev.tcgshop.lategame.staff.client.ManagerPanel::new);
         registerPanel("nightshift", dev.tcgshop.lategame.staff.client.NightShiftPanel::new);
-        registerPanel("drones", dev.tcgshop.lategame.staff.client.DronesPanel::new);
         registerPanel("cardexpert", dev.tcgshop.lategame.staff.client.ExpertPanel::new);
         // 1.3 (C5 items 19-22, 58, 60, 61, 64)
         registerPanel("conventions", dev.tcgshop.lategame.convention.client.ConventionsPanel::new);
@@ -80,7 +79,6 @@ public final class EmpireClient {
         registerPanel("charity", dev.tcgshop.lategame.charity.client.CharityPanel::new);
         registerPanel("highroller", dev.tcgshop.lategame.highroller.client.HighRollerPanel::new);
         registerPanel("mascots", dev.tcgshop.lategame.mascot.client.MascotPanel::new);
-        registerPanel("delivery", dev.tcgshop.lategame.delivery.client.DeliveryPanel::new);
         registerPanel("island", dev.tcgshop.lategame.island.client.IslandPanel::new);
         // 1.3 (C7) theme park licence (the park itself is managed in its own phone app)
         registerPanel("themepark", dev.tcgshop.lategame.park.client.ParkEmpirePanel::new);

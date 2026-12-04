@@ -12,6 +12,5 @@ public final class StaffClient {
 
     public static void init() {
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.LATE_STAFF, dev.tcgshop.client.render.TcgNpcRenderer::new);
-        ClientPlatform.INSTANCE.entityRenderer(TcgEntities.DRONE, DroneRenderer::new);
     }
 }

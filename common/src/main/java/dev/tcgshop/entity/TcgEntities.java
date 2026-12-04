@@ -81,10 +81,6 @@ public final class TcgEntities {
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "late_staff"),
             EntityType.Builder.of(dev.tcgshop.lategame.staff.LateStaffEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
                     .build("late_staff"));
-    public static final EntityType<dev.tcgshop.lategame.staff.DroneEntity> DRONE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "delivery_drone"),
-            EntityType.Builder.<dev.tcgshop.lategame.staff.DroneEntity>of(dev.tcgshop.lategame.staff.DroneEntity::new, MobCategory.MISC).sized(0.8f, 0.4f)
-                    .clientTrackingRange(8).updateInterval(1).fireImmune().noSave().build("delivery_drone"));
     // 1.3 (C7): the theme park's tourists, ride operators, mechanics and mascots (lategame.park.ParkNpcEntity; never saved)
     public static final EntityType<dev.tcgshop.lategame.park.ParkNpcEntity> PARK_NPC = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "park_npc"),

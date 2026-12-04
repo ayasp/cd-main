@@ -121,7 +121,6 @@ public final class LateGame {
         Empire.register(new dev.tcgshop.lategame.staff.Happiness());
         Empire.register(new dev.tcgshop.lategame.staff.GeneralManager());
         Empire.register(new dev.tcgshop.lategame.staff.NightShift());
-        Empire.register(new dev.tcgshop.lategame.staff.Drones());
         Empire.register(new dev.tcgshop.lategame.staff.CardExpert());
         dev.tcgshop.lategame.staff.StaffHub.register();
         // 1.3 (C5 items 19-22, 58, 60, 61, 64) events and competition: TCG conventions, official leagues, sponsored PvP, the
@@ -145,7 +144,6 @@ public final class LateGame {
         Empire.register(new dev.tcgshop.lategame.charity.Foundations());
         Empire.register(new dev.tcgshop.lategame.highroller.HighRoller());
         Empire.register(new dev.tcgshop.lategame.mascot.Mascots());
-        Empire.register(new dev.tcgshop.lategame.delivery.PokeDelivery());
         Empire.register(new dev.tcgshop.lategame.island.PrivateIsland());
         dev.tcgshop.lategame.life.LifeHub.register();
         // 1.3 (C7 item 67) the theme park: the building licence is this Empire system; the park has its own phone app
