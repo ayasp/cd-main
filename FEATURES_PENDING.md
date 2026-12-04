@@ -186,3 +186,20 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
 - Vanilla advancement progress and its toasts are removed (mixins and the rich toast). DONE in code.
 - Titles: still to remove (see H11). Titles are not part of the new message rule.
 - Open question: is `missionReward` one amount for all missions, or a different amount per mission? Default: one amount.
+
+
+## L. Decisions 2026-12-04 (patch 1)
+
+- **Stolen cards (盗品) are removed as a mechanic.** A stolen card is an ordinary card: it can be sold, stored in
+  binders, traded and used like any other card. Remove `CollectorTheft.refuseHot`, `isHot`, `isStolen`, `sayHot`,
+  the "hot" checks in `CollectionService`, `BinderServer`, `QuickStore`, `TradeManager`, `ShopDisplayBlock(Entity)`,
+  `CardSales`, `TraderScreen`, `CardsKit`, `OwnedCards`, `TcgShopClient` (tooltip), `TraderEntity`.
+- **Collector theft (H2)**: the thief can still steal. The collector does not fight back and does not hunt
+  (`CollectorHunt` removed, including `TraderEntity.HuntGoal`, the digging, the elytra and `huntEdits`).
+  Fine = shop reputation x 1,000円, paid by the thief.
+- **Titles (H11)**: removed. NPC names are name only (no species title). Affected: `collection/Titles`,
+  `PlayerEntityRendererMixin` (player title label), `TcgNpcRenderer`, `GeneralBinderScreen` (titles list),
+  `PhoneScreen`, `BinderServer`, `CollectionService`, `NpcIdentity`, `TcgShop` (species reload and broadcast),
+  `PackOpener`, `SealedCases`, `ErrorPacks` (`creditPulls` calls), `ClientCollection.playerTitles`, lang keys.
+- Status: decided, NOT implemented yet. Next: implement in this order: (1) stolen-card removal (the `refuseHot` /
+  `isHot` checks, then `CollectorTheft` itself), (2) collector hunt removal and the new fine, (3) titles.
