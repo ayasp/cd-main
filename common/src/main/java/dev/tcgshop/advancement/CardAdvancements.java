@@ -142,7 +142,7 @@ public final class CardAdvancements {
                 String s = d.slots().get(i);
                 if (s.isEmpty() || s.startsWith("wish:") || !c.pulled.contains(s)) continue;
                 ItemStack sp = d.special(i);
-                if (sp != null && (dev.tcgshop.grading.Grading.isGradedOrDamaged(sp) || dev.tcgshop.lategame.staff.Counterfeits.is(sp))) continue;
+                if (sp != null && dev.tcgshop.grading.Grading.isGradedOrDamaged(sp)) continue;
                 have.merge(s, 1, Integer::sum);
             }
         }
@@ -182,8 +182,8 @@ public final class CardAdvancements {
     public static Map<String, Integer> rewardCounts(dev.tcgshop.collection.BinderData binder, Set<String> pulled) {
         Map<String, Integer> have = new HashMap<>(binder.counts);
         for (dev.tcgshop.collection.BinderData.Special s : binder.specials)
-            if (s.count > 0 && !s.stack.isEmpty() && !dev.tcgshop.grading.Grading.isGradedOrDamaged(s.stack)
-                    && !dev.tcgshop.lategame.staff.Counterfeits.is(s.stack)) have.merge(CardInfo.id(s.stack).toString(), s.count, Integer::sum);
+            if (s.count > 0 && !s.stack.isEmpty() && !dev.tcgshop.grading.Grading.isGradedOrDamaged(s.stack))
+                have.merge(CardInfo.id(s.stack).toString(), s.count, Integer::sum);
         have.keySet().retainAll(pulled);
         return have;
     }

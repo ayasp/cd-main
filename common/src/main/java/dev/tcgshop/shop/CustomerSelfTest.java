@@ -6,8 +6,6 @@ import dev.tcgshop.entity.NpcIdentity;
 import dev.tcgshop.entity.NpcLines;
 import dev.tcgshop.entity.ScalperEntity;
 import dev.tcgshop.entity.TcgEntities;
-import dev.tcgshop.luxury.LuxuryBlocks;
-import dev.tcgshop.luxury.StatueTier;
 import dev.tcgshop.network.DealAnswerPayload;
 import dev.tcgshop.network.DealOpenPayload;
 import java.io.InputStream;
@@ -63,9 +61,9 @@ public final class CustomerSelfTest {
             w.setBlockAndUpdate(origin.offset(2, 1, 2), TcgBlocks.PEDESTAL.defaultBlockState());
             w.setBlockAndUpdate(origin.offset(0, 5, 0), TcgBlocks.PEDESTAL.defaultBlockState()); // decor high up (above the old y band)
             ShopLife.preview(w, z);
-            int pct = DecorScore.zonePct(z), statue = DecorScore.zoneStatue(z);
-            double expectPts = DecorScore.points(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(LuxuryBlocks.BLOCKS.get(StatueTier.GOLD)))
-                    + 3 * DecorScore.points(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(TcgBlocks.POSTER)) + 2 * DecorScore.points(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(TcgBlocks.PEDESTAL));
+            int pct = DecorScore.zonePct(z);
+            double expectPts = 3 * DecorScore.points(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(TcgBlocks.POSTER))
+                    + 2 * DecorScore.points(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(TcgBlocks.PEDESTAL));
             int gotPts10 = z.factors.getOrDefault("m_decor_pts", 0);
             int pedestalCopies = z.decorCopies.getOrDefault(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(TcgBlocks.PEDESTAL), 0);
             room(w, origin, false);
@@ -77,9 +75,9 @@ public final class CustomerSelfTest {
                         w.setBlockAndUpdate(origin.offset(dx, 1, dz), ((dx + dz) & 1) == 0 ? TcgBlocks.PEDESTAL.defaultBlockState() : TcgBlocks.SHOWCASE.defaultBlockState());
             w.setBlockAndUpdate(origin.offset(0, 2, 2), TcgBlocks.CASH_REGISTER.defaultBlockState());
             double furnished = ShopLife.wallScore(w, origin.above(), 6);
-            TcgShop.LOGGER.info("[selftest] customers: walls with windows and a hole {} / no walls {} / displays only {}; roof spot {} inside {} outside {} upper floor {} eaves {} beyond {}; decoration {}% ({} pts x10, expected {}; pedestals {}) (statue tier {})",
+            TcgShop.LOGGER.info("[selftest] customers: walls with windows and a hole {} / no walls {} / displays only {}; roof spot {} inside {} outside {} upper floor {} eaves {} beyond {}; decoration {}% ({} pts x10, expected {}; pedestals {})",
                     String.format("%.2f", walled), String.format("%.2f", open), String.format("%.2f", furnished), onRoof, inside, outside,
-                    upperFloor, eaves, beyond, pct, gotPts10, Math.round(expectPts * 10), pedestalCopies, statue);
+                    upperFloor, eaves, beyond, pct, gotPts10, Math.round(expectPts * 10), pedestalCopies);
             if (furnished > 0.15) throw new IllegalStateException("displays and counters with no walls counted as walls: " + furnished);
             if (upperFloor || !eaves || beyond) throw new IllegalStateException("roof overhang / upper floor: upper=" + upperFloor + " eaves=" + eaves + " beyond=" + beyond);
             if (gotPts10 != Math.round(expectPts * 10) || pedestalCopies != 2)
@@ -87,7 +85,6 @@ public final class CustomerSelfTest {
             if (walled < 0.9) throw new IllegalStateException("a wall with windows and a hole should still count: " + walled);
             if (open > 0.1) throw new IllegalStateException("an open floor counted as walled: " + open);
             if (!onRoof || inside || outside) throw new IllegalStateException("shop roof detection: roof=" + onRoof + " inside=" + inside + " outside=" + outside);
-            if (statue != StatueTier.GOLD.index()) throw new IllegalStateException("the recompute did not see the gold statue: " + statue);
             if (pct <= 0 || pct >= 60) throw new IllegalStateException("decoration liking out of range for a little decor: " + pct);
             // 1.2: a multi-block Noir display (4x3 grand gallery, 12 part blocks) counts once, as its tooltip promises
             ShopDisplayBlock gallery = BlackShelves.BLOCKS.get(BlackShelves.BLOCKS.size() - 1);

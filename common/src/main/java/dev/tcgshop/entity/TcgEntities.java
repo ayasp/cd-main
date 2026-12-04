@@ -109,9 +109,8 @@ public final class TcgEntities {
         Platform.INSTANCE.entityAttributes(WANDERING_DUELIST, WanderingDuelistEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(ENGINEER, EngineerEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(JANITOR, JanitorEntity.createAttributes()); // 1.2
-        Platform.INSTANCE.entityAttributes(LATE_STAFF, dev.tcgshop.lategame.staff.LateStaffEntity.createAttributes()); // 1.3 (C4b)
-        Platform.INSTANCE.entityAttributes(PARK_NPC, dev.tcgshop.lategame.park.ParkNpcEntity.createAttributes()); // 1.3 (C7)
         ServerEvents.LEVEL_TICK_END.register(EngineerEntity::spawner); // 1.1: CREATive Engineer visits (Create installed only)
+
         // Furniture seller: visits players who have a shop (phase 10500 of every half day)
         ServerEvents.LEVEL_TICK_END.register(FurnitureSellerEntity::spawner);
         ServerEvents.LEVEL_TICK_END.register(TcgEntities::wholesalerSpawner);

@@ -106,10 +106,6 @@ public final class PhoneAppsClient {
         stats = null;
         tourney = null;
         tourneyCards = null;
-        dev.tcgshop.lategame.empire.client.EmpireClient.reset(); // 1.3
-        dev.tcgshop.lategame.park.client.ParkClient.reset(); // 1.3 (C7)
-        dev.tcgshop.lategame.LateGame.resetClient();
-        dev.tcgshop.lategame.nobility.client.NobleClient.reset(); // 1.3 (C2): badge lines above names
         joinNoticeShown = false;
         lastStatsRequest = 0;
     }
@@ -169,11 +165,6 @@ public final class PhoneAppsClient {
             case "sales_history" -> SalesHistoryPanel.accept(d); // 1.3.5 (F4): Shop app > History page
             case "tourney" -> tourney = d; // 1.2: Tournaments app
             case "tourney_cards" -> tourneyCards = d;
-            case "empire" -> dev.tcgshop.lategame.empire.client.EmpireClient.accept(d); // 1.3: Empire app (late game)
-            case "emp_sys" -> dev.tcgshop.lategame.empire.client.EmpireClient.acceptSystem(d); // 1.4.0 (O): one open system refreshed
-            case "park" -> dev.tcgshop.lategame.park.client.ParkClient.accept(d); // 1.3 (C7): Park app (theme park)
-            case "lategame" -> dev.tcgshop.lategame.LateGame.acceptInfo(d); // 1.3: server values for the hall / size tooltips
-            case "nobles" -> dev.tcgshop.lategame.nobility.client.NobleClient.accept(d); // 1.3 (C2): noble titles / prestige / milestone badges
             case "notice" -> {
                 PhoneNotices.Kind kind = switch (d.getString("kind")) {
                     case "success" -> PhoneNotices.Kind.SUCCESS;

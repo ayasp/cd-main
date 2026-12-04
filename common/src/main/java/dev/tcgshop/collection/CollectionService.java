@@ -204,7 +204,7 @@ public final class CollectionService {
             if (!CardInfo.isCard(st)) { player.getInventory().placeItemBackInInventory(st.copy()); continue; } // never lose a non-card
             // 1.0 beta 3: a card stolen from a collector who is still hunting for it stays in the inventory
             file(d, pd, st, newVariants);
-            if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st) && !dev.tcgshop.lategame.staff.Counterfeits.is(st)) pd.totalObtained += st.getCount();
+            if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)) pd.totalObtained += st.getCount();
         }
         if (!newVariants.isEmpty()) CardAdvancements.credit(player, pd, d, newVariants);
         else CardAdvancements.rewardCompletedSets(player, pd, d); // 1.1: set completion reward as soon as the last card is filed
@@ -221,8 +221,8 @@ public final class CollectionService {
         if (BinderData.isSpecial(st)) {
             d.addSpecial(st, st.getCount());
             // 1.3: a counterfeit is filed (its own entry) but never credits the card for collection / advancements / sets
-            if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st) && !dev.tcgshop.lategame.staff.Counterfeits.is(st)
-                    && !pd.credited.contains(id) && !creditLater.contains(id)) creditLater.add(id);
+if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)
+        && !pd.credited.contains(id) && !creditLater.contains(id)) creditLater.add(id);
             return;
         }
         if (d.count(id) == 0 && !pd.credited.contains(id)) d.fresh.add(id);
@@ -415,7 +415,7 @@ public final class CollectionService {
             for (Map.Entry<String, Integer> e : b.counts.entrySet()) if (e.getValue() > 0) out.merge(e.getKey(), e.getValue(), Integer::sum);
             for (BinderData.Special s : b.specials)
                 if (s.count > 0 && !s.stack.isEmpty() && CardInfo.isCard(s.stack)
-                        && !(genuineOnly && dev.tcgshop.lategame.staff.Counterfeits.is(s.stack))) out.merge(CardInfo.id(s.stack).toString(), s.count, Integer::sum);
+                        if (s.count > 0 && !s.stack.isEmpty() && CardInfo.isCard(s.stack)) out.merge(CardInfo.id(s.stack).toString(), s.count, Integer::sum);
         }
         ItemStack pb = dev.tcgshop.binder.PersonalBinders.owned(player, null);
         if (!pb.isEmpty()) {
@@ -431,7 +431,7 @@ public final class CollectionService {
                     continue;
                 }
                 ItemStack card = special;
-                if (!card.isEmpty() && CardInfo.isCard(card) && !(genuineOnly && dev.tcgshop.lategame.staff.Counterfeits.is(card)))
+                if (!card.isEmpty() && CardInfo.isCard(card)) out.merge(CardInfo.id(card).toString(), 1, Integer::sum);
                     out.merge(CardInfo.id(card).toString(), 1, Integer::sum);
             }
         }

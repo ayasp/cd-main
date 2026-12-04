@@ -1,11 +1,8 @@
 package dev.tcgshop.client.screen;
 
-import dev.masterball.api.platform.Platform;
 import dev.masterball.api.platform.ClientPlatform;
 import dev.tcgshop.client.binder.Ui;
 import dev.tcgshop.compat.CobbleFurniesCompat;
-import dev.tcgshop.luxury.LuxuryShop;
-import dev.tcgshop.luxury.StatueTier;
 import dev.tcgshop.network.FurniturePayloads;
 import dev.tcgshop.pricing.PriceService;
 import dev.tcgshop.shop.FurnitureShop;
@@ -40,13 +37,7 @@ import java.util.Map;
  * The catalog and prices are sent by the server (FurniturePayloads.Open); purchases/sales are validated there.
  */
 public class FurnitureApp {
-    /** excl = Exclusives item (statue, lux != null, or the Mansion Key): fixed price, one at a time. */
-    private record Entry(ResourceLocation id, ItemStack stack, String cat, long buy, long sell, String name, @Nullable StatueTier lux, boolean excl) {}
-
-    /** Color of the Mansion Key tile (gold). */
-    private static final int MANSION_COLOR = 0xFFC640;
-    /** 1.3 (C1): Customer's Hall tile and tooltip color (marble gold). */
-    private static final int HALL_COLOR = 0xE8C25A;
+    private record Entry(ResourceLocation id, ItemStack stack, String cat, long buy, long sell, String name) {}
 
     /** Panel currently waiting for / showing data (the last one created or that requested the catalog). */
     @Nullable private static FurnitureApp active;
@@ -86,53 +77,18 @@ public class FurnitureApp {
     private static double now() { return System.nanoTime() / 1e9; }
 
     /**
-     * Does the server sell luxury statues? It sends this on join and after /tcgshop reload (FurniturePayloads.Open with
-     * source SOURCE_LUXURY_SYNC); the client's local config is never consulted.
-     */
-    private static boolean serverLuxury;
-
-    /**
-     * Is there anything to sell on the phone? CobbleFurnies / Pokéblocks or the server's luxury statues (if not, there's no
-     * app). The Wholesaler doesn't sell statues: its Furniture tab only checks CobbleFurniesCompat.available().
+     * Is there anything to sell on the phone? CobbleFurnies / Pokéblocks or the mod's own decor.
+     * The Wholesaler doesn't sell statues: its Furniture tab only checks CobbleFurniesCompat.available().
      */
     public static boolean available() {
         return true; // 1.1: the mod's own decor (CleanBlocks.CATALOG) is always on sale
     }
 
-    /** Statue info as reported by the server (tooltip prices included). */
-    private static void acceptLuxurySync(FurniturePayloads.Open p) {
-        for (StatueTier t : StatueTier.values()) t.clientPrice = -1;
-        dev.tcgshop.luxury.house.MansionKeyItem.clientPrice = -1;
-        boolean any = false;
-        for (int i = 0; i < p.ids().size(); i++) {
-            ResourceLocation lid = ResourceLocation.tryParse(p.ids().get(i));
-            if (LuxuryShop.isMansionKey(lid)) {
-                dev.tcgshop.luxury.house.MansionKeyItem.clientPrice = p.buy().get(i);
-                any = true;
-                continue;
-            }
-            StatueTier t = LuxuryShop.tierOf(lid);
-            if (t == null) continue;
-            t.clientPrice = p.buy().get(i);
-            any = true;
-        }
-        serverLuxury = any;
-    }
-
-    /** Forgets the server info (on disconnect). */
-    public static void resetServerInfo() {
-        serverLuxury = false;
-        for (StatueTier t : StatueTier.values()) t.clientPrice = -1;
-        dev.tcgshop.luxury.house.MansionKeyItem.clientPrice = -1;
-    }
-
-    /** Does the received catalog include luxury statues? (Furniture Seller's Exclusives button) */
     public boolean hasLuxury() {
-        for (Entry e : entries) if (e.excl) return true;
         return false;
     }
 
-    /** Jumps to a category (e.g. "luxury" from the Seller's Exclusives button). */
+    /** Jumps to a category. */
     public void showCategory(String cat) {
         if (selling) setSelling(false);
         category = cat;
@@ -157,10 +113,7 @@ public class FurnitureApp {
 
     /** Client receiver (register in TcgShopClient): fills the open panel or opens the Seller's screen. */
     public static void receive(FurniturePayloads.Open p) {
-        if (p.source() == FurniturePayloads.SOURCE_LUXURY_SYNC) {
-            acceptLuxurySync(p);
-            return;
-        }
+        if (p.source() == FurniturePayloads.SOURCE_LUXURY_SYNC) return;
         Minecraft mc = Minecraft.getInstance();
         FurnitureApp a = active;
         if (a != null && a.source == p.source() && mc.screen == a.host) {
@@ -192,12 +145,8 @@ public class FurnitureApp {
             if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) continue;
             ItemStack st = new ItemStack(BuiltInRegistries.ITEM.get(id));
             if (st.isEmpty()) continue;
-            StatueTier lux = LuxuryShop.tierOf(id);
-            if (lux != null) lux.clientPrice = p.buy().get(i); // for the item tooltip
-            boolean key = LuxuryShop.isMansionKey(id);
-            if (key) dev.tcgshop.luxury.house.MansionKeyItem.clientPrice = p.buy().get(i);
             entries.add(new Entry(id, st, FurnitureShop.category(id), p.buy().get(i), p.sell().get(i),
-                    st.getHoverName().getString().toLowerCase(Locale.ROOT), lux, LuxuryShop.isExclusive(id))); // 1.3: the Customer's Hall too
+                    st.getHoverName().getString().toLowerCase(Locale.ROOT)));
         }
         loaded = true;
         if (selected != null && entries.stream().noneMatch(e -> e.id.equals(selected))) selected = null;
@@ -266,7 +215,6 @@ public class FurnitureApp {
         String q = search.getValue().trim().toLowerCase(Locale.ROOT);
 
         // ---- category rail (with a count based on the mode and the search)
-        // shorter rows if not all categories fit (14 since Exclusives exists); minimum 11 px
         int railW = Mth.clamp(w / 5, 74, 104);
         int rowH = Mth.clamp((h - 11) / FurnitureShop.CATEGORIES.length, 11, 15), textDy = (rowH - 7) / 2;
         int rx = x + 4, ry = y + 4;
@@ -345,18 +293,9 @@ public class FurnitureApp {
             boolean sel = e.id.equals(selected), hov = Ui.in(mouseX, mouseY, tx, ty, TILE_W, TILE_H);
             if (hov) hovered = e;
             Ui.rounded(ctx, tx + 1, ty + 2, TILE_W, TILE_H, 4, 0x40000000);
-            if (e.excl) {
-                // Exclusives: background in the tier color and a slightly pulsing border
-                int c = 0xFF000000 | (e.lux != null ? e.lux.color : LuxuryShop.isHall(e.id) ? HALL_COLOR : MANSION_COLOR);
-                float pulse = 0.55f + 0.25f * (float) Math.sin(now() * 3 + (e.lux != null ? e.lux.ordinal() : 7));
-                Ui.roundedGradient(ctx, tx, ty - (hov ? 1 : 0), TILE_W, TILE_H, 4,
-                        Draw.withAlpha(c, sel ? 0.55f : hov ? 0.42f : 0.30f), sel ? 0xFF2A1A08 : 0xFF14101E);
-                Ui.roundedOutline(ctx, tx, ty - (hov ? 1 : 0), TILE_W, TILE_H, 4, sel ? Ui.GOLD : Draw.withAlpha(c, hov ? 1f : pulse));
-            } else {
-                Ui.roundedGradient(ctx, tx, ty - (hov ? 1 : 0), TILE_W, TILE_H, 4,
-                        sel ? 0xFF5A4028 : hov ? 0xFF33384E : 0xFF232739, sel ? 0xFF3A2816 : 0xFF181B27);
-                Ui.roundedOutline(ctx, tx, ty - (hov ? 1 : 0), TILE_W, TILE_H, 4, sel ? Ui.GOLD : hov ? 0xCCFFFFFF : 0xFF2E3348);
-            }
+            Ui.roundedGradient(ctx, tx, ty - (hov ? 1 : 0), TILE_W, TILE_H, 4,
+                    sel ? 0xFF5A4028 : hov ? 0xFF33384E : 0xFF232739, sel ? 0xFF3A2816 : 0xFF181B27);
+            Ui.roundedOutline(ctx, tx, ty - (hov ? 1 : 0), TILE_W, TILE_H, 4, sel ? Ui.GOLD : hov ? 0xCCFFFFFF : 0xFF2E3348);
             var m = ctx.pose();
             m.pushPose();
             m.translate(tx + TILE_W / 2f, ty + 17 - (hov ? 1 : 0), 0);
@@ -401,34 +340,6 @@ public class FurnitureApp {
             tip.add(hovered.stack.getHoverName());
             tip.add(Component.translatable("tcgshop.furn.cat." + hovered.cat).withStyle(ChatFormatting.DARK_GRAY));
             tip.add(Component.translatable("tcgshop.furn.tip_buy", PriceService.format(hovered.buy)).withStyle(ChatFormatting.GOLD));
-            if (hovered.lux != null) {
-                StatueTier t = hovered.lux;
-                tip.add(Component.translatable("tcgshop.lux.tip_tier", t.index(), StatueTier.values().length).withColor(t.color));
-                tip.add(Component.translatable("tcgshop.lux.flavor." + t.key).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
-                tip.add(t.sizeTip().withStyle(ChatFormatting.GRAY));
-                tip.add(Component.translatable("tcgshop.lux.tip_no_resale").withStyle(ChatFormatting.RED));
-                tooltip(tip);
-                return;
-            }
-            if (hovered.excl && LuxuryShop.isHall(hovered.id)) { // 1.3 (C1) Customer's Hall
-                dev.tcgshop.lategame.hall.HallShape hs = dev.tcgshop.lategame.hall.HallBlocks.shapeOf(hovered.id); // 1.4.0 (H): 10x10 or 11x10
-                if (hs == dev.tcgshop.lategame.hall.HallShape.WIDE) tip.add(Component.translatable("tcgshop.hall.tip.wide").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
-                tip.add(Component.translatable("tcgshop.hall.tip.size", hs.sideX, hs.sideZ,
-                        dev.tcgshop.lategame.hall.HallShape.PILLAR_BLOCKS + 1).withColor(HALL_COLOR));
-                tip.add(Component.translatable("tcgshop.hall.tip.where", dev.tcgshop.lategame.LateGame.hallMax()).withStyle(ChatFormatting.GRAY));
-                tip.add(Component.translatable("tcgshop.hall.tip.effect", Math.round(dev.tcgshop.lategame.LateGame.hallBonus() * 100) + "%",
-                        Math.round(dev.tcgshop.lategame.LateGame.hallShare() * 100) + "%").withStyle(ChatFormatting.AQUA));
-                tip.add(Component.translatable("tcgshop.hall.tip.no_resale").withStyle(ChatFormatting.RED));
-                tooltip(tip);
-                return;
-            }
-            if (hovered.excl) { // Mansion Key
-                tip.add(Component.translatable("tcgshop.mansion.tip_size").withColor(MANSION_COLOR));
-                tip.add(Component.translatable("tcgshop.mansion.flavor").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
-                tip.add(Component.translatable("tcgshop.lux.tip_no_resale").withStyle(ChatFormatting.RED));
-                tooltip(tip);
-                return;
-            }
             tip.add(Component.translatable("tcgshop.furn.tip_sell", PriceService.format(hovered.sell)).withStyle(ChatFormatting.GREEN));
             if (!CobbleFurniesCompat.isPlush(hovered.id))
                 tip.add(Component.translatable("tcgshop.furn.buyback_rule").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
@@ -447,7 +358,7 @@ public class FurnitureApp {
             return;
         }
         int have = owned.getOrDefault(e.stack.getItem(), 0);
-        int maxQty = e.excl ? 1 : selling ? Math.max(1, have) : 64; // statues, one at a time
+        int maxQty = selling ? Math.max(1, have) : 64;
         qty = Mth.clamp(qty, 1, maxQty);
         long unit = selling ? e.sell : e.buy, total = unit * qty;
         ctx.renderItem(e.stack, x + 6, y + (h - 16) / 2);
@@ -586,3 +497,4 @@ public class FurnitureApp {
         return search.isFocused();
     }
 }
+

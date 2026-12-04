@@ -64,10 +64,6 @@ public class PhoneScreen extends Screen {
     private final dev.tcgshop.client.phone.RankingApp rankingApp = new dev.tcgshop.client.phone.RankingApp();
     /** 1.2: Tournaments app (host / join PTCG tournaments against AI duelists and players). */
     private final dev.tcgshop.client.phone.TournamentApp tourneyApp = new dev.tcgshop.client.phone.TournamentApp();
-    /** 1.3: Empire app (late-game hub, dev.tcgshop.lategame.empire). */
-    private final dev.tcgshop.lategame.empire.client.EmpireApp empireApp = new dev.tcgshop.lategame.empire.client.EmpireApp();
-    /** 1.3 (C7): Park app (theme park, dev.tcgshop.lategame.park). */
-    private final dev.tcgshop.lategame.park.client.ParkApp parkApp = new dev.tcgshop.lategame.park.client.ParkApp();
     /** Settings section: "general" or "wallpaper" (1.0). */
     private String settingsTab = "general";
     /** The Market's catalog as the server sent it (for the 1.0 «On sale» strip). */
@@ -168,9 +164,6 @@ public class PhoneScreen extends Screen {
         apps.add(new AppDef("stats", 0xFF7C4DFF, () -> ItemStack.EMPTY));
         apps.add(new AppDef("ranking", 0xFFD4A017, () -> ItemStack.EMPTY)); // 1.1
         apps.add(new AppDef("tourney", 0xFFE0A030, () -> new ItemStack(Items.GOLDEN_SWORD))); // 1.2
-        apps.add(new AppDef("empire", dev.tcgshop.lategame.empire.client.EmpireApp.COLOR, () -> ItemStack.EMPTY)); // 1.3: late game
-        apps.add(new AppDef("park", dev.tcgshop.lategame.park.client.ParkApp.COLOR, // 1.3 (C7): theme park (only the licence offer until it is bought)
-                () -> new ItemStack(dev.tcgshop.lategame.park.ParkBlocks.ITEMS.get(dev.tcgshop.lategame.park.ParkKind.WHEEL))));
         apps.add(new AppDef("titles", 0xFF8E44AD, () -> new ItemStack(Items.NAME_TAG)));
         apps.add(new AppDef("grade", 0xFF1E8FA8, () -> ItemStack.EMPTY));
         apps.add(new AppDef("league", 0xFFC62828, () -> new ItemStack(TcgBlocks.PLAY_TABLE_ITEM)));
@@ -533,9 +526,6 @@ public class PhoneScreen extends Screen {
             int ls = Math.max(8, s / 2);
             dev.tcgshop.client.phone.LockIcon.draw(ctx, x + s / 2 - Math.round(ls * 0.4f), y + s / 2 - ls / 2 - lift, ls,
                     dev.tcgshop.phone.PhoneTier.of(dev.tcgshop.client.phone.PhoneClient.appTier(a.key)).color);
-        } else if (a.key.equals("empire") && !dev.tcgshop.lategame.empire.client.EmpireClient.reached()) { // 1.3: before the late game
-            int lift = hover ? 2 : 0, ls = Math.max(7, s * 2 / 5);
-            dev.tcgshop.client.phone.LockIcon.draw(ctx, x + s - ls + 1, y + s - ls - lift + 1, ls, 0xFF9B6BFF);
         }
     }
 
@@ -1623,7 +1613,6 @@ public class PhoneScreen extends Screen {
                 if (Ui.in(mouseX, mouseY, szx, barY + 4, szw, 15))
                     setTooltipForNextRenderPass(font.split(Component.translatable("tcgshop.size.phone_tip", z.ext().getInt("sz_min"), z.ext().getInt("sz_max")), 220));
                 areas.add(new Area(szx, barY + 4, szw, 15, () -> {
-                    dev.tcgshop.lategame.size.client.ShopSizeScreen scr = dev.tcgshop.lategame.size.client.ShopSizeScreen.of(z, this);
                     if (scr != null && minecraft != null) minecraft.setScreen(scr);
                 }));
             }

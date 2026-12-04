@@ -100,8 +100,6 @@ public class TcgShopClient {
                 case "unique_collector" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.UniqueCollectorScreen(p.data()));
                 case "duelist" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.DuelistStakesScreen(p.data())); // 1.0 Wandering Duelist
                 case "shop_status" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.ShopStatusScreen(p.data()));
-                case "shop_size" -> Minecraft.getInstance().setScreen(new dev.tcgshop.lategame.size.client.ShopSizeScreen(p.data(), null)); // 1.3 (C1)
-                case "bounty_board" -> dev.tcgshop.lategame.bounty.client.BountyBoardScreen.open(p.data()); // 1.3 (C3b)
                 case "register" -> { // 1.1: cash register window (withdraw / deposit)
                     if (p.data().hasUUID("zone"))
                         Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.RegisterScreen(p.data().getUUID("zone"), false, null));
@@ -220,13 +218,10 @@ public class TcgShopClient {
             if (!CardInfo.isCard(stack)) return;
             int grade = dev.tcgshop.grading.Grading.grade(stack);
             if (grade > 0) {
-                Component brand = dev.tcgshop.lategame.labs.LabBrand.tooltip(stack, grade); // 1.3 (C3): slab of a player's own grading lab
-                lines.add(1, brand != null ? brand : dev.tcgshop.grading.Grading.tooltip(grade));
+                lines.add(1, dev.tcgshop.grading.Grading.tooltip(grade));
                 lines.add(2, Component.translatable("tcgshop.grade.cert", String.format(java.util.Locale.ROOT, "%06d",
                         dev.tcgshop.grading.Grading.cert(stack))).withStyle(ChatFormatting.DARK_GRAY));
             }
-            dev.tcgshop.lategame.cards.CardExtras.tooltip(stack, lines); // 1.3 (C3b): error card / premium slab finish
-            dev.tcgshop.lategame.staff.Counterfeits.tooltip(stack, lines); // 1.3 (C4b): counterfeit card
             int cracked = dev.tcgshop.grading.Grading.damagedFrom(stack); // 1.2: slab cracked with the Grade-Breaking Pliers
             if (cracked > 0) {
                 lines.add(Math.min(1, lines.size()), Component.translatable("tcgshop.damaged.tooltip", dev.tcgshop.grading.Grading.format(cracked))

@@ -287,7 +287,7 @@ public final class BinderServer {
                 filed++;
             }
             // 1.3.5: count only what was actually filed (a full binder can be retried endlessly via F1), never counterfeits
-            if (!graded && !dev.tcgshop.lategame.staff.Counterfeits.is(card)) pd.totalObtained += card.getCount() - rest.getCount();
+            if (!graded) pd.totalObtained += card.getCount() - rest.getCount();
             String id = CardInfo.id(card).toString();
             if (!graded && rest.getCount() < card.getCount() && !credit.contains(id)) credit.add(id);
             if (!rest.isEmpty()) {

@@ -54,7 +54,6 @@ public final class ToolItemRenderer implements ClientPlatform.ItemRenderer {
         tool(TcgItems.REPAIR_KIT, "repair_kit", extra);
         tool(TcgItems.GENERAL_BINDER, "general_binder", extra);
         tool(TcgItems.PERSONAL_BINDER, "personal_binder", extra);
-        tool(dev.tcgshop.luxury.LuxuryBlocks.MANSION_KEY, "mansion_key", extra);
         PhoneItemRenderer.register(extra);
         // the inner models have no item/block pointing at them: load and bake them explicitly
         ClientPlatform.INSTANCE.extraModels(extra);

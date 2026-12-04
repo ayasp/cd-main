@@ -1,7 +1,6 @@
 package dev.tcgshop.shop;
 
 import dev.tcgshop.grading.Grading;
-import dev.tcgshop.lategame.park.ParkKind;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 
@@ -11,9 +10,8 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>{@link Grading#format} (table of "0.0" .. "9.9", "10") against String.format for every grade from -5 to 130;</li>
  *   <li>{@link DisplayKind#slotLightRel} (per kind and facing) against the per-frame Vec3 computation it replaced;</li>
- *   <li>{@link ParkKind#byId} (map) against the scan, for every kind, an unknown id and null.</li>
  * </ul>
- * The client-only caches (slab labels, box names, price tags, park quads) rebuild on a generation / model / value change
+ * The client-only caches (slab labels, box names, price tags) rebuild on a generation / model / value change
  * and cannot run on a dedicated server.
  */
 public final class RenderCacheSelfTest {
@@ -38,8 +36,6 @@ public final class RenderCacheSelfTest {
                 }
             }
         }
-        for (ParkKind k : ParkKind.values()) check(ParkKind.byId(k.id) == ParkKind.byIdUncached(k.id), "park kind " + k.id);
-        check(ParkKind.byId("no_such_ride") == null && ParkKind.byId(null) == null, "unknown park kind");
-        return grades + " grades, " + slots + " slot offsets, " + ParkKind.values().length + " park kinds";
+        return grades + " grades, " + slots + " slot offsets";
     }
 }

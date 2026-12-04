@@ -2,8 +2,6 @@ package dev.tcgshop.shop;
 
 import dev.tcgshop.EconomyConfig;
 import dev.tcgshop.compat.CobbleFurniesCompat;
-import dev.tcgshop.luxury.LuxuryShop;
-import dev.tcgshop.luxury.StatueTier;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -58,7 +56,6 @@ public final class DecorScore {
         /** A Pokeblocks pokedoll (ShopLife's plushies count). */
         public final boolean doll;
         public final boolean furnitureBlock, plushBlock, ownDecor;
-        @Nullable public final dev.tcgshop.luxury.StatueBlock statue;
 
         private StateInfo(net.minecraft.world.level.block.state.BlockState s) {
             id = BuiltInRegistries.BLOCK.getKey(s.getBlock());

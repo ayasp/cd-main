@@ -251,28 +251,6 @@ public final class ShopClient {
         for (net.minecraft.world.item.Item it : dev.tcgshop.shop.CleanBlocks.DECOR)
             if (it instanceof net.minecraft.world.item.BlockItem bi) ClientPlatform.INSTANCE.blockRenderType(RenderType.cutout(), bi.getBlock());
         // 1.2 (C5): the statues' glow inlays, flames and orb glow ("shade": false elements) are full-bright on both loaders
-        java.util.List<net.minecraft.world.level.block.Block> statues = new java.util.ArrayList<>(dev.tcgshop.luxury.LuxuryBlocks.BLOCKS.values());
-        statues.addAll(dev.tcgshop.luxury.LuxuryBlocks.PIECES.values());
-        statues.add(dev.tcgshop.luxury.LuxuryBlocks.STATUE_PART);
-        ClientPlatform.INSTANCE.emissiveFaces(statues.toArray(new net.minecraft.world.level.block.Block[0]));
-        // 1.3 (C1) Customer's Hall: lantern glass and gold inlays are full-bright ("shade": false), the lanterns' glass is cut out
-        ClientPlatform.INSTANCE.blockRenderType(RenderType.cutout(), dev.tcgshop.lategame.hall.HallBlocks.BASE, dev.tcgshop.lategame.hall.HallBlocks.PIECE,
-                dev.tcgshop.lategame.hall.HallBlocks.WIDE_BASE, dev.tcgshop.lategame.hall.HallBlocks.WIDE_PIECE); // 1.4.0 (H): the wide hall
-        ClientPlatform.INSTANCE.emissiveFaces(dev.tcgshop.lategame.hall.HallBlocks.BASE, dev.tcgshop.lategame.hall.HallBlocks.PIECE,
-                dev.tcgshop.lategame.hall.HallBlocks.WIDE_BASE, dev.tcgshop.lategame.hall.HallBlocks.WIDE_PIECE);
-        // 1.3 (C2) vending machine: glass window cut out, sign / neon strips / buttons full-bright ("shade": false)
-        ClientPlatform.INSTANCE.blockRenderType(RenderType.cutout(), dev.tcgshop.lategame.vending.VendingBlocks.BLOCK);
-        ClientPlatform.INSTANCE.emissiveFaces(dev.tcgshop.lategame.vending.VendingBlocks.BLOCK);
-        // 1.3 (C3b) Wall of Fame (slabs drawn by its renderer; gold stars full-bright) and Bounty Board (pinned notices cut out)
-        ClientPlatform.INSTANCE.blockEntityRenderer(dev.tcgshop.lategame.cards.CardItems.WALL_OF_FAME_BE, dev.tcgshop.lategame.walloffame.client.WallOfFameRenderer::new);
-        ClientPlatform.INSTANCE.blockRenderType(RenderType.cutout(), dev.tcgshop.lategame.cards.CardItems.WALL_OF_FAME, dev.tcgshop.lategame.cards.CardItems.BOUNTY_BOARD);
-        ClientPlatform.INSTANCE.emissiveFaces(dev.tcgshop.lategame.cards.CardItems.WALL_OF_FAME);
-        dev.tcgshop.lategame.peak.client.PeakClient.init(); // 1.3 (C4a) statues' renderers, luxury cosmetics, VIP sofa
-        dev.masterball.api.platform.ClientPlatform.INSTANCE.blockRenderType(net.minecraft.client.renderer.RenderType.cutout(), // 1.3 (C6) shuttle stop, high-roller table
-                dev.tcgshop.lategame.life.LifeBlocks.SHUTTLE_STOP, dev.tcgshop.lategame.life.LifeBlocks.HIGH_ROLLER_TABLE);
-        dev.masterball.api.platform.ClientPlatform.INSTANCE.emissiveFaces(dev.tcgshop.lategame.life.LifeBlocks.SHUTTLE_STOP);
-        dev.tcgshop.lategame.staff.client.StaffClient.init(); // 1.3 (C4b) general manager / card expert NPCs, delivery drones
-        dev.tcgshop.lategame.park.client.ParkClient.init(); // 1.3 (C7) theme park: booth renderer (animated rides), park NPCs, lamp / booth render types
         // 1.2 Noir shelves: smoked glass (translucent)
         ClientPlatform.INSTANCE.blockRenderType(RenderType.translucent(), dev.tcgshop.shop.BlackShelves.BLOCKS.toArray(new net.minecraft.world.level.block.Block[0]));
         ClientPlatform.INSTANCE.blockRenderType(RenderType.cutout(), TcgBlocks.PACK_SHELF, TcgBlocks.CASH_REGISTER, TcgBlocks.GONDOLA,
