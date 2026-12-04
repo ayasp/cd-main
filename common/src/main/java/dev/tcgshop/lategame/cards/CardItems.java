@@ -5,7 +5,6 @@ import dev.tcgshop.TcgShop;
 import dev.tcgshop.lategame.bounty.BountyBoardBlock;
 import dev.tcgshop.lategame.cases.SealedCaseItem;
 import dev.tcgshop.lategame.misprint.PremiumPackItem;
-import dev.tcgshop.lategame.ultimate.UltimateCrownItem;
 import dev.tcgshop.lategame.walloffame.WallOfFameBlock;
 import dev.tcgshop.lategame.walloffame.WallOfFameBlockEntity;
 import java.util.List;
@@ -57,8 +56,6 @@ public final class CardItems {
             .component(dev.tcgshop.shop.TcgBlocks.BOX_SET, "mew151")));
     public static final PremiumPackItem PREMIUM_PACK = item("premium_pack", new PremiumPackItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)
             .component(PREMIUM_SET, "mew151")));
-    public static final UltimateCrownItem ULTIMATE_CROWN = item("ultimate_crown", new UltimateCrownItem(new Item.Properties().stacksTo(1).fireResistant()
-            .rarity(Rarity.EPIC)));
 
     public static final WallOfFameBlock WALL_OF_FAME = Registry.register(BuiltInRegistries.BLOCK, id("wall_of_fame"),
             new WallOfFameBlock(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD).strength(2.5f, 1200f).sound(SoundType.WOOD)
@@ -74,8 +71,8 @@ public final class CardItems {
     /** Creative tab entries (1.4.0: without the premium pack while packs are hidden, see PackVisibility). */
     public static List<Item> items() {
         if (dev.masterball.api.item.PackVisibility.hidden())
-            return List.of(SEALED_CASE_6, SEALED_CASE_12, ULTIMATE_CROWN, WALL_OF_FAME_ITEM, BOUNTY_BOARD_ITEM);
-        return List.of(SEALED_CASE_6, SEALED_CASE_12, PREMIUM_PACK, ULTIMATE_CROWN, WALL_OF_FAME_ITEM, BOUNTY_BOARD_ITEM);
+            return List.of(SEALED_CASE_6, SEALED_CASE_12, WALL_OF_FAME_ITEM, BOUNTY_BOARD_ITEM);
+        return List.of(SEALED_CASE_6, SEALED_CASE_12, PREMIUM_PACK, WALL_OF_FAME_ITEM, BOUNTY_BOARD_ITEM);
     }
 
     private static ResourceLocation id(String path) {

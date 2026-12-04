@@ -38,14 +38,11 @@ public final class EmpireClient {
         registerPanel("museum", dev.tcgshop.lategame.museum.client.MuseumPanel::new);
         // 1.3 (C3b items 10, 11, 12, 43, 44, 52, 63, 72)
         registerPanel("cases", dev.tcgshop.lategame.cases.client.CasesPanel::new);
-        registerPanel("mastersets", dev.tcgshop.lategame.mastersets.client.MasterSetsPanel::new);
         registerPanel("popbounty", dev.tcgshop.lategame.bounty.client.PopBountyPanel::new);
         registerPanel("walloffame", dev.tcgshop.lategame.walloffame.client.WallOfFamePanel::new);
         registerPanel("errorpacks", dev.tcgshop.lategame.misprint.client.ErrorPacksPanel::new);
         registerPanel("bounties", dev.tcgshop.lategame.bounty.client.BountyPanel::new);
-        registerPanel("ultimate", dev.tcgshop.lategame.ultimate.client.UltimatePanel::new);
         // 1.3 (C4a items 13-18, 40, 45)
-        registerPanel("elite", dev.tcgshop.lategame.elite.client.ElitePanel::new);
         registerPanel("luxury", dev.tcgshop.lategame.luxury.client.LuxuryPanel::new);
         registerPanel("viplounge", dev.tcgshop.lategame.vip.client.VipPanel::new);
         registerPanel("halloffame", dev.tcgshop.lategame.halloffame.client.HallOfFamePanel::new);

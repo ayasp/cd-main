@@ -87,19 +87,15 @@ public final class LateGame {
         // finishes, the Wall of Fame, premium packs with error cards, the bounty board, the ultimate collection challenge
         // (money values: config/tcgshop-collecting.json)
         Empire.register(new dev.tcgshop.lategame.cases.SealedCases());
-        Empire.register(new dev.tcgshop.lategame.mastersets.MasterSets());
         Empire.register(new dev.tcgshop.lategame.bounty.PopBounties());
         Empire.register(new dev.tcgshop.lategame.walloffame.WallOfFame());
         Empire.register(new dev.tcgshop.lategame.misprint.ErrorPacks());
         Empire.register(new dev.tcgshop.lategame.bounty.BountyBoard());
-        Empire.register(new dev.tcgshop.lategame.ultimate.UltimateChallenge());
         dev.tcgshop.lategame.cases.SealedCases.register();
-        dev.tcgshop.lategame.mastersets.MasterSets.register();
         dev.tcgshop.lategame.bounty.PopBounties.register();
         dev.tcgshop.lategame.bounty.BountyBoard.register();
         // 1.3 (C4a items 13-18, 40, 45) shop at its peak: elite staff, marketing campaigns, pro security, luxury themes,
         // VIP lounge, Hall of Fame statue, giant card statues, celebrations (money values: config/tcgshop-peak.json)
-        Empire.register(new dev.tcgshop.lategame.elite.EliteStaff());
         Empire.register(new dev.tcgshop.lategame.luxury.LuxuryThemes());
         Empire.register(new dev.tcgshop.lategame.vip.VipLounge());
         Empire.register(new dev.tcgshop.lategame.halloffame.HallOfFame());

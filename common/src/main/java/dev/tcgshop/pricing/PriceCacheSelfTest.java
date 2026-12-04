@@ -91,9 +91,6 @@ public final class PriceCacheSelfTest {
                     sets++;
                 }
                 for (String set : dev.tcgshop.lategame.cards.CardsKit.sets(1)) {
-                    for (int pass = 0; pass < 2; pass++)
-                        check(dev.tcgshop.lategame.mastersets.MasterSets.masterValue(set) == dev.tcgshop.lategame.mastersets.MasterSets.masterValueUncached(set),
-                                "master set value differs for " + set + " (" + phases[ph] + ")");
                     masters++;
                 }
             }
