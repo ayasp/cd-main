@@ -62,17 +62,14 @@ public final class LateGame {
 
     /**
      * Late-game systems of the Empire app. Each later block adds its own line here, e.g.
-     * {@code Empire.register(new dev.tcgshop.lategame.franchise.Franchises());} (see EmpireSystem).
      */
     private static void registerSystems() {
         // 1.3 (C2) Empire: franchises, buying out Don Cobbledome, village vending machines, distribution contracts,
         // noble titles, trillionaire milestones (money values: config/tcgshop-empire.json)
-        Empire.register(new dev.tcgshop.lategame.franchise.Franchises());
         Empire.register(new dev.tcgshop.lategame.buyout.DonBuyout());
         Empire.register(new dev.tcgshop.lategame.vending.VendingMachines());
         Empire.register(new dev.tcgshop.lategame.nobility.NobleTitles());
         Empire.register(new dev.tcgshop.lategame.milestones.Milestones());
-        dev.tcgshop.lategame.franchise.Franchises.register();
         dev.tcgshop.lategame.vending.VendingMachines.register();
         dev.tcgshop.lategame.nobility.NobleTitles.register();
         // 1.3 (C3 items 6-9) collecting: grail auction house, your own grading company, restoration lab, card museum
@@ -118,13 +115,10 @@ public final class LateGame {
         // 1.3 (C6 items 23-28, 65, 66, 68) lifestyle and Cobblemon: the Pokémon ranch, fast travel, the VIP membership,
         // investments, charity foundations, the high-roller room and lottery, shop mascots, the Pokémon delivery service
         // and the private island (money values: config/tcgshop-life.json)
-        Empire.register(new dev.tcgshop.lategame.ranch.PokemonRanch());
         Empire.register(new dev.tcgshop.lategame.travel.FastTravel());
         Empire.register(new dev.tcgshop.lategame.membership.Membership());
-        Empire.register(new dev.tcgshop.lategame.invest.Investments());
         Empire.register(new dev.tcgshop.lategame.charity.Foundations());
         Empire.register(new dev.tcgshop.lategame.highroller.HighRoller());
-        Empire.register(new dev.tcgshop.lategame.mascot.Mascots());
         Empire.register(new dev.tcgshop.lategame.island.PrivateIsland());
         dev.tcgshop.lategame.life.LifeHub.register();
         // 1.3 (C7 item 67) the theme park: the building licence is this Empire system; the park has its own phone app

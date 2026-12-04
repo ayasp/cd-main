@@ -407,9 +407,6 @@ public final class Ranking extends SavedData {
         d.putLong("assets", sat(pt[3], pt[4]));
         d.putDouble("profit", me.revenue <= 0 ? 0 : Math.round((me.revenue - me.costs) * 1000.0 / me.revenue) / 10.0);
         d.putLong("don", DON_CAPITAL);
-        // 1.3 (C2): franchises (lategame.franchise) and the Don Cobbledome buyout crown
-        d.putInt("franchises", dev.tcgshop.lategame.franchise.Franchises.count(server, p.getUUID()));
-        d.putLong("frDaily", dev.tcgshop.lategame.franchise.Franchises.expectedDaily(server, p.getUUID()));
         if (me.crown) d.putBoolean("crown", true);
         if (rank > 1) {
             Row next = table.get(rank - 2);
@@ -435,9 +432,7 @@ public final class Ranking extends SavedData {
             } else c.putString("s", row.name());
             if (p.getUUID().equals(row.player())) c.putBoolean("me", true);
             else if (row.npc() < 0) c.putBoolean("real", true);
-            if (row.npc() < 0) { // 1.3 (C2): franchise count and the buyout crown of real players
-                int fr = dev.tcgshop.lategame.franchise.Franchises.count(server, row.player());
-                if (fr > 0) c.putInt("fr", fr);
+            if (row.npc() < 0) { // the buyout crown of real players
                 Snap rs = st.players.get(row.player());
                 if (rs != null && rs.crown) c.putBoolean("crown", true);
             }

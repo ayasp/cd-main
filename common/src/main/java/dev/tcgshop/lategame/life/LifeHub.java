@@ -6,9 +6,7 @@ import dev.tcgshop.entity.CustomerEntity;
 import dev.tcgshop.lategame.charity.Foundations;
 import dev.tcgshop.lategame.highroller.Lottery;
 import dev.tcgshop.lategame.island.PrivateIsland;
-import dev.tcgshop.lategame.mascot.Mascots;
 import dev.tcgshop.lategame.membership.Membership;
-import dev.tcgshop.lategame.ranch.PokemonRanch;
 import dev.tcgshop.shop.ShopZones;
 import java.util.Map;
 import net.minecraft.server.MinecraftServer;
@@ -28,9 +26,7 @@ public final class LifeHub {
 
     public static void register() {
         LifeMons.register();
-        PokemonRanch.register();
         dev.tcgshop.lategame.travel.FastTravel.register();
-        dev.tcgshop.lategame.invest.Investments.register();
         Foundations.register();
         PrivateIsland.register();
         ServerEvents.TICK_END.register(s -> {
@@ -42,8 +38,6 @@ public final class LifeHub {
         Runnable[] steps = {
                 () -> Membership.process(s),
                 () -> Lottery.process(s),
-                () -> PokemonRanch.syncMons(s),
-                () -> Mascots.syncMons(s),
         };
         for (Runnable r : steps) {
             try {
@@ -56,15 +50,15 @@ public final class LifeHub {
 
     // ---------------------------------------------------------------- shop hooks
 
-    /** Customer arrival multiplier of a shop: ranch fame, mascot, private island. */
+    /** Customer arrival multiplier of a shop: private island (ranch and mascots removed). */
     public static double arrivalMult(ServerLevel world, ShopZones.Zone z) {
         MinecraftServer s = world.getServer();
-        return PokemonRanch.arrivalMult(s, z) * Mascots.arrivalMult(s, z) * PrivateIsland.arrivalMult(s, z);
+        return PrivateIsland.arrivalMult(s, z);
     }
 
     /** Arrival weight multiplier of a customer type at a shop (mascot). */
     public static double typeWeight(@Nullable MinecraftServer s, ShopZones.Zone z, CustomerEntity.Type type) {
-        return Mascots.typeWeight(s, z, type);
+        return 1; // mascots removed
     }
 
     /** Only whales come to this shop (it stands on its owner's private island). */

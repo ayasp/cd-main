@@ -23,11 +23,9 @@ public final class EmpireClient {
 
     /**
      * Client screens of the late-game systems. Each later block adds its line here, e.g.
-     * {@code registerPanel("franchises", dev.tcgshop.lategame.franchise.client.FranchisePanel::new);}
      */
     private static void registerPanels() {
         // 1.3 (C2)
-        registerPanel("franchises", dev.tcgshop.lategame.franchise.client.FranchisePanel::new);
         registerPanel("buyout", dev.tcgshop.lategame.buyout.client.BuyoutPanel::new);
         registerPanel("vending", dev.tcgshop.lategame.vending.client.VendingPanel::new);
         registerPanel("nobles", dev.tcgshop.lategame.nobility.client.NoblePanel::new);
@@ -56,13 +54,10 @@ public final class EmpireClient {
         // 1.3 (C5 items 19-22, 58, 60, 61, 64)
         registerPanel("arena", dev.tcgshop.lategame.arena.client.ArenaPanel::new);
         // 1.3 (C6 items 23-28, 65, 66, 68)
-        registerPanel("ranch", dev.tcgshop.lategame.ranch.client.RanchPanel::new);
         registerPanel("travel", dev.tcgshop.lategame.travel.client.TravelPanel::new);
         registerPanel("membership", dev.tcgshop.lategame.membership.client.MembershipPanel::new);
-        registerPanel("invest", dev.tcgshop.lategame.invest.client.InvestPanel::new);
         registerPanel("charity", dev.tcgshop.lategame.charity.client.CharityPanel::new);
         registerPanel("highroller", dev.tcgshop.lategame.highroller.client.HighRollerPanel::new);
-        registerPanel("mascots", dev.tcgshop.lategame.mascot.client.MascotPanel::new);
         registerPanel("island", dev.tcgshop.lategame.island.client.IslandPanel::new);
         // 1.3 (C7) theme park licence (the park itself is managed in its own phone app)
         registerPanel("themepark", dev.tcgshop.lategame.park.client.ParkEmpirePanel::new);
