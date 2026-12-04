@@ -83,11 +83,65 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
 ## F. Items to verify (done in code, not yet tested in game)
 - Thief chance and take chance (ShopLife, ThiefTiers, CustomerEntity, EconomyConfig `thief*`)
 - Card prices: generation multiplier and rarity multipliers (the 7 special rarities use the target values)
-- Money shown in 円 with comma grouping (`PriceService.format`), card picker shows whole numbers
 - Event list (35 kept) and the Japanese language file
 - Achievements as messages
 - Note: the `FurnitureApp.compact` short form (1.2M-style) is still used when the full price does not fit a tile. Ask
   whether to remove it.
+
+## H. Added 2026-12-04 (remove these too)
+
+### H1. NPCs and the tax / mayor systems
+- Tax office: `npc/TaxOffice`
+- Mayor: `entity/MayorEntity`, and `compat/MayorBattle`
+
+### H2. Collector theft: keep the theft, change the consequence
+- `entity/CollectorTheft` and `entity/CollectorHunt` (the collector no longer hunts the thief).
+- New rule: the thief can still steal from the Wandering Collector. The collector does NOT fight back.
+  The thief's reputation drops, and the thief pays a fine of `reputation x 1,000円` (the thief's reputation value
+  multiplied by 1,000円). Question before coding: "reputation" means the reputation of the shop the thief stole for,
+  or of the thief? (Default if not answered: the shop's reputation.)
+
+### H3. Phone loans and debt
+- `phone/Loans.java` (the loan and debt system and its phone app)
+
+### H4. Don Cobbledome rivalry and sabotage
+- `rivalry` (`lategame/rivalry`), including `DonRivalry`
+
+### H5. Master Set and Ultimate Challenge: the Seal system
+- The "Seal" feature of the master set and the ultimate challenge (`lategame/mastersets`, `lategame/ultimate`:
+  remove only the Seal part first, then check if the rest is still needed; see H10)
+
+### H6. Delivery Drones
+- Delivery Drones (`lategame/delivery` drone part; check `PokeDelivery` too)
+
+### H7. Staff Academy
+- Staff Academy (`lategame/staff`, the academy part; the General Manager is also in `lategame/staff`: decide)
+
+### H8. MasterBall Mansion key
+- MasterBall Mansion Key (`luxury/house`, the key item and its use)
+
+### H9. Prestige
+- Prestige (business sale and cycle bonus): `lategame/prestige`
+
+### H10. End content: remove the Empire
+- Everything related to the Empire: `lategame/empire`, `EmpireConfig`, `EmpireKit`, and the Empire parts of the
+  other systems (franchise, auction, park and more if they are part of the Empire: check each).
+- Rule: keep only what the shop, the money and the TCG battles need.
+
+### H11. Titles
+- Titles (`collection/Titles.java`, the title achievements, the title lang keys). Their achievements (species and
+  title messages in C) go with them.
+
+### H12. World generation
+- Remove all structures and features from world generation except the village trash can.
+- Files: `data/tcgshop/worldgen`, the structure and feature registrations in `world/`, and the chest loot tables
+  that come with them (`data/tcgshop/loot_table`), except what the village trash can uses.
+
+### H13. Work order for H
+1. Build check after each group (H1 to H12). One group per commit.
+2. Start with the groups that have few references: H1, H3, H4, H8, H11.
+3. Then H2 (after the question above is answered), H5, H6, H7, H9.
+4. Empire and world generation (H10, H12) last, because many systems call into them.
 
 ## G. Build and release
 - Build order: `masterball-api` (`gradlew.bat build` or `:common:build :neoforge:build`), then `cd-main`
