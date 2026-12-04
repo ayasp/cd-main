@@ -78,7 +78,6 @@ public final class ShopLife {
             int phase = Math.floorMod(z.id.hashCode(), 100);
             if (t % 1200 == phase) recompute(world, z);
             if (t % 100 == phase % 100) spawnCustomers(world, z);
-            else if (t % 20 == phase % 20 && HALL_WAIT.containsKey(z.id)) retryHallWaiting(world, z); // 1.4.0 (H): customers waiting for a hall tile
             if (t % 600 == phase && z.smell > 0) { z.smell--; zones.setDirty(); }
             if (t % 600 == (phase + 300) % 600) Cleanliness.tick(world, z); // 1.1: droppings, their smell
             int di = CleanConfig.INSTANCE.customerDeodorizeInterval;
@@ -450,7 +449,7 @@ public final class ShopLife {
         // 1.3 (C4b): or the general manager runs it while you are away (lategame.staff.GeneralManager)
         if (owner == null && !dev.tcgshop.lategame.staff.StaffHub.managerRuns(world, z)) return;
         if (z.displays == 0) return;
-        int present = nearCount(world, z) + hallWaitingCount(z); // 1.4.0 (H): customers waiting for a hall tile are on their way too
+        int present = nearCount(world, z);
         dev.tcgshop.events.Mods em = dev.tcgshop.events.EventManager.mods(z);
         int cap = ShopMissions.effectiveCapacity(z), full = Math.max(1, cap + ShopMissions.queueMax(z)); // 0.9: maxCustAdd is already included in the capacity
         // happy customers recommend it: each recent 5-star review brings a few more people
@@ -464,7 +463,6 @@ public final class ShopLife {
                 * em.spawnMult * z.tierInfo().spawnMult
                 * (1 + DecorScore.zoneStatue(z) * dev.tcgshop.EconomyConfig.INSTANCE.statueSpawnBonusPerTier) // 1.1: luxury statues attract people
                 * Cleanliness.spawnMult(Cleanliness.score(z)) // 1.1: fewer people come into a dirty shop
-                * dev.tcgshop.lategame.hall.CustomersHall.arrivalMult(world, z) // 1.3 (C1): +5% per working Customer's Hall (1.4.0: up to hallBonusMaxHalls)
                 * dev.tcgshop.lategame.buyout.DonBuyout.arrivalMult(world.getServer(), z.owner) // 1.3 (C2): owner bought the Cobbledome
                 * dev.tcgshop.lategame.peak.ShopPeak.arrivalMult(world, z) // 1.3 (C4a): marketing campaign, celebration buzz
                 * dev.tcgshop.lategame.staff.StaffHub.arrivalMult(world, z) // 1.3 (C4b): night shift
@@ -479,15 +477,14 @@ public final class ShopLife {
         }
         // 1.0 beta 3: now and then one of the 10 unique customers walks in instead (FixedCustomers.roll)
         int fixed = dev.tcgshop.lategame.life.LifeHub.whalesOnly(world.getServer(), z) ? -1 : dev.tcgshop.entity.FixedCustomers.roll(world, z); // 1.3 (C6): island shops get whales only
-        if (fixed >= 0 && (spawnAt(world, z, dev.tcgshop.entity.FixedCustomers.def(fixed).type(), null, fixed, ARRIVE_NORMAL) != null || lastDeferred)) return;
-        spawnAt(world, z, rollType(world, z), null, -1, ARRIVE_NORMAL);
+        if (fixed >= 0 && spawnAt(world, z, dev.tcgshop.entity.FixedCustomers.def(fixed).type(), null, fixed) != null) return;
+        spawnAt(world, z, rollType(world, z), null, -1);
     }
 
     /**
      * API for other systems (e.g. the phone's "call a collector"): brings a customer of the given type
      * (CustomerEntity.Type name, e.g. "WHALE") without rolling the chance, but respecting the capacity and the queue:
-     * if the shop is full, they'll queue outside (1.4.0 H: in a hall shop, they join the hall waiting line and appear on a
-     * hall when a tile and room free up; true too); if the queue is full too (or the shop isn't loaded), returns false.
+     * if the shop is full, they'll queue outside; if the queue is full too (or the shop isn't loaded), returns false.
      */
     public static boolean forceSpawnCustomer(ServerLevel world, ShopZones.Zone z, String typeName) {
         if (world == null || z == null || z.closed) return false; // 1.1: callers tell the player when the shop is closed
@@ -498,154 +495,52 @@ public final class ShopLife {
             return false;
         }
         if (!zoneLoaded(world, z)) return false;
-        // 1.4.0 (H): those waiting for a hall tile are on their way too (as in spawnCustomers)
-        if (nearCount(world, z) + hallWaitingCount(z) >= ShopMissions.effectiveCapacity(z) + ShopMissions.queueMax(z)) return false;
-        // 1.4.0 (H): through a hall; every tile taken or the shop full: they join the hall waiting line (the old outside queue)
-        return spawnAt(world, z, type, null, -1, ARRIVE_FORCED_QUEUE) != null || lastQueued;
+        if (nearCount(world, z) >= ShopMissions.effectiveCapacity(z) + ShopMissions.queueMax(z)) return false;
+        return spawnAt(world, z, type, null, -1) != null;
     }
 
     /**
      * 0.9 events: special customer from an event (VisitorSpec), via the same path as the others (arrives walking,
      * respects the capacity and the queue). null if the shop isn't loaded, is full with a full queue, or there's no spot.
-     * 1.4.0 (H): in a hall shop also null while every hall tile is taken or the shop is at capacity: a visitor carries its
-     * event spec (not kept by the hall waiting line), so the event's callers simply retry on their next wave.
      */
     @org.jetbrains.annotations.Nullable
     public static CustomerEntity forceSpawnVisitor(ServerLevel world, ShopZones.Zone z, dev.tcgshop.events.VisitorSpec spec) {
         if (world == null || z == null || spec == null || z.closed) return null; // 1.1: closed shop
         if (!zoneLoaded(world, z)) return null;
         int full = Math.max(1, ShopMissions.effectiveCapacity(z) + ShopMissions.queueMax(z));
-        if (nearCount(world, z) + hallWaitingCount(z) >= full) return null; // 1.4.0 (H): the hall waiting line counts too
-        return spawnAt(world, z, spec.type, spec, -1, ARRIVE_FORCED); // 1.4.0 (H): the event retries while the halls are full
+        if (nearCount(world, z) >= full) return null;
+        return spawnAt(world, z, spec.type, spec, -1);
     }
 
-    // ------------------------------------------------------------------ 1.4.0 (H): the halls as the only entrance
+    // ------------------------------------------------------------------ hall waiting line (removed: Customer's Hall)
 
-    /**
-     * spawnAt modes: an ordinary arrival (may wait for a hall tile), a forced one (callers retry on null), a retry of a
-     * waiting one, a forced one that joins the waiting line when it has room (no overflow when it doesn't).
-     */
-    private static final int ARRIVE_NORMAL = 0, ARRIVE_FORCED = 1, ARRIVE_RETRY = 2, ARRIVE_FORCED_QUEUE = 3;
-    /**
-     * Set by spawnAt: the last call returned null because the customer now waits for a hall tile, or turned around because
-     * that waiting line is full (counted as overflow): handled, not a failure, so no second customer is tried.
-     */
-    private static boolean lastDeferred;
-    /** Set by spawnAt: the last call returned null because the customer joined the hall waiting line. */
-    private static boolean lastQueued;
-
-    /** A customer waiting to appear on one of the shop's halls (all tiles taken or the shop at capacity). */
-    private record HallWait(CustomerEntity.Type type, int fixedId, long since) {}
-
-    /** Customers waiting for a hall tile, per shop (in arrival order). Not saved: a restart simply drops them. */
-    private static final java.util.Map<java.util.UUID, java.util.ArrayDeque<HallWait>> HALL_WAIT = new java.util.HashMap<>();
-
-    /** How many customers wait for a hall tile of this shop. */
+    /** How many customers wait for a hall tile of this shop (the hall waiting line is removed). */
     public static int hallWaitingCount(ShopZones.Zone z) {
-        java.util.ArrayDeque<HallWait> q = HALL_WAIT.get(z.id);
-        return q == null ? 0 : q.size();
+        return 0;
     }
 
-    /**
-     * Is that unique customer (FixedCustomers id) waiting for a hall tile of any shop? Such a customer has no entity yet,
-     * so FixedCustomers.alive can't see them: FixedCustomers.roll skips them too, or they could arrive twice.
-     */
+    /** Is that unique customer waiting for a hall tile? (the hall waiting line is removed). */
     public static boolean isFixedWaiting(int id) {
-        if (id < 0) return false;
-        for (java.util.ArrayDeque<HallWait> q : HALL_WAIT.values())
-            for (HallWait w : q) if (w.fixedId() == id) return true;
         return false;
     }
 
-    /**
-     * Every second (staggered per shop) while someone waits: those who waited longer than {@link #QUEUE_TICKS} give up
-     * (the day's overflow, like the outside queue), then the first in line appears on a hall if a tile and room are free.
-     * If the shop lost all of its working halls meanwhile, they come the old way (a shop without a hall). When nobody runs
-     * the shop any more (no manager around, no general manager) or part of its area is unloaded, the line is dropped (as
-     * spawnCustomers would bring nobody; and the hall tiles are never read from unloaded chunks).
-     */
-    private static void retryHallWaiting(ServerLevel world, ShopZones.Zone z) {
-        java.util.ArrayDeque<HallWait> q = HALL_WAIT.get(z.id);
-        if (q == null) return;
-        long now = world.getGameTime();
-        if (z.closed || z.dormant) { HALL_WAIT.remove(z.id); return; }
-        int gaveUp = 0;
-        while (!q.isEmpty() && (now - q.peekFirst().since() > QUEUE_TICKS || now < q.peekFirst().since())) { q.pollFirst(); gaveUp++; }
-        if (gaveUp > 0) {
-            for (int i = 0; i < gaveUp; i++) ShopMissions.addOverflow(z, world.getDayTime() / 24000);
-            ShopZones.get(world).setDirty();
-        }
-        if (!q.isEmpty() && (!zoneLoaded(world, z)
-                || (ShopZones.presentManager(world, z, 96) == null && !dev.tcgshop.lategame.staff.StaffHub.managerRuns(world, z)))) {
-            HALL_WAIT.remove(z.id);
-            return;
-        }
-        // a unique customer who is already around (came another way meanwhile) doesn't arrive a second time
-        while (!q.isEmpty() && q.peekFirst().fixedId() >= 0 && dev.tcgshop.entity.FixedCustomers.alive(world, q.peekFirst().fixedId())) q.pollFirst();
-        if (!q.isEmpty()) {
-            HallWait w = q.peekFirst();
-            boolean halls = dev.tcgshop.lategame.hall.CustomersHall.hasWorking(world, z);
-            CustomerEntity c = spawnAt(world, z, w.type(), null, w.fixedId(), halls ? ARRIVE_RETRY : ARRIVE_FORCED);
-            if (c != null || !halls) q.pollFirst(); // without halls: one try the old way, then they are gone
-        }
-        if (q.isEmpty()) HALL_WAIT.remove(z.id);
-    }
-
-    /** Selftest: queues a waiting hall customer for the shop (as spawnAt does when every tile is taken). */
+    /** Selftest: queues a waiting hall customer (the hall waiting line is removed; no-op). */
     public static void testQueueHallWait(ShopZones.Zone z, CustomerEntity.Type type, long since) {
-        testQueueHallWait(z, type, -1, since);
     }
 
-    /** Selftest: queues a waiting hall customer, possibly one of the unique customers (fixedId >= 0). */
+    /** Selftest: queues a waiting hall customer, possibly one of the unique customers (no-op). */
     public static void testQueueHallWait(ShopZones.Zone z, CustomerEntity.Type type, int fixedId, long since) {
-        HALL_WAIT.computeIfAbsent(z.id, k -> new java.util.ArrayDeque<>()).addLast(new HallWait(type, fixedId, since));
     }
 
-    /** Selftest: runs one retry step of the shop's hall waiting line now. */
+    /** Selftest: runs one retry step of the hall waiting line (no-op). */
     public static void testRetryHallWait(ServerLevel world, ShopZones.Zone z) {
-        retryHallWaiting(world, z);
     }
 
     /**
      * fixedId: one of the 10 unique customers (1.0 beta 3; -1 = an ordinary customer, who may be a returning regular).
-     * mode: {@link #ARRIVE_NORMAL}, {@link #ARRIVE_FORCED} or {@link #ARRIVE_RETRY} (1.4.0 H).
      */
     @org.jetbrains.annotations.Nullable
-    private static CustomerEntity spawnAt(ServerLevel world, ShopZones.Zone z, CustomerEntity.Type type, @org.jetbrains.annotations.Nullable dev.tcgshop.events.VisitorSpec spec,
-                                          int fixedId, int mode) {
-        lastDeferred = false;
-        lastQueued = false;
-        // 1.4.0 (H, owner): with a working Customer's Hall the halls are the shop's only entrance (hallSpawnShare 1.0, the
-        // default): the customer appears on a free hall tile, or waits for one (never walks in from outside). A waiting
-        // customer (RETRY) already passed the share roll.
-        boolean viaHall = mode == ARRIVE_RETRY ? dev.tcgshop.lategame.hall.CustomersHall.hasWorking(world, z)
-                : dev.tcgshop.lategame.hall.CustomersHall.viaHall(world, z);
-        dev.tcgshop.lategame.hall.CustomersHall.Arrival hall = null;
-        if (viaHall) {
-            boolean room = insideCount(world, z) + passCount(z, world.getGameTime()) < ShopMissions.effectiveCapacity(z);
-            hall = room ? dev.tcgshop.lategame.hall.CustomersHall.arrival(world, z) : null;
-            if (hall == null) {
-                // every tile taken or the shop full: an ordinary arrival waits in line (bounded by the shop's queue size,
-                // like the outside queue); forced customers (forceSpawnCustomer) join the line too when it has room; forced
-                // visitors (events) retry on their own; a retry just stays in line
-                if (mode == ARRIVE_NORMAL || mode == ARRIVE_FORCED_QUEUE) {
-                    java.util.ArrayDeque<HallWait> q = HALL_WAIT.computeIfAbsent(z.id, k -> new java.util.ArrayDeque<>());
-                    if (q.size() < Math.max(1, ShopMissions.queueMax(z))) {
-                        q.addLast(new HallWait(type, fixedId, world.getGameTime()));
-                        lastDeferred = true;
-                        lastQueued = true;
-                    } else if (mode == ARRIVE_FORCED_QUEUE) {
-                        if (q.isEmpty()) HALL_WAIT.remove(z.id); // the caller reports the failure, no overflow
-                    } else {
-                        if (q.isEmpty()) HALL_WAIT.remove(z.id);
-                        ShopMissions.addOverflow(z, world.getDayTime() / 24000); // the line is full: they turn around
-                        ShopZones.get(world).setDirty();
-                        lastDeferred = true;
-                    }
-                }
-                return null;
-            }
-        }
+    private static CustomerEntity spawnAt(ServerLevel world, ShopZones.Zone z, CustomerEntity.Type type, @org.jetbrains.annotations.Nullable dev.tcgshop.events.VisitorSpec spec, int fixedId) {
         // they arrive walking from far away (they don't spawn right next to the shop), enter through a door and leave the way they came
         BlockPos door = null;
         Vec3 doorOutside = null, pos = null;
@@ -655,7 +550,7 @@ public final class ShopLife {
         dev.tcgshop.events.Mods em = dev.tcgshop.events.EventManager.mods(z);
         if (!doors.isEmpty() && em.hasClosedDoors()) {
             doors.removeIf(em::isDoorClosed);
-            if (doors.isEmpty() && hall == null) return null; // 1.4.0 (H): a hall customer doesn't need a door to come in
+            if (doors.isEmpty()) return null;
         }
         if (!doors.isEmpty()) {
             door = doors.get(world.random.nextInt(doors.size()));
@@ -665,21 +560,13 @@ public final class ShopLife {
         }
         if (pos == null) pos = edgeSpot(world, z, 16 + world.random.nextInt(10));
         if (pos == null) pos = edgeSpot(world, z, 6);
-        // 1.3 (C1): on a hall they appear on its floor (already in the shop: no walk to the door, no queue) and still leave
-        // the usual way (the spot found above, or away from the shop)
-        if (pos == null && hall == null) return null;
-        Vec3 exit = pos != null ? pos : hall.pos();
-        if (hall != null) {
-            pos = hall.pos();
-            doorOutside = null;
-        }
+        if (pos == null) return null;
+        Vec3 exit = pos;
         ShopZones.Regular regular = null;
         if (spec != null) regular = spec.regular;
         else if (fixedId < 0 && type != CustomerEntity.Type.THIEF && !z.regulars.isEmpty() && world.random.nextFloat() < 0.25f)
             regular = z.regulars.get(world.random.nextInt(z.regulars.size()));
-        CustomerEntity c = CustomerEntity.spawn(world, z, type, pos, exit, regular, door, doorOutside, spec, fixedId);
-        if (c != null && hall != null) dev.tcgshop.lategame.hall.CustomersHall.onArrival(world, z, hall, c); // 1.4.0 (H): step off, count, chime
-        return c;
+        return CustomerEntity.spawn(world, z, type, pos, exit, regular, door, doorOutside, spec, fixedId);
     }
 
     /**
@@ -766,7 +653,6 @@ public final class ShopLife {
         QUEUE.values().removeIf(w -> w.zone().equals(zoneId));
         PASS.values().removeIf(w -> w.zone().equals(zoneId));
         INSIDE.remove(zoneId);
-        HALL_WAIT.remove(zoneId); // 1.4.0 (H)
     }
 
     /** The customer leaves, despawns or dies (CustomerEntity.leave / remove / reload): out of the queue and the pass. */
