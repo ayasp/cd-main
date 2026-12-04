@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.tcgshop.TcgShop;
 import dev.tcgshop.TcgShopConfig;
+import dev.tcgshop.EconomyConfig;
 import dev.masterball.api.card.CardInfo;
 import dev.masterball.api.card.Rarity;
 import net.minecraft.resources.ResourceLocation;
@@ -140,12 +141,32 @@ public final class PriceService {
         return usd;
     }
 
+    /**
+     * 機能: カードの基準価格に掛ける「世代倍率」と「レア度倍率」の積を返す。
+     *
+     * - 世代倍率: セットの世代が n のとき cardGenerationMult ^ (n - 1)。対応表にないセットは ×1。
+     * - レア度倍率: rarityMult[レア度キー]。対応表にないレア度は ×1。
+     * パックと箱の値段は、世代ごとに2倍のままで、この倍率は掛けない（箱の値段は sealedBoxPrices で決める）。
+     */
+    static double tableMult(String setId, Rarity rarity) {
+        EconomyConfig c = EconomyConfig.INSTANCE;
+        double rm = c.rarityMult == null ? 1.0 : c.rarityMult.getOrDefault(rarity.key, 1.0);
+        Integer gen = c.setGeneration == null || setId == null ? null : c.setGeneration.get(setId);
+        double gm = gen == null || gen < 1 ? 1.0 : Math.pow(c.cardGenerationMult, gen - 1);
+        return rm * gm;
+    }
+
     /** The pre-1.4.0 baseUsd (no memo), for the selftest. */
     static double baseUsdUncached(ResourceLocation id, Rarity rarity) {
         return baseUsdUncached(id.toString(), CardInfo.setId(id), rarity);
     }
 
     private static double baseUsdUncached(String idStr, String setId, Rarity rarity) {
+        return rawBaseUsd(idStr, setId, rarity) * tableMult(setId, rarity);
+    }
+
+    /** 倍率を掛ける前の基準価格（元の計算そのもの）。 */
+    private static double rawBaseUsd(String idStr, String setId, Rarity rarity) {
         Double real = cardUsd.get(idStr);
         if (real != null) return real;
         Double median = rarityMedianUsd.get(setId + "|" + rarity.key);

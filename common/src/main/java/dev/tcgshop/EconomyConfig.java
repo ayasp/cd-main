@@ -376,6 +376,61 @@ public class EconomyConfig {
     /** 1.3.5 migration marker for the F6 sealed prices. Absent in old files = 0. */
     public int sealedPricesVersion = 0;
 
+    // --- 世代倍率とレア度倍率（PriceService.tableMult）---
+    // 機能: カードの基準価格に「世代」と「レア度」の倍率を掛ける。
+    //       世代倍率 = cardGenerationMult ^ (世代 - 1)。レア度倍率は rarityMult の値。
+    //       対応表にないセット・レア度は ×1（今までどおり）。
+
+    /** カードの世代倍率（1世代ごと）。パックと箱は2倍のまま、カードは1.75倍。 */
+    public double cardGenerationMult = 1.75;
+
+    /** セットID → 世代番号（1 = Original Series、10 = Mega Evolution）。対応表にないセットは ×1。 */
+    public java.util.Map<String, Integer> setGeneration = new java.util.LinkedHashMap<String, Integer>() {{
+        // 1 Original Series（1999〜2000年）
+        for (String s : new String[]{"baseset", "jungle", "fossil", "bset2", "trocket", "gheroes", "gchallange"}) put(s, 1);
+        // 2 Neo Series（2000〜2001年）
+        for (String s : new String[]{"ngenesis", "ndiscovery"}) put(s, 2);
+        // 3 e-Card Series（2002〜2003年）
+        for (String s : new String[]{"expedition", "aquapolis", "sridge"}) put(s, 3);
+        // 4 EX Series（2003〜2007年）
+        for (String s : new String[]{"rsapphire", "sstorm", "ffire", "eskies", "epowers"}) put(s, 4);
+        // 5 DP / Platinum / HGSS（2007〜2010年）
+        for (String s : new String[]{"dpearl", "mtreasoures", "platinium", "rrivals", "hsilver", "unleashed"}) put(s, 5);
+        // 6 XY（2014〜2015年）
+        for (String s : new String[]{"xy", "rskies"}) put(s, 6);
+        // 7 Sun & Moon（2017〜2019年）
+        for (String s : new String[]{"smoon", "grising", "teamup", "ubounds", "uminds", "hfates"}) put(s, 7);
+        // 8 Sword & Shield（2020〜2023年）
+        for (String s : new String[]{"sshield", "rclash", "vvoltage", "bstyles", "creign", "celebr25", "fstrike",
+                "bstars", "aradiance", "lorigin", "silvertempest", "czenith"}) put(s, 8);
+        // 9 Scarlet & Violet（2023〜2025年）
+        for (String s : new String[]{"sviolet", "paldeanevolved", "oflames", "mew151", "prift", "pfates", "tforces",
+                "tmasquerade", "sfable", "scrown", "ssparks", "prismaticevolutions", "jtogether", "drivals", "bbolt", "wflare"}) put(s, 9);
+        // 10 Mega Evolution（2025〜2026年）
+        for (String s : new String[]{"mevolution", "pflames", "ascended", "porder", "crising", "pblack", "ani30", "dreign"}) put(s, 10);
+    }};
+
+    /**
+     * レア度ごとの倍率（キー: Rarity.key）。第1世代で「当たり1枚 ≒ 1箱（7,200円）」になるように決めた値。
+     * 対応表にないレア度は ×1。
+     */
+    public java.util.Map<String, Double> rarityMult = new java.util.LinkedHashMap<String, Double>() {{
+        // 捨て値（外れ）
+        put("common", 0.1); put("uncommon", 0.25); put("rare", 0.5);
+        // 当たり
+        put("holo_rare", 7.1); put("rare_holo_v", 59.0); put("rare_holo_vstar", 36.0); put("rare_holo_vmax", 24.0);
+        put("rare_holo_ex", 3.4); put("rare_holo_gx", 8.5); put("double_rare", 78.0); put("pikachu_rare", 100.0);
+        put("illustration_rare", 5.9); put("special_illustration_rare", 1.9); put("futuristic_rare", 1.9);
+        put("classic_collection", 8.2); put("ultra_rare", 14.0); put("secret_rare", 8.0); put("hyper_rare", 6.6);
+        put("mega_attack_rare", 12.5); put("mega_hyper_rare", 0.35); put("black_white_rare", 0.10);
+        put("pokemon_ex", 0.32); put("prism_star", 9.0); put("amazing_rare", 6.5); put("radiant_rare", 50.0);
+        put("rainbow_rare", 2.9); put("trainer_gallery", 7.9); put("shiny_rare", 9.3); put("shiny_rare_gx", 2.4);
+        put("shiny_ultra_rare", 28.0); put("ace_spec", 107.0); put("galarian_gallery", 4.6); put("lv_x", 0.36);
+        put("rgb_rare", 0.012); put("prime", 0.52);
+        // 特典（クエスト・クラフト入手があるため、悪用防止で据え置き）
+        put("promo", 5.0);
+    }};
+
     private static Map<String, Long> defaultBoxPrices() {
         Map<String, Long> m = new LinkedHashMap<>();
         m.put("sridge", F6_BOX_PRICE);
@@ -677,6 +732,12 @@ public class EconomyConfig {
         statueMissingRemarkChance = clamp(statueMissingRemarkChance, 0, 1);
         scalperShopVisitChance = clamp(scalperShopVisitChance, 0, 1);
         if (scalperShopMinTier == null || dev.tcgshop.shop.ShopTier.byKey(scalperShopMinTier) == null) scalperShopMinTier = "stone";
+        // 世代倍率（1未満は1に直す。1未満にすると世代が上がるほど値段が下がるため）
+        cardGenerationMult = Math.max(1, cardGenerationMult);
+        if (setGeneration == null) setGeneration = new java.util.LinkedHashMap<>();
+        setGeneration.values().removeIf(g -> g == null || g < 1);
+        if (rarityMult == null) rarityMult = new java.util.LinkedHashMap<>();
+        rarityMult.replaceAll((k, v) -> v == null ? 1.0 : Math.max(0, v)); // 負の値は0に直す
         if (_help == null) _help = new LinkedHashMap<>();
     }
 
