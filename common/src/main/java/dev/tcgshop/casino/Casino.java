@@ -170,12 +170,7 @@ public final class Casino {
      * A blackjack round already running can still be played out (hit / stand), so no stake is ever left hanging.
      */
     private static boolean loanBlocked(ServerPlayer p) {
-        if (!dev.tcgshop.phone.Loans.hasActiveLoan(p.getServer(), p.getUUID())) return false;
-        dev.tcgshop.phone.Loans.Credit c = dev.tcgshop.phone.Loans.peek(p.getServer(), p.getUUID());
-        long owed = c == null || c.loan == null ? 0 : c.loan.owed;
-        p.displayClientMessage(Component.translatable("tcgshop.casino.loan_blocked", PriceService.format(owed)).withStyle(ChatFormatting.RED), true);
-        ding(p, SoundEvents.VILLAGER_NO, 0.6f, 1f);
-        return true;
+        return false; // 1.5: loans are removed
     }
 
     /**

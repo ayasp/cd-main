@@ -287,7 +287,6 @@ public final class SocialServer {
             return;
         }
         // 1.0: no buying from other players while a Wholesaler loan is active (the offer stays open until it expires)
-        if (accept && dev.tcgshop.phone.Loans.blocksPurchase(buyer, "tcgshop.loan.notice.blocked_offer")) return;
         OFFERS.remove(id);
         ServerPlayer seller = buyer.getServer().getPlayerList().getPlayer(o.seller);
         if (!accept) {

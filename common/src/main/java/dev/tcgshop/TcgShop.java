@@ -216,7 +216,6 @@ public class TcgShop {
         }));
         Net.INSTANCE.receive(dev.tcgshop.network.FurniturePayloads.Trade.ID, (p, player) -> player.server.execute(() -> {
             if (p.source() == -1 && !dev.tcgshop.phone.PhoneUpgrades.requireApp(player, "furniture")) return;
-            if (p.source() == -1 && !p.sell() && dev.tcgshop.phone.Loans.blocksPhonePurchase(player)) return; // 1.0: active loan
             dev.tcgshop.shop.FurnitureShop.handleTrade(player, p);
         }));
         // quick-sell of cards / emeralds and wandering Collector

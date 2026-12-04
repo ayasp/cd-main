@@ -185,7 +185,6 @@ public final class GuardUpgrades {
             return;
         }
         // like hiring, no upgrades while a Wholesaler loan is active
-        if (dev.tcgshop.phone.Loans.blocksPurchase(player, "tcgshop.loan.notice.blocked_staff")) return;
         long price = cost(s, cur + 1);
         if (!CobbleDollarsBridge.tryCharge(player, price)) {
             player.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(price)).withStyle(ChatFormatting.RED), false);

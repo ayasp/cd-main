@@ -127,7 +127,6 @@ public final class CashierUpgrades {
                     Component.translatable("tcgshop.shop.tier." + haggleMinTier().key)).withStyle(ChatFormatting.RED), false);
             return;
         }
-        if (dev.tcgshop.phone.Loans.blocksPurchase(player, "tcgshop.loan.notice.blocked_staff")) return;
         long price = cost(s, cur + 1);
         if (!CobbleDollarsBridge.tryCharge(player, price)) {
             player.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(price)).withStyle(ChatFormatting.RED), false);

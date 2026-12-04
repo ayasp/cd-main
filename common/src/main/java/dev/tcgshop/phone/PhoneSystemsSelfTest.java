@@ -60,7 +60,6 @@ public final class PhoneSystemsSelfTest {
     public static void run(ServerLevel w, BlockPos near) {
         prices();
         ranking(w);
-        diamondLoan(w, near);
         setReward();
         markup(w, near);
         gloves(w);
@@ -124,35 +123,6 @@ public final class PhoneSystemsSelfTest {
                 Ranking.DON_CAPITAL, Ranking.npcCapital(seed, 9, 5), Ranking.npcCapital(seed, 99, 5), newbie, early, rich, beat);
     }
 
-    private static void diamondLoan(ServerLevel w, BlockPos near) {
-        PhoneConfig c = PhoneConfig.INSTANCE;
-        check(c.diamondLoanAmount == 1_000_000, "Diamond loan default is " + c.diamondLoanAmount);
-        UUID owner = UUID.randomUUID();
-        long day = PhoneMessages.day(w.getServer());
-        check("tcgshop.loan.diamond.need_shop".equals(Loans.diamondBlock(w.getServer(), owner, PhoneTier.MAX_LEVEL, day)), "loan without a Diamond shop");
-        ShopZones zones = ShopZones.get(w);
-        ShopZones.Zone gold = new ShopZones.Zone(UUID.randomUUID(), owner, "selftest", near.offset(200, 60, 200), ShopTier.GOLD.rank());
-        ShopZones.Zone dia = new ShopZones.Zone(UUID.randomUUID(), owner, "selftest", near.offset(260, 60, 200), ShopTier.DIAMOND.rank());
-        try {
-            zones.add(gold);
-            check("tcgshop.loan.diamond.need_shop".equals(Loans.diamondBlock(w.getServer(), owner, PhoneTier.MAX_LEVEL, day)), "a Gold shop unlocked the Diamond loan");
-            zones.add(dia);
-            check(Loans.diamondBlock(w.getServer(), owner, PhoneTier.MAX_LEVEL, day) == null, "a Diamond shop did not unlock the loan");
-            check("tcgshop.loan.diamond.need_phone".equals(Loans.diamondBlock(w.getServer(), owner, 0, day)), "the Diamond loan ignores the phone tier");
-            long[] parts = Ranking.parts(w.getServer(), owner);
-            check(parts[1] == ShopTier.GOLD.price + ShopTier.DIAMOND.price, "shop value in the capital: " + parts[1]);
-            dia.stockValue = 70_000; // review fix: display stock is part of the capital
-            check(Ranking.parts(w.getServer(), owner)[3] == 70_000, "display stock not in the capital");
-            check(Loans.diamondBlock(w.getServer(), owner, PhoneTier.MAX_LEVEL, day) == null, "Diamond loan check before accepting");
-            zones.remove(dia);
-            check("tcgshop.loan.diamond.need_shop".equals(Loans.diamondBlock(w.getServer(), owner, PhoneTier.MAX_LEVEL, day)),
-                    "the Diamond loan stays acceptable after the Diamond shop is gone");
-        } finally {
-            zones.remove(gold);
-            zones.remove(dia);
-        }
-        TcgShop.LOGGER.info("[selftest] phone_systems: Diamond loan OK ({} for {} days, only with a Diamond shop)", c.diamondLoanAmount, c.diamondLoanTermDays);
-    }
 
     private static void setReward() {
         var eco = dev.tcgshop.EconomyConfig.INSTANCE;

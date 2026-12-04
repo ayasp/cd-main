@@ -328,7 +328,6 @@ public final class PhoneUpgrades {
     static void buy(ServerPlayer p, int target) {
         PhoneConfig c = PhoneConfig.INSTANCE;
         if (!c.enabled || !hasPhone(p)) return;
-        if (Loans.blocksPhonePurchase(p)) return; // 1.0: no phone purchases while a loan is active
         PhoneState.Entry e = entry(p);
         if (target != e.tier + 1 || target > PhoneTier.MAX_LEVEL) { sync(p, null, null); return; }
         if (!CobbleDollarsBridge.isAvailable()) {

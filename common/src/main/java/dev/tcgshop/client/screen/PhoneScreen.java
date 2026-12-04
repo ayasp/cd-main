@@ -60,7 +60,6 @@ public class PhoneScreen extends Screen {
     /** 1.0 apps: Messages (inbox, compose, loan offers), Stats (money, tips, pros and cons) and Loans (Wholesaler credit). */
     private final dev.tcgshop.client.phone.MessagesApp messagesApp = new dev.tcgshop.client.phone.MessagesApp();
     private final dev.tcgshop.client.phone.StatsApp statsApp = new dev.tcgshop.client.phone.StatsApp();
-    private final dev.tcgshop.client.phone.LoansApp loansApp = new dev.tcgshop.client.phone.LoansApp();
     /** 1.1: Ranking app (beat Don Cobbledome). */
     private final dev.tcgshop.client.phone.RankingApp rankingApp = new dev.tcgshop.client.phone.RankingApp();
     /** 1.2: Tournaments app (host / join PTCG tournaments against AI duelists and players). */
@@ -167,7 +166,6 @@ public class PhoneScreen extends Screen {
         // 1.0 apps (after the first four: the dock uses indices 0-3)
         apps.add(new AppDef("messages", 0xFF2E8BE8, () -> ItemStack.EMPTY));
         apps.add(new AppDef("stats", 0xFF7C4DFF, () -> ItemStack.EMPTY));
-        apps.add(new AppDef("loans", 0xFFB8860B, () -> ItemStack.EMPTY));
         apps.add(new AppDef("ranking", 0xFFD4A017, () -> ItemStack.EMPTY)); // 1.1
         apps.add(new AppDef("tourney", 0xFFE0A030, () -> new ItemStack(Items.GOLDEN_SWORD))); // 1.2
         apps.add(new AppDef("empire", dev.tcgshop.lategame.empire.client.EmpireApp.COLOR, () -> ItemStack.EMPTY)); // 1.3: late game
@@ -475,11 +473,6 @@ public class PhoneScreen extends Screen {
                 topBar(ctx, def("park"), mouseX, mouseY);
                 parkApp.render(ctx, sx + 8, sy + 41, sw - 16, sh - 52, mouseX, mouseY, (x, y, w, h, r) -> areas.add(new Area(x, y, w, h, r)));
             }
-            case LOANS -> {
-                topBar(ctx, def("loans"), mouseX, mouseY);
-                loansApp.render(ctx, sx + 8, sy + 41, sw - 16, sh - 52, mouseX, mouseY, (x, y, w, h, r) -> areas.add(new Area(x, y, w, h, r)),
-                        this::openMessage);
-            }
         }
         // 1.0: notices (purchase done, not enough money...) on their own opaque layer above the app
         int nw = Math.min(sw - 16, 260);
@@ -533,7 +526,7 @@ public class PhoneScreen extends Screen {
         if (a.key.equals("messages")) {
             int n = dev.tcgshop.client.phone.PhoneAppsClient.unread();
             if (n > 0) Ui.badge(ctx, x + s - 3, badgeY, n);
-        } else if (a.key.equals("loans") && (dev.tcgshop.client.phone.PhoneAppsClient.pendingOffer() || loanDue())) Ui.badge(ctx, x + s - 3, badgeY, 1);
+        }
         if (!dev.tcgshop.client.phone.PhoneClient.appUnlocked(a.key)) { // app from a higher phone tier: greyed out with a padlock
             int lift = hover ? 2 : 0, r = Math.max(3, s / 4);
             Ui.rounded(ctx, x, y - lift, s, s, r, 0xB0141620);
@@ -882,10 +875,6 @@ public class PhoneScreen extends Screen {
             case "stats" -> {
                 statsApp.onEnter();
                 open(App.STATS);
-            }
-            case "loans" -> {
-                loansApp.onEnter();
-                open(App.LOANS);
             }
             case "ranking" -> {
                 rankingApp.onEnter();
@@ -1283,8 +1272,6 @@ public class PhoneScreen extends Screen {
         if (dev.tcgshop.client.phone.PhoneAppsClient.hasLoan()) {
             int bw = sw - rw - 8;
             Ui.rounded(ctx, sx + rw, top, bw, 14, 4, 0xCC6A1A1A);
-            Ui.text(ctx, Component.translatable("tcgshop.loan.market_banner"), sx + rw, top + 2, bw, 10, 0xFFFFD0D0, false);
-            areas.add(new Area(sx + rw, top, bw, 14, () -> openApp("loans")));
             top += 17;
         }
         top += dev.tcgshop.client.phone.DiscountTag.strip(ctx, sx + rw, top, sw - rw - 8, marketGoods, marketPrices, mouseX, mouseY);
@@ -1593,7 +1580,6 @@ public class PhoneScreen extends Screen {
         if (app == App.FURNITURE) { furniture.mouseScrolled(mouseX, mouseY, v); return true; }
         if (app == App.MESSAGES) { messagesApp.scroll(v); return true; }
         if (app == App.STATS) { statsApp.scroll(v); return true; }
-        if (app == App.LOANS) { loansApp.scroll(v); return true; }
         if (app == App.RANKING) { rankingApp.scroll(v); return true; }
         if (app == App.EMPIRE) { empireApp.scroll(v); return true; }
         if (app == App.PARK) { parkApp.scroll(v); return true; } // 1.3 (C7)

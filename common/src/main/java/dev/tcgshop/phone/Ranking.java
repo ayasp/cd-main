@@ -212,8 +212,7 @@ public final class Ranking extends SavedData {
                 stock += Math.max(0, z.stockValue);
             }
         stock = sat(stock, dev.tcgshop.lategame.empire.Empire.assetValue(server, id)); // 1.3: late-game Empire assets (registered systems)
-        Loans.Credit cr = Loans.peek(server, id);
-        long owed = cr != null && cr.loan != null ? cr.loan.owed : 0;
+        long owed = 0; // 1.5: loans are removed
         return new long[]{registers, shops, owed, stock, binderValue(server, id)};
     }
 

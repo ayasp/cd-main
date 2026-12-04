@@ -27,7 +27,6 @@ public final class PhoneApps {
             ServerPlayer sp = player;
             player.server.execute(() -> {
                 PhoneMessages.sync(sp, null);
-                Loans.sync(sp);
             });
         });
         PlayerEvents.LEAVE.register(player -> {
@@ -43,7 +42,6 @@ public final class PhoneApps {
     static void handle(ServerPlayer p, CompoundTag d) {
         String a = d.getString("a");
         if (a.equals("messages") || a.startsWith("msg_")) PhoneMessages.handle(p, d);
-        else if (a.equals("loans") || a.startsWith("loan_")) Loans.handle(p, d);
         else if (a.equals("stats")) PhoneStats.send(p);
         else if (a.equals("sales_history")) dev.tcgshop.shop.SalesHistory.request(p, d); // 1.3.5 (F4): Shop app > History (one page)
         else if (a.equals("box_open")) dev.tcgshop.pack.BoxGloves.handle(p, d); // 1.1: Box-Opening Gloves answer
@@ -56,7 +54,6 @@ public final class PhoneApps {
 
     private static void tick(MinecraftServer server) {
         PhoneMessages.tick(server);
-        if (server.getTickCount() % 400 == 0) Loans.tick(server); // every 20 s
     }
 
     /**

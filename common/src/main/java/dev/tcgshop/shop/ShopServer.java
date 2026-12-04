@@ -524,7 +524,6 @@ public final class ShopServer {
                 return;
             }
             // 1.0: no hiring from the phone while a Wholesaler loan is active (firing is still allowed: it costs nothing)
-            if (dev.tcgshop.phone.Loans.blocksPurchase(player, "tcgshop.loan.notice.blocked_staff")) return;
             double hf = dev.tcgshop.events.EventManager.hireFactor(player, false); // 0.9 events: "someone is looking for work"
             long cost = Math.round((cashier ? CASHIER_HIRE : GUARD_HIRE) * hf);
             if (!CobbleDollarsBridge.tryCharge(player, cost)) {
@@ -574,7 +573,6 @@ public final class ShopServer {
                 player.displayClientMessage(Component.translatable(cap <= 0 ? "tcgshop.staff.janitor_off" : "tcgshop.staff.janitor_max", cap).withStyle(ChatFormatting.YELLOW), false);
                 return;
             }
-            if (dev.tcgshop.phone.Loans.blocksPurchase(player, "tcgshop.loan.notice.blocked_staff")) return;
             double hf = dev.tcgshop.events.EventManager.hireFactor(player, false);
             long cost = Math.round(JANITOR_HIRE * hf);
             if (!CobbleDollarsBridge.tryCharge(player, cost)) {

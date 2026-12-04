@@ -218,3 +218,14 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
   titles list in PhoneScreen, `ClientCollection.titles/playerTitles/title`, `TitlesPayload` and the `titles`/`title`
   fields of CollectionSyncPayload / CollectionDeltaPayload, `BinderActionPayload.TITLE_SET`, and the comments that
   still mention Titles (PhoneItem, PhoneScreen, PhoneTier).
+
+
+## N. Status 2026-12-04: step 4a (loans) DONE in code
+- `phone/Loans.java` and `client/phone/LoansApp.java` deleted. Loan guards removed (shops, staff upgrades, grading,
+  phone purchases, casino, stock). Stats and Ranking no longer read credit. The phone app grid has no Loans entry.
+- Left for a cleanup pass (dead code): `PhoneAppsClient` (loans state, requestLoans, hasLoan, pendingOffer),
+  `PhoneScreen` (loanDue, the \"loans\" cases and openApp branch, the loan badge logic), `StatsApp` (credit row),
+  `PhoneConfig` loan settings (diamond loan, loanMinTier), `PhoneTier` \"loans\" entry, the loan message kind
+  (`KIND_LOAN_OFFER`, MessagesApp offer box), `PhonePayloads` comment, and lang keys `tcgshop.loan.*`,
+  `tcgshop.stats.credit`, `tcgshop.casino.loan_blocked`.
+- Next: step 4b (Don Cobbledome rivalry, `lategame/rivalry`).

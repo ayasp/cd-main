@@ -103,7 +103,6 @@ public final class JanitorUpgrades {
             player.displayClientMessage(Component.translatable("tcgshop.janup.maxed", statName(s)).withStyle(ChatFormatting.YELLOW), false);
             return;
         }
-        if (dev.tcgshop.phone.Loans.blocksPurchase(player, "tcgshop.loan.notice.blocked_staff")) return;
         long price = cost(s, cur + 1);
         if (!CobbleDollarsBridge.tryCharge(player, price)) {
             player.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(price)).withStyle(ChatFormatting.RED), false);

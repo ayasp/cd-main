@@ -21,7 +21,6 @@ public final class PhoneStore {
 
     /** Same arguments as ShopServer.buy (goods = the catalog BEFORE storeView, factor = the base factor). */
     public static void buy(StoreBuyPayload p, ServerPlayer player, List<ItemStack> goods, double factor) {
-        if (p.source() == -1 && Loans.blocksPhonePurchase(player)) return; // 1.0: no phone purchases while a loan is active
         List<ItemStack> view = PhoneUpgrades.storeView(player, p.source(), goods);
         if (p.index() < 0 || p.index() >= view.size()) {
             ShopServer.buy(p, player, goods, factor); // ignores it too (stale catalog)
@@ -29,7 +28,6 @@ public final class PhoneStore {
         }
         ItemStack item = view.get(p.index()).copy();
         // 1.0 beta 3: no gambling while a loan is active, so scratch tickets can't be bought from the Wholesaler either
-        if (item.getItem() instanceof dev.tcgshop.casino.ScratchCardItem && Loans.blocksPurchase(player, "tcgshop.casino.loan_blocked")) return;
         int qty = Math.max(1, Math.min(64, p.qty()));
         int need = PhoneUpgrades.requiredTier(item, p.source() == -1);
         boolean locked = need > PhoneUpgrades.level(player);

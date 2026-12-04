@@ -97,9 +97,8 @@ public final class PhoneStats {
         TipLedger.Entry tips = TipLedger.of(server, owner);
         long tipsToday = TipLedger.today(server, owner, day);
         int charisma = dev.tcgshop.shop.Charisma.level(server, owner);
-        Loans.Credit credit = Loans.peek(server, owner);
-        int score = credit == null ? Loans.SCORE_START : credit.score;
-        Loans.Loan loan = credit == null ? null : credit.loan;
+        int score = 0; // 1.5: loans are removed
+        Object loan = null;
 
         CompoundTag d = new CompoundTag();
         d.putString("k", "stats");
