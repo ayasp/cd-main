@@ -181,6 +181,8 @@ public class EconomyConfig {
     // --- Notifications ---
     /** Announce all of the mod's advancements in chat (not just challenges). */
     public boolean announceAllAdvancements = true;
+    /** 実績の報酬（円）。実績は電話のメッセージで届き、そのメッセージを開くと1回だけ付与される。0 = 報酬なし。 */
+    public long achievementReward = 1_000;
 
     // --- 1.0 play table (ptcg/PlayTables; values are clamped where they are read) ---
     /** Chairs (CobbleFurnies or any modded seat) the play table needs nearby before anyone can play at it. 0 = no requirement. */
@@ -451,6 +453,7 @@ public class EconomyConfig {
 
     private void fillHelp() {
         _help.clear();
+        _help.put("achievementReward", "Money (in 円) paid when the player opens an achievement message. Achievements arrive as phone messages (subject = name, body = description). 0 = no reward.");
         _help.put("aplicar", "Edit this file and run /tcgshop reload (operator) or restart. Card/pack prices are tuned with cobbleDollarsPerUsd in tcgshop.json or with a datapack.");
         _help.put("itemPrices", "Fixed price of each furniture piece/tool/shop core (shop_core_*) in CobbleDollars.");
         _help.put("oneShopPerPlayer", "1.0: a player can own only one shop until one of their shops is Amethyst or higher. Players who already own several keep them. false = no limit.");
@@ -744,6 +747,7 @@ public class EconomyConfig {
         if (rarityMult == null) rarityMult = new java.util.LinkedHashMap<>();
         rarityMult.replaceAll((k, v) -> v == null ? 1.0 : Math.max(0, v)); // 負の値は0に直す
         if (_help == null) _help = new LinkedHashMap<>();
+        achievementReward = Math.max(0, Math.min(1_000_000_000L, achievementReward));
     }
 
     private static long[] len(long[] a, long[] def) {

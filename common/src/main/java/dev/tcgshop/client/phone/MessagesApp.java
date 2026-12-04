@@ -148,7 +148,8 @@ public final class MessagesApp {
             Component from = m.from().copy().withStyle(ChatFormatting.BOLD);
             ctx.drawString(tr, Component.literal(Ui.ellipsis(from.getString(), w - 30 - ww)).withStyle(ChatFormatting.BOLD), x + 16, ry + 4,
                     m.gold() ? Ui.GOLD : m.read() ? 0xFFCCD2E6 : 0xFFFFFFFF, false);
-            String snippet = m.loanOffer() ? offerLine(m).getString() : m.raiseRequest() ? raiseLine(m).getString() : m.body().getString();
+            String snippet = m.loanOffer() ? offerLine(m).getString() : m.raiseRequest() ? raiseLine(m).getString()
+                    : m.achievement() ? Component.translatable(m.extra().getString("subject")).getString() : m.body().getString();
             ctx.drawString(tr, Ui.ellipsis(snippet.replace('\n', ' '), w - 24), x + 16, ry + 16, m.loanOffer() ? 0xFFFFE9A8 : m.raiseRequest() ? 0xFFB8E8FF : 0xFF9A9FB8, false);
             final long id = m.id();
             if (ry + rowH > top && ry < top + lh) sink.add(x + 3, Math.max(ry, top), w - 6, Math.min(rowH - 2, top + lh - Math.max(ry, top)), () -> open(id));
@@ -182,9 +183,20 @@ public final class MessagesApp {
         // body
         int ty = y + 27;
         ctx.enableScissor(x + 4, y + 22, x + w - 4, by - 2);
+        if (m.achievement()) { // 件名 = 実績名
+            ctx.drawString(tr, Component.translatable(m.extra().getString("subject")).copy().withStyle(ChatFormatting.BOLD), x + 10, ty, Ui.GOLD, false);
+            ty += 14;
+        }
         for (FormattedCharSequence line : tr.split(m.body(), w - 20)) {
             ctx.drawString(tr, line, x + 10, ty, 0xFFE4E8F4, false);
             ty += 10;
+        }
+        if (m.achievement()) { // 報酬（開くと付与される）
+            long reward = m.extra().getLong("reward");
+            Component line = m.achievementClaimed() || reward <= 0 ? Component.translatable("tcgshop.achievement.claimed")
+                    : Component.translatable("tcgshop.achievement.reward", PriceService.format(reward));
+            ctx.drawString(tr, line, x + 10, ty + 4, 0xFF9FE39F, false);
+            ty += 14;
         }
         if (m.loanOffer()) ty = offerBox(ctx, m, x + 8, ty + 6, w - 16, mouseX, mouseY, sink);
         if (m.raiseRequest()) ty = raiseBox(ctx, m, x + 8, ty + 6, w - 16, mouseX, mouseY, sink);

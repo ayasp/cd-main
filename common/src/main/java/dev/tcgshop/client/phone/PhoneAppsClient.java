@@ -43,6 +43,16 @@ public final class PhoneAppsClient {
             return dev.tcgshop.shop.StaffRaises.KIND.equals(kind);
         }
 
+        /** 実績のメッセージか（件名 = 実績名、報酬は開くと付与）。 */
+        public boolean achievement() {
+            return "achievement".equals(kind);
+        }
+
+        /** 実績の報酬を受け取り済みか。 */
+        public boolean achievementClaimed() {
+            return extra.getBoolean("claimed");
+        }
+
         /** 1.2: raise request status: "" pending, else StaffRaises.ST_* ("expired" also once its last day has passed). */
         public String raiseState() {
             if (!raiseRequest()) return "";
@@ -250,7 +260,8 @@ public final class PhoneAppsClient {
 
     /** Marks a message as read (locally at once, then on the server). */
     public static void markRead(Msg m) {
-        if (m.read) return;
+        // a read message is sent again only while its achievement reward is still unpaid (a bank that was missing)
+        if (m.read && !(m.achievement() && !m.achievementClaimed())) return;
         inbox.replaceAll(x -> x.id == m.id ? new Msg(x.id, x.sender, x.senderName, x.contact, x.body, true, x.gold, x.day, x.kind, x.extra) : x);
         act("msg_read", d -> d.putLong("id", m.id));
     }

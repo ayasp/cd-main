@@ -242,7 +242,11 @@ public final class PhoneMessages extends SavedData {
             case "messages" -> sync(p, null);
             case "msg_read" -> {
                 long id = d.getLong("id");
-                for (Msg m : list) if (m.id == id && !m.read) { m.read = true; st.setDirty(); }
+                for (Msg m : list) if (m.id == id) {
+                    m.read = true;
+                    dev.tcgshop.achievement.Achievements.claim(p, m); // 実績の報酬（開くと一度だけ）
+                    st.setDirty();
+                }
                 sync(p, null);
             }
             case "msg_read_all" -> {

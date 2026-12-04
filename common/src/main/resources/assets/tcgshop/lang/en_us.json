@@ -15188,5 +15188,7 @@
   "tcgshop.mansion.rebuild.started": "Rebuilding your MasterBall Mansion! Stay nearby until it is done.",
   "tcgshop.mansion.rebuild.err_none": "You don't have a MasterBall Mansion.",
   "tcgshop.mansion.rebuild.err_expired": "No rebuild is waiting for confirmation; use /tcgshop mansion rebuild first.",
-  "tcgshop.mansion.legendary_arrived_old": "✦ A legendary Pokémon has moved into your MasterBall Mansion: %s! It lives in the garden; rebuild your estate to give it a shrine."
+  "tcgshop.mansion.legendary_arrived_old": "✦ A legendary Pokémon has moved into your MasterBall Mansion: %s! It lives in the garden; rebuild your estate to give it a shrine.",
+  "tcgshop.achievement.reward": "Reward: %s",
+  "tcgshop.achievement.claimed": "Reward received"
 }

@@ -34,9 +34,6 @@ import java.util.Set;
  *  · Our own advancements (data/tcgshop/advancement): unique cards, collection value, complete sets...
  */
 public final class CardAdvancements {
-    private record Crit(AdvancementHolder entry, String name) {}
-
-    private static Map<String, List<Crit>> index;
     private static Map<String, Set<String>> setCards;
 
     public static final int[] UNIQUE_MILESTONES = {25, 100, 250, 500, 1000, 2500, 5000};
@@ -44,31 +41,8 @@ public final class CardAdvancements {
 
     private CardAdvancements() {}
 
-    /** Called when datapacks are reloaded: the index is rebuilt the next time. */
+    /** Kept for the datapack reload hook (no index any more: achievements are plain messages now). */
     public static void invalidate() {
-        index = null;
-    }
-
-    private static Map<String, List<Crit>> index(MinecraftServer server) {
-        if (index != null) return index;
-        Map<String, List<Crit>> map = new HashMap<>();
-        for (AdvancementHolder e : server.getAdvancements().getAllAdvancements()) {
-            if (e.id().getNamespace().equals("minecraft")) continue;
-            for (Map.Entry<String, Criterion<?>> c : e.value().criteria().entrySet()) {
-                if (!(c.getValue().triggerInstance() instanceof InventoryChangeTrigger.TriggerInstance cond)) continue;
-                if (cond.items().size() != 1) continue;
-                ItemPredicate pred = cond.items().get(0);
-                if (pred.items().isEmpty()) continue;
-                HolderSet<Item> list = pred.items().get();
-                if (list.size() != 1) continue;
-                Holder<Item> item = list.get(0);
-                ResourceLocation id = BuiltInRegistries.ITEM.getKey(item.value());
-                if (CardInfo.isCard(id)) map.computeIfAbsent(id.toString(), k -> new ArrayList<>()).add(new Crit(e, c.getKey()));
-            }
-        }
-        TcgShop.LOGGER.info("Card advancements indexed: {} cards with collection criteria", map.size());
-        index = map;
-        return map;
     }
 
     /** All registered cards, grouped by set. */
@@ -84,13 +58,10 @@ public final class CardAdvancements {
 
     /** Credits the cards of a just-opened binder. */
     public static void credit(ServerPlayer player, CardCollection c, dev.tcgshop.collection.BinderData binder, Collection<String> ids) {
-        Map<String, List<Crit>> idx = index(player.getServer());
         int oldUnique = c.credited.size();
         for (String id : ids) {
             if (dev.masterball.api.card.CardCatalog.isRemovedId(id)) continue; // TCG Pocket: removed in 0.9
             c.credited.add(id);
-            List<Crit> crits = idx.get(id);
-            if (crits != null) for (Crit k : crits) player.getAdvancements().award(k.entry, k.name);
         }
         int unique = c.credited.size();
         if (unique > 0) grant(player, "first_binder");
@@ -277,14 +248,12 @@ public final class CardAdvancements {
         }
     }
 
+    /** 機能: 実績を達成させる（メッセージで届き、開くと報酬）。 */
     public static void grant(ServerPlayer player, String path) {
-        AdvancementHolder e = player.getServer().getAdvancements().get(ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, path));
-        if (e == null) return;
-        for (String crit : e.value().criteria().keySet()) player.getAdvancements().award(e, crit);
+        dev.tcgshop.achievement.Achievements.grant(player, path);
     }
 
     public static boolean isDone(ServerPlayer player, String fullId) {
-        AdvancementHolder e = player.getServer().getAdvancements().get(ResourceLocation.parse(fullId));
-        return e != null && player.getAdvancements().getOrStartProgress(e).isDone();
+        return dev.tcgshop.achievement.Achievements.has(player, fullId.startsWith("tcgshop:") ? fullId.substring(8) : fullId);
     }
 }

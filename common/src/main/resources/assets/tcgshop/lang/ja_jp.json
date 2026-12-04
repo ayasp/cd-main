@@ -15348,5 +15348,7 @@
   "tcgshop.lstaff.say.caught.3": "%s、私が勤務中は、このショップで偽物を売らせません。",
   "tcgshop.lstaff.say.caught.4": "紙質が違って、文字がぼやけています。今すぐ出ていって、%s。",
   "tcgshop.lstaff.say.caught.5": "%s、シリアルの箱にだってもっと良い偽物がありますよ。出ていってください。",
-  "tcgshop.sponsor.err.busy": "対戦中やリーグの待機列にいる間は、賭け金をロックしています（操作できません）。"
+  "tcgshop.sponsor.err.busy": "対戦中やリーグの待機列にいる間は、賭け金をロックしています（操作できません）。",
+  "tcgshop.achievement.reward": "報酬: %s",
+  "tcgshop.achievement.claimed": "報酬は受け取り済み"
 }
