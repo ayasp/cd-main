@@ -913,6 +913,10 @@ public final class ShopLife {
         String flow = (int) Math.round(ShopMissions.flow(z) * 100) + "%";
         for (int i = gained.nextSetBit(0); i >= 0 && i < ShopMissions.COUNT; i = gained.nextSetBit(i + 1)) {
             n++;
+            ShopMissions.Mission done = ShopMissions.Mission.values()[i];
+            // 1.5: a completed mission arrives as a phone message (subject = mission name, body = its detail), reward on open
+            dev.tcgshop.achievement.Achievements.sendReward(server, owner.getUUID(), "tcgshop.mission." + done.key,
+                    "tcgshop.mission." + done.key + ".hint", dev.tcgshop.EconomyConfig.INSTANCE.missionReward, true);
             if (shown >= 3) continue; // several at once: the rest go in one summary line
             shown++;
             ShopMissions.Mission m = ShopMissions.Mission.values()[i];

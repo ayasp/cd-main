@@ -174,3 +174,15 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
 4. Loans (H3), Don rivalry (H4)
 5. Seal (H5), delivery drones (H6), staff academy (H7), prestige (H9)
 6. Empire (H10), world generation (H12), then the leftover lang keys and items
+
+
+## K. Decisions 2026-12-04 (later): rewards come through missions
+
+- A completed shop mission (105 missions) arrives as a phone message: subject = mission name, body = the mission's
+  hint text, reward = `missionReward` (default 1,000円), paid when the message is opened (once). DONE in code.
+- Achievements are sent the same way (`Achievements.sendReward`), with `achievementReward`. The request says the
+  achievements with rewards should be merged INTO the missions. NOT DONE yet: the achievement list has to become
+  missions (one list, one message type). Until then both kinds exist.
+- Vanilla advancement progress and its toasts are removed (mixins and the rich toast). DONE in code.
+- Titles: still to remove (see H11). Titles are not part of the new message rule.
+- Open question: is `missionReward` one amount for all missions, or a different amount per mission? Default: one amount.

@@ -51,13 +51,22 @@ public final class Achievements extends SavedData {
         Achievements a = get(server);
         if (!a.done.computeIfAbsent(p.getUUID(), k -> new HashSet<>()).add(id)) return;
         a.setDirty();
+        sendReward(server, p.getUUID(), "advancement.tcgshop." + id + ".title", "advancement.tcgshop." + id + ".desc",
+                EconomyConfig.INSTANCE.achievementReward, true);
+    }
+
+    /**
+     * 機能: 報酬つきのメッセージを送る（件名 = subjectKey、内容 = bodyKey、開くと reward 円が付与される）。
+     * 実績と、ショップのミッションの両方で使う。
+     */
+    public static void sendReward(MinecraftServer server, UUID to, String subjectKey, String bodyKey, long reward, boolean gold) {
+        if (server == null || to == null) return;
         CompoundTag extra = new CompoundTag();
-        extra.putString("id", id);
-        extra.putString("subject", "advancement.tcgshop." + id + ".title");
-        extra.putLong("reward", Math.max(0, EconomyConfig.INSTANCE.achievementReward));
+        extra.putString("subject", subjectKey);
+        extra.putLong("reward", Math.max(0, reward));
         extra.putBoolean("claimed", false);
-        PhoneMessages.sendFull(server, p.getUUID(), PhoneMessages.SENDER_SYSTEM, "", null, "",
-                Component.translatable("advancement.tcgshop." + id + ".desc"), true, KIND, extra);
+        PhoneMessages.sendFull(server, to, PhoneMessages.SENDER_SYSTEM, "", null, "",
+                Component.translatable(bodyKey), gold, KIND, extra);
     }
 
     /**

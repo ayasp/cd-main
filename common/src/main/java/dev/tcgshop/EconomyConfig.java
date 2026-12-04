@@ -180,7 +180,8 @@ public class EconomyConfig {
 
     // --- Notifications ---
     /** Announce all of the mod's advancements in chat (not just challenges). */
-    public boolean announceAllAdvancements = true;
+    /** 1.5: reward (円) of a completed shop mission, paid when its message is opened. 0 = none. */
+    public long missionReward = 1_000;
     /** 実績の報酬（円）。実績は電話のメッセージで届き、そのメッセージを開くと1回だけ付与される。0 = 報酬なし。 */
     public long achievementReward = 1_000;
 
@@ -748,6 +749,7 @@ public class EconomyConfig {
         rarityMult.replaceAll((k, v) -> v == null ? 1.0 : Math.max(0, v)); // 負の値は0に直す
         if (_help == null) _help = new LinkedHashMap<>();
         achievementReward = Math.max(0, Math.min(1_000_000_000L, achievementReward));
+        missionReward = Math.max(0, Math.min(1_000_000_000L, missionReward));
     }
 
     private static long[] len(long[] a, long[] def) {

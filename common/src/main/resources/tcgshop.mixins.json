@@ -8,15 +8,12 @@
     "MobTargetMixin",
     "MobTargetOverrideMixin",
     "LivingEntityNpcMixin",
-    "PlayerAdvancementTrackerMixin",
     "ServerPlayerDeathMixin"
   ],
   "injectors": {
     "defaultRequire": 1
   },
   "client": [
-    "client.ToastManagerMixin",
-    "client.AdvancementToastAccessor",
     "client.PlayerEntityRendererMixin",
     "client.PlayerEntityRendererInvoker",
     "client.InteractWheelMixin",
