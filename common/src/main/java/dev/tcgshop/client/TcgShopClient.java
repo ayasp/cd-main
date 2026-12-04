@@ -218,8 +218,6 @@ public class TcgShopClient {
 
         ClientEvents.TOOLTIP.register((stack, tooltipContext, type, lines) -> {
             if (!CardInfo.isCard(stack)) return;
-            if (dev.tcgshop.entity.CollectorTheft.isStolen(stack)) // 1.0 beta 3: card stolen from a collector who is still after it
-                lines.add(Math.min(1, lines.size()), Component.translatable("tcgshop.collector_theft.tooltip").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
             int grade = dev.tcgshop.grading.Grading.grade(stack);
             if (grade > 0) {
                 Component brand = dev.tcgshop.lategame.labs.LabBrand.tooltip(stack, grade); // 1.3 (C3): slab of a player's own grading lab

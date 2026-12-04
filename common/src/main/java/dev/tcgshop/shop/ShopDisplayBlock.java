@@ -231,7 +231,6 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
                 player.displayClientMessage(Component.translatable("tcgshop.home.not_yours").withStyle(ChatFormatting.RED), true);
                 return Put.FAIL;
             }
-            if (dev.tcgshop.entity.CollectorTheft.refuseHot(player, stack)) return Put.FAIL; // 1.0 beta 3: no hiding a hunted card
             if (slot >= 0 && ShopServer.canMerge(be.getItem(slot), stack)) {
                 ItemStack cur = be.getItem(slot).copy();
                 int add = Math.min(stack.getCount(), cur.getMaxStackSize() - cur.getCount());
@@ -265,7 +264,6 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
             dev.tcgshop.lategame.park.ParkRules.tellNotForSale(player);
             return Put.FAIL;
         }
-        if (dev.tcgshop.entity.CollectorTheft.refuseHot(player, stack)) return Put.FAIL; // 1.0 beta 3: a hunted card is not put up for sale
         ShopServer.stock(player, be, stack, slot);
         return Put.DONE;
     }

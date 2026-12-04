@@ -282,7 +282,6 @@ public final class BinderServer {
             if (card.isEmpty()) continue;
             if (!CardInfo.isCard(card)) { back.accept(card.copy()); continue; }
             // 1.0 beta 3: a card stolen from a collector who is still hunting for it stays in the inventory
-            if (dev.tcgshop.entity.CollectorTheft.refuseHot(player, card)) { back.accept(card.copy()); continue; }
             boolean graded = dev.tcgshop.grading.Grading.isGradedOrDamaged(card); // 1.2: damaged cards were counted before grading
             ItemStack rest = card.copy();
             while (!rest.isEmpty()) {
@@ -313,11 +312,9 @@ public final class BinderServer {
         Inventory inv = player.getInventory();
         List<String> credit = new ArrayList<>();
         int filed = 0, left = 0;
-        boolean hot = false;
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack card = inv.getItem(i);
             if (!CardInfo.isCard(card)) continue;
-            if (dev.tcgshop.entity.CollectorTheft.isHot(player.getServer(), card)) { hot = true; continue; } // 1.0 beta 3: stays in the inventory
             String id = CardInfo.id(card).toString();
             boolean graded = dev.tcgshop.grading.Grading.isGradedOrDamaged(card); // 1.2: damaged cards were counted before grading
             int before = card.getCount();
@@ -333,7 +330,6 @@ public final class BinderServer {
             else left += card.getCount();
         }
         if (!credit.isEmpty()) CardAdvancements.credit(player, CollectionService.playerData(player), null, credit);
-        if (hot) dev.tcgshop.entity.CollectorTheft.sayHot(player);
         if (filed == 0 && left == 0) player.displayClientMessage(Component.translatable("tcgshop.binder.nothing_to_deposit").withStyle(ChatFormatting.GRAY), true);
         else notifyFiled(player, d, filed, left);
         return d;

@@ -137,7 +137,7 @@ public final class CardsKit {
     /** Does that stack satisfy "card id at minGrade or better" (0 = any undamaged copy; never a stolen or counterfeit card)? */
     public static boolean matches(ItemStack st, String id, int minGrade) {
         if (st.isEmpty() || !CardInfo.isCard(st) || !CardInfo.id(st).toString().equals(id)) return false;
-        if (Grading.isDamaged(st) || dev.tcgshop.entity.CollectorTheft.isStolen(st)
+        if (Grading.isDamaged(st)
                 || dev.tcgshop.lategame.staff.Counterfeits.is(st)) return false; // 1.3: a fake never passes as the real card
         return minGrade <= 0 || Grading.grade(st) >= minGrade;
     }

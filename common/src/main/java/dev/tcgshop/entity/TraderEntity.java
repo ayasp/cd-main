@@ -256,7 +256,7 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
             for (int i = 0; i < 36; i++) {
                 ItemStack st = inv.getItem(i);
                 if (CardInfo.isCard(st) && CardInfo.id(st).toString().equals(wid) && dev.masterball.api.card.PrintVariant.of(st).key.equals(wvar)
-                        && !CollectorTheft.isHot(player.getServer(), st)) return i; // 1.0 beta 3: never the hunted copy
+                       ) return i; // 1.0 beta 3: never the hunted copy
             }
             if (hash < 0) {
                 int b = view.find(dev.tcgshop.collection.BinderSlots.stackFor(wid, 1));
@@ -265,7 +265,7 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
         }
         // picks a new one from inventory and Binder: prefers the most valuable ones, with some randomness
         List<Integer> cards = new ArrayList<>();
-        for (int i = 0; i < 36; i++) if (CardInfo.isCard(inv.getItem(i)) && !CollectorTheft.isHot(player.getServer(), inv.getItem(i))) cards.add(i);
+        for (int i = 0; i < 36; i++) if (CardInfo.isCard(inv.getItem(i))) cards.add(i);
         int n = view.binderSize();
         for (int i = 0; i < n; i++) cards.add(dev.tcgshop.collection.BinderSlots.BASE + i);
         if (cards.isEmpty()) return -1;
@@ -334,7 +334,6 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
         var view = new dev.tcgshop.collection.BinderSlots.View(player); // 1.4.0 (O): one Binder snapshot for this request
         ItemStack mine = view.peek(a.slot());
         if (!CardInfo.isCard(mine)) return;
-        if (CollectorTheft.refuseHot(player, mine)) return; // 1.0 beta 3: no collector buys a card another one is hunting for
         if (a.action() == MarketPayloads.SELL_WISH) {
             if (a.slot() != wishSlot(player, view)) return;
             if (!CobbleDollarsBridge.isAvailable()) {
@@ -394,7 +393,6 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
             if (s < 0 || (s >= 36 && !dev.tcgshop.collection.BinderSlots.isBinder(s))) return;
             ItemStack st = view.peek(s);
             if (!CardInfo.isCard(st)) return;
-            if (CollectorTheft.refuseHot(player, st)) return; // 1.0 beta 3: stolen card still being hunted
             total += CardSales.unitValue(st);
         }
         long hv = 0;

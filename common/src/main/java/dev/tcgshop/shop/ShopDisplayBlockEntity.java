@@ -185,7 +185,7 @@ public class ShopDisplayBlockEntity extends BlockEntity implements Container {
     @Override public boolean stillValid(Player player) { return false; }
     /** 1.0 beta 3: hoppers can't sneak in a card stolen from a collector who is still hunting for it. */
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        return level == null || level.isClientSide || !dev.tcgshop.entity.CollectorTheft.isHot(level.getServer(), stack);
+        return level == null || level.isClientSide;
     }
     @Override public void clearContent() { items.clear(); itemsVersion++; }
 }

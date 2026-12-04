@@ -92,7 +92,7 @@ public final class CardSales {
         CoreResale.unlinkStale(player.getServer(), player); // 1.2 (D5): stale shop links sell as plain cores
         double sum = 0;
         int cards = 0;
-        boolean fromBinder = false, hot = false, lockedCore = false;
+        boolean fromBinder = false, lockedCore = false;
         int cores = 0;
         java.util.UUID lockedZone = null, otherZone = null; // 1.2 (D5): the dormant shop whose key was refused (mine / someone else's)
 
@@ -113,7 +113,6 @@ public final class CardSales {
             if (slot < 0 || slot >= 36) continue;
             ItemStack st = player.getInventory().getItem(slot);
             // 1.0 beta 3: a card stolen from a collector who is still hunting for it is not bought
-            if (CardInfo.isCard(st) && dev.tcgshop.entity.CollectorTheft.isHot(player.getServer(), st)) { hot = true; continue; }
             if (CoreResale.isCore(st)) { // 1.1: old shop cores, phone and Wholesaler alike, at coreResaleRate of their price
                 java.util.UUID keyOf = CoreResale.dormantOwner(player.getServer(), st); // the key of a dormant shop: never sold
                 if (keyOf != null) {
@@ -132,7 +131,6 @@ public final class CardSales {
             player.getInventory().setItem(slot, ItemStack.EMPTY);
         }
         if (fromBinder) dev.tcgshop.collection.BinderSlots.sync(player);
-        if (hot) dev.tcgshop.entity.CollectorTheft.sayHot(player);
         if (lockedCore) sayLockedKey(player, lockedZone);
         if (otherZone != null) sayOthersKey(player, otherZone);
         return new Sale(cards, (long) Math.floor(sum), cores);

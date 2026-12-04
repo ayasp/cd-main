@@ -61,7 +61,7 @@ public final class OwnedCards {
         boolean matches(ItemStack st) {
             return CardInfo.isCard(st) && !Grading.isGraded(st) && !Grading.isDamaged(st) && CardInfo.id(st).toString().equals(id)
                     && PrintVariant.of(st).key.equals(variant)
-                    && !dev.tcgshop.entity.CollectorTheft.isStolen(st) // 1.0 beta 3: a stolen card is never sold to a collector
+                    // 1.0 beta 3: a stolen card is never sold to a collector
                     && !dev.tcgshop.lategame.staff.Counterfeits.is(st); // 1.3: nor a counterfeit
         }
     }
@@ -74,7 +74,7 @@ public final class OwnedCards {
         Map<String, Owned> out = new LinkedHashMap<>();
         for (int i = 0; i < 36; i++) {
             ItemStack st = p.getInventory().getItem(i);
-            if (!CardInfo.isCard(st) || Grading.isGraded(st) || Grading.isDamaged(st) || dev.tcgshop.entity.CollectorTheft.isStolen(st)
+            if (!CardInfo.isCard(st) || Grading.isGraded(st) || Grading.isDamaged(st)
                     || dev.tcgshop.lategame.staff.Counterfeits.is(st)) continue;
             add(out, new Want(CardInfo.id(st).toString(), PrintVariant.of(st).key), st.copyWithCount(1));
         }

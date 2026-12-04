@@ -201,5 +201,6 @@ language is handled first: Japanese names in English and Spanish text, or a rewr
   `PlayerEntityRendererMixin` (player title label), `TcgNpcRenderer`, `GeneralBinderScreen` (titles list),
   `PhoneScreen`, `BinderServer`, `CollectionService`, `NpcIdentity`, `TcgShop` (species reload and broadcast),
   `PackOpener`, `SealedCases`, `ErrorPacks` (`creditPulls` calls), `ClientCollection.playerTitles`, lang keys.
-- Status: decided, NOT implemented yet. Next: implement in this order: (1) stolen-card removal (the `refuseHot` /
-  `isHot` checks, then `CollectorTheft` itself), (2) collector hunt removal and the new fine, (3) titles.
+- Status: (1) stolen-card checks REMOVED from all call sites (done). Left: the unused stolen-card methods in
+  `entity/CollectorTheft` (refuseHot, isHot, isStolen, sayHot) and the lang key `tcgshop.collector_theft.hot` /
+  `.tooltip`: delete with step (2). Next: (2) collector hunt removal and the new fine, (3) titles.

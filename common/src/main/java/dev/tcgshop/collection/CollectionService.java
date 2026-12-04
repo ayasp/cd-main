@@ -203,7 +203,6 @@ public final class CollectionService {
             if (st.isEmpty()) continue;
             if (!CardInfo.isCard(st)) { player.getInventory().placeItemBackInInventory(st.copy()); continue; } // never lose a non-card
             // 1.0 beta 3: a card stolen from a collector who is still hunting for it stays in the inventory
-            if (dev.tcgshop.entity.CollectorTheft.refuseHot(player, st)) { player.getInventory().placeItemBackInInventory(st.copy()); continue; }
             file(d, pd, st, newVariants);
             if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st) && !dev.tcgshop.lategame.staff.Counterfeits.is(st)) pd.totalObtained += st.getCount();
         }
@@ -329,18 +328,15 @@ public final class CollectionService {
         CardCollection pd = playerData(player);
         List<String> newVariants = new ArrayList<>();
         int filed = 0;
-        boolean hot = false;
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack st = inv.getItem(i);
             if (!CardInfo.isCard(st)) continue;
-            if (dev.tcgshop.entity.CollectorTheft.isHot(player.getServer(), st)) { hot = true; continue; } // 1.0 beta 3: stays in the inventory
             file(d, pd, st, newVariants);
             filed += st.getCount();
             inv.setItem(i, ItemStack.EMPTY);
         }
         if (!newVariants.isEmpty()) CardAdvancements.credit(player, pd, d, newVariants);
         else if (filed > 0) CardAdvancements.rewardCompletedSets(player, pd, d); // 1.3.5: "deposit all" can complete a set too
-        if (hot) dev.tcgshop.entity.CollectorTheft.sayHot(player);
         player.displayClientMessage(filed > 0 ? Component.translatable("tcgshop.binder.deposited", filed).withStyle(ChatFormatting.GREEN)
                 : Component.translatable("tcgshop.binder.nothing_to_deposit").withStyle(ChatFormatting.GRAY), true);
         dirty(player);

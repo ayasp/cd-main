@@ -74,7 +74,6 @@ public final class QuickStore {
             player.displayClientMessage(Component.translatable("tcgshop.quickstore.no_binder").withStyle(ChatFormatting.RED), true);
             return;
         }
-        if (CollectorTheft.refuseHot(player, held)) return;
         boolean general = CollectionService.ownedBinderId(player) != null; // Personal Binder filings print their own message
         ItemStack cards = held.copy();
         int n = cards.getCount();
@@ -109,7 +108,6 @@ public final class QuickStore {
         if (!binder.is(TcgItems.GENERAL_BINDER) && !binder.is(TcgItems.PERSONAL_BINDER)) return false;
         if (!mine(player, binder)) return false; // somebody else's binder: plain vanilla click (swap)
         if (!(player instanceof ServerPlayer sp)) return !clientOnlyClicks.test(player);
-        if (CollectorTheft.refuseHot(sp, cursor)) return true;
         int n = action == ClickAction.SECONDARY ? 1 : cursor.getCount();
         ItemStack cards = cursor.copyWithCount(n);
         List<ItemStack> back = new ArrayList<>();
