@@ -327,8 +327,12 @@ public final class PriceService {
         return Math.exp(((a + b + c) / 3.0 - 0.5) * 1.8);
     }
 
+    /**
+     * 金額の表示（円）。整数のみ、3桁ごとにカンマ（例: 1,000円、100,000,000円）。
+     * 通貨記号は config の currencySuffix（既定は「円」）。
+     */
     public static String format(long cd) {
-        return groupDots(cd) + TcgShopConfig.INSTANCE.currencySuffix;
+        return groupDots(cd).replace('.', ',') + TcgShopConfig.INSTANCE.currencySuffix;
     }
 
     /**

@@ -30,9 +30,9 @@ public class TcgShopConfig {
      */
     public double cobbleDollarsPerUsd = 1000.0;
     /** Config file version (to migrate old default values). */
-    public int configVersion = 2;
+    public int configVersion = 3;
     /** Text after money amounts. */
-    public String currencySuffix = " ₽";
+    public String currencySuffix = "円";
 
     /** Dynamic market: prices go up and down every market day. */
     public boolean marketEnabled = true;
@@ -83,6 +83,10 @@ public class TcgShopConfig {
             if (INSTANCE.configVersion < 2) { // v2: prices x4 for a balanced shop economy
                 if (INSTANCE.cobbleDollarsPerUsd == 250.0) INSTANCE.cobbleDollarsPerUsd = 1000.0;
                 INSTANCE.configVersion = 2;
+            }
+            if (INSTANCE.configVersion < 3) { // v3: money is shown in 円 (was " ₽")
+                if (" ₽".equals(INSTANCE.currencySuffix)) INSTANCE.currencySuffix = "円";
+                INSTANCE.configVersion = 3;
             }
             if (INSTANCE.marketSeed == 0) INSTANCE.marketSeed = new java.util.Random().nextLong() | 1L;
             if (INSTANCE.marketDayTicks <= 0) INSTANCE.marketDayTicks = 24000;

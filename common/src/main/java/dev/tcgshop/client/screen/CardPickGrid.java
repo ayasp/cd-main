@@ -194,9 +194,10 @@ public final class CardPickGrid {
         return v;
     }
 
+    /** 円は整数のみで表示する（小数点は付けない）。0より大きい値は最低1円。 */
     private static String money(double v) {
-        if (v >= 10 || Math.abs(v - Math.rint(v)) < 1e-6) return PriceService.format((long) Math.floor(v));
-        return String.format(java.util.Locale.ROOT, "%.2f", v).replace('.', ',') + dev.tcgshop.TcgShopConfig.INSTANCE.currencySuffix;
+        if (v <= 0) return PriceService.format(0L);
+        return PriceService.format(Math.max(1L, Math.round(v)));
     }
 
     public void scroll(double v) { scroll -= v * 26; }
