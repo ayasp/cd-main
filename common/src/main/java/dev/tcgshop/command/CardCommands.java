@@ -121,7 +121,8 @@ public final class CardCommands {
                                         .then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
                                                 .executes(c -> giveRandom(c, StringArgumentType.getString(c, "family"),
                                                         IntegerArgumentType.getInteger(c, "count")))))))
-                .then(Commands.literal("info").executes(CardCommands::info));
+                .then(Commands.literal("info").executes(CardCommands::info))
+                .then(Commands.literal("sets").executes(CardCommands::missingGenerations));
     }
 
     // ------------------------------------------------------------------ give
@@ -214,6 +215,23 @@ public final class CardCommands {
     }
 
     // ------------------------------------------------------------------ info
+
+    /** /card sets: the sets of the card catalog with no generation in setGeneration (tcgshop-economy.json), ready to paste. */
+    private static int missingGenerations(CommandContext<CommandSourceStack> c) {
+        var gens = dev.tcgshop.EconomyConfig.INSTANCE.setGeneration;
+        List<CardCatalog.SetInfo> missing = new ArrayList<>();
+        for (CardCatalog.SetInfo s : CardCatalog.sets()) if (gens == null || !gens.containsKey(s.id())) missing.add(s);
+        CommandSourceStack src = c.getSource();
+        if (missing.isEmpty()) {
+            src.sendSuccess(() -> Component.literal("すべてのセットに世代が設定されている。"), false);
+            return 0;
+        }
+        src.sendSuccess(() -> Component.literal("世代の未設定のセット: " + missing.size() + "件（tcgshop-economy.json の setGeneration に追加）")
+                .withStyle(ChatFormatting.YELLOW), false);
+        for (CardCatalog.SetInfo s : missing)
+            src.sendSuccess(() -> Component.literal("\"" + s.id() + "\"  " + s.name() + " (" + s.code() + ")").withStyle(ChatFormatting.GRAY), false);
+        return missing.size();
+    }
 
     private static int info(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();

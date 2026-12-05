@@ -50,8 +50,8 @@ public final class RankingApp {
         String s;
         if (a >= 1_000_000_000_000L) s = trim(a / 1e12) + "兆円";
         else if (a >= 100_000_000L) s = trim(a / 1e8) + "億円";
-        else if (a >= 10_000L) s = trim(a / 1e4) + "万円";
-        else s = a + "円";
+        else if (a > 10_000L) s = trim(a / 1e4) + "万円";
+        else s = dev.tcgshop.pricing.PriceService.groupDots(a) + "円";
         return (v < 0 ? "-" : "") + s;
     }
 

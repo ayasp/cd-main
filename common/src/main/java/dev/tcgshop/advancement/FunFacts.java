@@ -2,7 +2,6 @@ package dev.tcgshop.advancement;
 
 import dev.masterball.api.platform.Net;
 import dev.tcgshop.collection.CardCollection;
-import dev.tcgshop.network.FactPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,7 +34,9 @@ public final class FunFacts {
 
         Component title = Component.translatable("tcgshop.fact.title", best);
         Component body = Component.translatable("tcgshop.fact." + best);
-        if (Net.INSTANCE.canSend(player, FactPayload.ID)) Net.INSTANCE.send(player, new FactPayload(title, body));
-        dev.tcgshop.phone.PhoneMessages.notice(player, Component.literal("✦ ").withStyle(ChatFormatting.GOLD).append(body.copy().withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)));
+        // only the phone's message app (no top-right toast)
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.literal("✦ ").withStyle(ChatFormatting.GOLD)
+                .append(title.copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)).append(Component.literal("\n"))
+                .append(body.copy().withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)));
     }
 }

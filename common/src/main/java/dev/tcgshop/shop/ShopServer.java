@@ -243,13 +243,8 @@ public final class ShopServer {
         ItemStack put = held.split(held.getMaxStackSize() > 1 ? held.getCount() : 1);
         be.setItem(target, put);
         be.setPrice(target, priceOf(put, 1.0));
-        dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.shop.stocked", put.getDisplayName(),
-                Component.literal(PriceService.format(be.price(target))).withStyle(ChatFormatting.GOLD)));
         owner.level().playSound(null, be.getBlockPos(), SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 1f, 1.1f);
-        if (needsCashier(put)) {
-            ShopZones.Zone z = ShopZones.get(owner.serverLevel()).at(be.getBlockPos());
-            if (z != null && !z.cashier) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.shop.needs_cashier_hint").withStyle(ChatFormatting.YELLOW));
-        }
+        // no phone notice when stocking (the stock notice and the cashier hint are gone)
     }
 
     /** Direct purchase with right click (the owner too, for testing): the money goes to the shop's register. */

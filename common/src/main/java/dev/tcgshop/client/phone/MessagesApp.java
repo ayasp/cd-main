@@ -31,6 +31,8 @@ public final class MessagesApp {
     private long selected = -1;
     private boolean compose;
     private double listScroll;
+    /** false = mail, true = customer reviews (their own tab, 20 at most). */
+    private boolean reviewTab;
     private EditBox toField, bodyField;
     /** «Delete» needs a second click within 3 s on read messages that are still pending offers. */
     private double armedDelete = -10;
@@ -124,11 +126,17 @@ public final class MessagesApp {
         for (PhoneAppsClient.Msg m : PhoneAppsClient.inbox) if (m.read() && !m.pendingAnswer()) { anyRead = true; break; }
         Ui.button(ctx, x + 12 + bw * 2, by, bw, 15, Component.translatable("tcgshop.msg.clear"), mouseX, mouseY, anyRead, 0xFF7A2A3A);
         if (anyRead) sink.add(x + 12 + bw * 2, by, bw, 15, () -> { PhoneAppsClient.clearRead(); selected = -1; });
+        // tabs: mail / reviews
+        int tw = (w - 12) / 2, tabY = y + 22;
+        Ui.button(ctx, x + 4, tabY, tw, 14, Component.translatable("tcgshop.msg.tab.mail"), mouseX, mouseY, true, reviewTab ? 0xFF2A3350 : 0xFF3A6FD8);
+        sink.add(x + 4, tabY, tw, 14, () -> { reviewTab = false; selected = -1; listScroll = 0; });
+        Ui.button(ctx, x + 8 + tw, tabY, tw, 14, Component.translatable("tcgshop.msg.tab.review"), mouseX, mouseY, true, reviewTab ? 0xFF8A4FD0 : 0xFF2A3350);
+        sink.add(x + 8 + tw, tabY, tw, 14, () -> { reviewTab = true; selected = -1; listScroll = 0; });
         // rows
-        int top = y + 23, lh = h - 27, rowH = 30;
-        List<PhoneAppsClient.Msg> inbox = PhoneAppsClient.inbox;
+        int top = y + 40, lh = h - 44, rowH = 30;
+        List<PhoneAppsClient.Msg> inbox = PhoneAppsClient.inbox.stream().filter(m -> "review".equals(m.kind()) == reviewTab).toList();
         listScroll = Mth.clamp(listScroll, 0, Math.max(0, inbox.size() * rowH - lh));
-        if (inbox.isEmpty()) Ui.text(ctx, Component.translatable("tcgshop.msg.empty"), x, top + 20, w, 10, Ui.MUTED, false);
+        if (inbox.isEmpty()) Ui.text(ctx, Component.translatable(reviewTab ? "tcgshop.msg.review_empty" : "tcgshop.msg.empty"), x, top + 20, w, 10, Ui.MUTED, false);
         ctx.enableScissor(x + 1, top, x + w - 1, top + lh);
         for (int i = 0; i < inbox.size(); i++) {
             int ry = top + i * rowH - (int) listScroll;

@@ -1863,7 +1863,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc {
         ShopZones.get(world).setDirty();
         ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
         if (owner != null && owner.distanceToSqr(this) < 96 * 96)
-            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.review.left", getDisplayName(), "★".repeat(stars) + "☆".repeat(5 - stars),
+            dev.tcgshop.phone.PhoneMessages.sendReview(world.getServer(), owner.getUUID(), Component.translatable("tcgshop.review.left", getDisplayName(), "★".repeat(stars) + "☆".repeat(5 - stars),
                     Component.translatable(new ShopZones.Review(getName().getString(), stars, reviewKey, day).textKey())).withStyle(stars >= 4 ? ChatFormatting.GREEN : stars <= 2 ? ChatFormatting.RED : ChatFormatting.GRAY));
     }
 
@@ -1871,7 +1871,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc {
         // 1.4: shop notices go to the phone's message app (sender = 株式会社ポケモン, the system sender)
         for (ServerPlayer owner : ShopZones.onlineManagers(world.getServer(), z)) // 1.2: partners too
             if (owner.level() == world && owner.distanceToSqr(this) < 96 * 96)
-                dev.tcgshop.phone.PhoneMessages.send(world.getServer(), owner.getUUID(), null, msg, false);
+                dev.tcgshop.phone.PhoneMessages.send(world.getServer(), owner.getUUID(), "tcgshop.msg.sender.shop", msg, false);
     }
 
     // ------------------------------------------------------------------ interaction, deals and battle

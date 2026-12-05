@@ -71,13 +71,12 @@ public final class Ranking extends SavedData {
     /** Base profit % of the top 10 (Don first). */
     static final double[] TOP_PROFIT = {61, 44, 39, 35, 31, 28, 26, 24, 22, 20};
 
-    private static final String[] FIRST = {"Alba", "Bruno", "Carla", "Dario", "Elena", "Fabio", "Gala", "Hugo", "Irene", "Joel", "Kira", "Leo",
-            "Marta", "Nico", "Olga", "Pablo", "Quinn", "Rosa", "Saul", "Tania", "Ulises", "Vera", "Walter", "Ximena", "Yago", "Zoe", "Abel", "Bea",
-            "Ciro", "Dana", "Emil", "Fiona", "Gus", "Hilda", "Ivan", "Jade", "Kai", "Luna", "Milo", "Nora", "Oscar", "Paz", "Remy", "Sara", "Teo",
-            "Uma", "Victor", "Wendy", "Axel", "Ines"};
-    private static final String[] LAST = {"Brightwood", "Copperfield", "Dunmore", "Ellery", "Fairbanks", "Greystone", "Hollins", "Ironside",
-            "Jarvis", "Kettering", "Lockhart", "Marlowe", "Northam", "Oakley", "Pemberton", "Quill", "Redfern", "Sutton", "Thorne", "Underhill",
-            "Vance", "Whitlock", "Yardley", "Zeller", "Ashby", "Blackwell", "Crane", "Delacroix", "Everett", "Finch"};
+    private static final String[] FIRST = {"ハルト", "ユイ", "ソウタ", "アヤカ", "リク", "ミナミ", "ケンタ", "サクラ", "タクミ", "ナナ", "レン", "ヒナ",
+            "ダイキ", "メイ", "ユウマ", "ハナ", "ショウ", "モモ", "カイト", "ルナ", "ミツル", "ヨウコ", "シュン", "マユ", "ナオキ", "エリ", "ゴウ", "チヒロ",
+            "トオル", "ノゾミ", "ヒロシ", "アオイ", "ジュン", "キョウコ", "リョウタ", "サキ", "コウジ", "ユリ", "テツヤ", "アイ", "マサト", "ナツミ", "ユウキ", "ハルカ",
+            "タケシ", "マリ", "シンジ", "ミオ", "ダイスケ", "カナ"};
+    private static final String[] LAST = {"佐藤", "鈴木", "高橋", "田中", "伊藤", "渡辺", "山本", "中村", "小林", "加藤", "吉田", "山田",
+            "佐々木", "松本", "井上", "木村", "林", "斎藤", "清水", "山崎", "森", "池田", "橋本", "阿部", "石川", "前田", "藤田", "後藤", "岡田", "長谷川", "村上"};
 
     /** One row of the table: a fictional owner (npc >= 0) or a real player (npc = -1). */
     public record Row(int npc, UUID player, String name, long capital, double profit) {}
@@ -192,7 +191,7 @@ public final class Ranking extends SavedData {
             String n;
             int tries = 0;
             do {
-                n = FIRST[r.nextInt(FIRST.length)] + " " + LAST[r.nextInt(LAST.length)];
+                n = LAST[r.nextInt(LAST.length)] + " " + FIRST[r.nextInt(FIRST.length)];
             } while (!used.add(n) && ++tries < 10_000);
             out[i] = n;
         }

@@ -39,6 +39,15 @@ public enum PhoneTier {
 
     public static final int MAX_LEVEL = values().length - 1;
 
+    /** 1.7: the newest card generation each tier can buy: Lv0 gen 1, Lv1 gen 2-3, Lv2 gen 4-5, Lv3 gen 6-7, Lv4 gen 8, Lv5 gen 9, Lv6 gen 10. */
+    public static final int[] MAX_GENERATION = {1, 3, 5, 7, 8, 9, 10};
+
+    /** 1.7: lowest tier that unlocks a generation (1..10). */
+    public static int tierForGeneration(int gen) {
+        for (int t = 0; t < MAX_GENERATION.length; t++) if (gen <= MAX_GENERATION[t]) return t;
+        return MAX_LEVEL;
+    }
+
     public static PhoneTier of(int level) {
         return values()[Math.max(0, Math.min(MAX_LEVEL, level))];
     }

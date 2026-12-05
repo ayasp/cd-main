@@ -35,7 +35,9 @@ public final class PhoneMessages extends SavedData {
     public static final int MAX_PER_PLAYER = 60;
     /** Longest text a player may send. */
     public static final int MAX_BODY = 240;
-    public static final String KIND_TEXT = "text", KIND_LOAN_OFFER = "loan_offer";
+    public static final String KIND_TEXT = "text", KIND_LOAN_OFFER = "loan_offer", KIND_REVIEW = "review";
+    /** Customer reviews of the shop: their own tab, at most 20, the oldest is dropped first, no phone notice. */
+    public static final int MAX_REVIEWS = 20;
     public static final String SENDER_SYSTEM = "tcgshop.msg.sender.system", SENDER_WHOLESALER = "tcgshop.msg.sender.wholesaler",
             SENDER_SHOP = "tcgshop.msg.sender.shop", SENDER_PLAYER = "tcgshop.msg.sender.player";
     /** NPC contacts you can write to; each one answers with one of {@link #CANNED_REPLIES} lines (tcgshop.msg.npc.<id>.<n>). */
@@ -158,10 +160,33 @@ public final class PhoneMessages extends SavedData {
         List<Msg> list = st.inbox.computeIfAbsent(to, k -> new ArrayList<>());
         list.add(0, m);
         trim(list, m.day);
+        trimReviews(list);
         st.setDirty();
         ServerPlayer online = server.getPlayerList().getPlayer(to);
-        if (online != null) sync(online, notify ? m : null);
+        // 1.7: the arrival popup only while the player carries a TCG phone; the message is kept either way
+        boolean carried = online != null && online.getInventory().contains(stack -> stack.is(dev.tcgshop.item.TcgItems.TCG_PHONE));
+        if (online != null) sync(online, notify && carried ? m : null);
         return m;
+    }
+
+    /** A customer's review of the player's shop: kept in the review tab, no notice. */
+    public static void sendReview(MinecraftServer server, UUID to, Component body) {
+        sendFull(server, to, null, "", null, "", body, false, KIND_REVIEW, null, false);
+    }
+
+    private static int countNonReview(List<Msg> list) {
+        int n = 0;
+        for (Msg m : list) if (!KIND_REVIEW.equals(m.kind)) n++;
+        return n;
+    }
+
+    /** Keeps at most MAX_REVIEWS reviews: the oldest (last in the newest-first list) go first. */
+    private static void trimReviews(List<Msg> list) {
+        int n = 0;
+        for (Msg m : list) if (KIND_REVIEW.equals(m.kind)) n++;
+        for (int i = list.size() - 1; i >= 0 && n > MAX_REVIEWS; i--) {
+            if (KIND_REVIEW.equals(list.get(i).kind)) { list.remove(i); n--; }
+        }
     }
 
     /** The player's message with that id, or null. */
@@ -202,10 +227,11 @@ public final class PhoneMessages extends SavedData {
      * loan offers are pinned and never dropped.
      */
     private static void trim(List<Msg> list, long day) {
-        while (list.size() > MAX_PER_PLAYER) {
+        while (countNonReview(list) > MAX_PER_PLAYER) {
             int drop = -1, oldest = -1;
             for (int i = list.size() - 1; i >= 0; i--) {
                 Msg m = list.get(i);
+                if (KIND_REVIEW.equals(m.kind)) continue;
                 if (isPinned(m, day)) continue;
                 if (oldest < 0) oldest = i;
                 if (m.read) { drop = i; break; }

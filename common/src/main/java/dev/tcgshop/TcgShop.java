@@ -277,7 +277,7 @@ public class TcgShop {
                     LOGGER.warn("Set completion reward check failed for {}", player.getName().getString(), e);
                 }
                 if (TcgShopConfig.lastError != null && player.hasPermissions(2))
-                    dev.tcgshop.phone.PhoneMessages.notice(player, Component.literal("[ポケモン財団 販売部] config/tcgshop.json has an error; the default values are being used: " + TcgShopConfig.lastError).withStyle(ChatFormatting.RED));
+                    dev.tcgshop.phone.PhoneMessages.notice(player, Component.literal("[ポケモン財団 販売部] config/tcgshop.json に誤りがあるため、初期値を使っています: " + TcgShopConfig.lastError).withStyle(ChatFormatting.RED));
             });
         });
         ServerEvents.DATAPACK_RELOADED.register((server, ok) -> {
@@ -358,7 +358,7 @@ public class TcgShop {
                     MinecraftServer server = ctx.getSource().getServer();
                     TcgShopConfig.load();
                     if (TcgShopConfig.lastError != null) {
-                        ctx.getSource().sendFailure(Component.literal("config/tcgshop.json has an error and was not applied: " + TcgShopConfig.lastError));
+                        ctx.getSource().sendFailure(Component.literal("config/tcgshop.json に誤りがあるため適用されませんでした: " + TcgShopConfig.lastError));
                         return 0;
                     }
                     PriceService.applyConfig();
@@ -867,7 +867,7 @@ public class TcgShop {
                                 if (PriceService.hasRealPrice(CardInfo.id(st))) real++;
                             }
                             int t = total, r = real;
-                            ctx.getSource().sendSuccess(() -> Component.literal("Cards: " + t + " | with a real price: " + r + " | " + count), false);
+                            ctx.getSource().sendSuccess(() -> Component.literal("カード数: " + t + " ｜ 実価格あり: " + r + " ｜ " + count), false);
                             LOGGER.info("[debug] cards={} realPrice={} rarities={}", t, r, count);
                             return 1;
                         })))

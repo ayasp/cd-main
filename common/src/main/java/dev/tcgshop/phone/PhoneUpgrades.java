@@ -206,15 +206,26 @@ public final class PhoneUpgrades {
         return PhoneTier.MAX_LEVEL;
     }
 
+    /**
+     * 1.7: tier of a set by its card generation (see PhoneTier.MAX_GENERATION). A set without a generation keeps the
+     * old price rule.
+     */
+    private static int tierForSet(String setId) {
+        var gens = dev.tcgshop.EconomyConfig.INSTANCE.setGeneration;
+        Integer gen = gens == null || setId == null ? null : gens.get(setId);
+        if (gen != null && gen >= 1) return PhoneTier.tierForGeneration(gen);
+        return tierForPackUsd(PriceService.sealedUsd(setId, PriceService.Sealed.PACK));
+    }
+
     /** Phone tier required to buy this product (phone = phone Market; otherwise, Wholesaler). */
     public static int requiredTier(ItemStack st, boolean phone) {
         if (!PhoneConfig.INSTANCE.enabled) return 0;
         if (st.is(TcgBlocks.BOOSTER_BOX_ITEM)) {
-            // 1.0: a box needs the same tier as its pack (the pack's market price); boxMinTier can raise it on the phone
-            int t = tierForPackUsd(PriceService.sealedUsd(st.getOrDefault(TcgBlocks.BOX_SET, "mew151"), PriceService.Sealed.PACK));
+            // 1.0: a box needs the same tier as its pack; boxMinTier can raise it on the phone
+            int t = tierForSet(st.getOrDefault(TcgBlocks.BOX_SET, "mew151"));
             return phone ? Math.max(PhoneConfig.INSTANCE.boxMinTier, t) : t;
         }
-        if (CardInfo.isPack(st)) return tierForPackUsd(PriceService.sealedUsd(CardInfo.setId(CardInfo.id(st)), PriceService.Sealed.PACK));
+        if (CardInfo.isPack(st)) return tierForSet(CardInfo.setId(CardInfo.id(st)));
         if (st.is(TcgBlocks.ROULETTE_ITEM)) return PhoneTier.ROULETTE_TIER;
         if (!phone) return 0;
         if (st.is(TcgBlocks.MYSTERY_BOX)) return PhoneTier.PHONE_MYSTERY_TIER;

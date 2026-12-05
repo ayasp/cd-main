@@ -363,7 +363,7 @@ public class EconomyConfig {
      * A generation above the list uses the last value.
      */
     public boolean packPriceByGenerationOn = true;
-    public long[] packPriceByGeneration = {200, 260, 330, 430, 560, 720, 930, 1_200, 1_550, 2_000};
+    public long[] packPriceByGeneration = {160, 320, 480, 640, 800, 960, 1_120, 1_280, 1_440, 1_600};
 
     /**
      * 1.6 (owner): card prices come from the pack price, not from the real market data. Base price of a card =

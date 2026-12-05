@@ -1033,8 +1033,7 @@ public final class EventManager {
         MutableComponent title = Component.literal("✦ ").append(name(def)).withStyle(color(def.category()));
         MutableComponent body = Component.translatable(k + ".start");
         if (def.notice().toast()) {
-            if (EventsConfig.INSTANCE.toasts && Net.INSTANCE.canSend(owner, FactPayload.ID))
-                Net.INSTANCE.send(owner, new FactPayload(title, def.hasFix() ? Component.translatable(k + ".fix") : body));
+            // 1.5: the phone's message app only (no top-right toast)
             MutableComponent chat = Component.literal("✦ ").withStyle(color(def.category())).append(name(def).withStyle(ChatFormatting.BOLD))
                     .append(Component.literal(" — ").withStyle(ChatFormatting.GRAY)).append(body.copy().withStyle(ChatFormatting.WHITE));
             if (def.hasFix()) chat.append(Component.literal(" ")).append(Component.translatable("tcgshop.event.fix_prefix").withStyle(ChatFormatting.YELLOW))
@@ -1049,9 +1048,6 @@ public final class EventManager {
         ServerPlayer owner = w.getServer().getPlayerList().getPlayer(z.owner);
         if (owner == null || !def.negative() && !def.hasFix() || inst.resolvedHow.startsWith("failed")) return;
         MutableComponent msg = Component.translatable("tcgshop.event.resolved", name(def));
-        if (EventsConfig.INSTANCE.toasts && Net.INSTANCE.canSend(owner, FactPayload.ID))
-            Net.INSTANCE.send(owner, new FactPayload(Component.literal("✔ ").append(name(def)).withStyle(ChatFormatting.GREEN),
-                    Component.translatable("tcgshop.event.resolved_body")));
         dev.tcgshop.phone.PhoneMessages.notice(owner, msg.withStyle(ChatFormatting.GREEN));
         owner.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.6f);
     }

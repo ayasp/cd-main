@@ -749,12 +749,12 @@ public class PhoneScreen extends Screen {
         long tod = minecraft != null && minecraft.level != null ? minecraft.level.getDayTime() : 0;
         long time = (tod + 6000) % 24000;
         String clock = String.format(Locale.ROOT, "%02d:%02d", time / 1000, (time % 1000) * 60 / 1000);
-        Draw.scaledCentered(ctx, Component.literal(clock).withStyle(ChatFormatting.BOLD), sx + sw / 2f, sy + 12, 2.2f, 0xFFFFFFFF);
+        Draw.scaledCentered(ctx, Component.literal(clock).withStyle(ChatFormatting.BOLD), sx + sw / 2f, sy + 16, 2.2f, 0xFFFFFFFF);
         String part = time < 6000 ? "night" : time < 12000 ? "morning" : time < 18000 ? "afternoon" : "evening";
         Draw.scaledCentered(ctx, Component.translatable("tcgshop.phone.day", tod / 24000 + 1).append(" · ").append(Component.translatable("tcgshop.phone.time." + part)),
-                sx + sw / 2f, sy + 54, 1f, 0xFFCCD6FF);
+                sx + sw / 2f, sy + 38, 1.4f, 0xFFCCD6FF);
         // widgets
-        int wy = sy + 52, ww = (sw - 22) / 2;
+        int wy = sy + 60, ww = (sw - 22) / 2;
         long balance = 0;
         int rep = -1;
         for (ShopClient.ZoneInfo z : myZones()) { balance += z.balance(); rep = Math.max(rep, z.reputation()); }
@@ -821,9 +821,7 @@ public class PhoneScreen extends Screen {
     }
 
     private static String compact(long v) {
-        long a = Math.abs(v);
-        String s = a >= 1_000_000 ? String.format(Locale.ROOT, "%.1fM", a / 1e6) : a >= 1000 ? String.format(Locale.ROOT, "%.1fk", a / 1e3) : String.valueOf(a);
-        return (v < 0 ? "-" : "") + s;
+        return dev.tcgshop.client.phone.RankingApp.compact(v); // 1,234円 up to 10,000円, then 10.1万円 / 1.2億円
     }
 
     private void openApp(String key) {
@@ -1330,23 +1328,23 @@ public class PhoneScreen extends Screen {
             areas.add(new Area(chx, chy, cwid, 12, () -> { priceBand = fb; listScroll = 0; }));
             chx += cwid + 3;
         }
+        int chy2 = py + 17; // 1.7: second row for sort, G10 and the count, so the band chips always fit
         String so = priceSort == 0 ? "⇅" : priceSort == 1 ? "円↑" : "円↓";
         int sow = font.width(so) + 8, sox = px + listW - sow - 4;
         // 1.1: Grade 10 toggle: the list shows what a perfect slab of each card is worth
         String g10 = "G10";
         int g10w = font.width(g10) + 8, g10x = sox - g10w - 3;
-        boolean g10h = Ui.in(mouseX, mouseY, g10x, chy, g10w, 12);
-        Ui.round(ctx, g10x, chy, g10w, 12, priceG10 ? 0xCC6BC5FF : g10h ? 0x44FFFFFF : 0x22FFFFFF);
-        ctx.drawString(font, g10, g10x + 4, chy + 2, priceG10 ? 0xFF0A1A2A : 0xFFC8CCDA, false);
-        areas.add(new Area(g10x, chy, g10w, 12, () -> { priceG10 = !priceG10; listScroll = 0; }));
+        boolean g10h = Ui.in(mouseX, mouseY, g10x, chy2, g10w, 12);
+        Ui.round(ctx, g10x, chy2, g10w, 12, priceG10 ? 0xCC6BC5FF : g10h ? 0x44FFFFFF : 0x22FFFFFF);
+        ctx.drawString(font, g10, g10x + 4, chy2 + 2, priceG10 ? 0xFF0A1A2A : 0xFFC8CCDA, false);
+        areas.add(new Area(g10x, chy2, g10w, 12, () -> { priceG10 = !priceG10; listScroll = 0; }));
         if (g10h) setTooltipForNextRenderPass(Component.translatable("tcgshop.phone.g10_toggle"));
-        sox = g10x;
-        Ui.round(ctx, sox, chy, sow, 12, priceSort != 0 ? withAlpha(Ui.GOLD, 0.6f) : 0x22FFFFFF);
-        ctx.drawString(font, so, sox + 4, chy + 2, priceSort != 0 ? 0xFF1A1400 : 0xFFC8CCDA, false);
-        areas.add(new Area(sox, chy, sow, 12, () -> { priceSort = (priceSort + 1) % 3; listScroll = 0; }));
+        Ui.round(ctx, sox, chy2, sow, 12, priceSort != 0 ? withAlpha(Ui.GOLD, 0.6f) : 0x22FFFFFF);
+        ctx.drawString(font, so, sox + 4, chy2 + 2, priceSort != 0 ? 0xFF1A1400 : 0xFFC8CCDA, false);
+        areas.add(new Area(sox, chy2, sow, 12, () -> { priceSort = (priceSort + 1) % 3; listScroll = 0; }));
         String cnt = res.size() >= 600 ? "600+" : String.valueOf(res.size());
-        int rowH = 14, top = py + 18, h = ph - 21;
-        ctx.drawString(font, cnt, sox - font.width(cnt) - 4, chy + 2, 0xFF8A8FA8, false);
+        int rowH = 14, top = py + 32, h = ph - 35;
+        ctx.drawString(font, cnt, g10x - font.width(cnt) - 4, chy2 + 2, 0xFF8A8FA8, false);
         listScroll = Mth.clamp(listScroll, 0, Math.max(0, res.size() * rowH - h));
         ctx.enableScissor(px + 1, top, px + listW - 1, top + h);
         for (int i = 0; i < res.size(); i++) {

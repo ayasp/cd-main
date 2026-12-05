@@ -187,11 +187,7 @@ public final class UpgradesPanel {
     }
 
     public static String compact(long v) {
-        long a = Math.abs(v);
-        String s = a >= 1_000_000 ? String.format(java.util.Locale.ROOT, "%.1fM", a / 1e6).replace(".0M", "M")
-                : a >= 10_000 ? String.format(java.util.Locale.ROOT, "%.0fk", a / 1e3)
-                : dev.tcgshop.pricing.PriceService.groupDots(a); // 1.4.0 (O): = NumberFormat ROOT with dots; callers add "₽ "
-        return (v < 0 ? "-" : "") + s;
+        return RankingApp.compact(v); // 1.7: 円 like the rest of the phone (15万円, 120万円)
     }
 
     private static void tooltip(List<FormattedCharSequence> lines) {
