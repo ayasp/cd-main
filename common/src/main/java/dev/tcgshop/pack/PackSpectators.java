@@ -288,7 +288,7 @@ public final class PackSpectators {
                 .append(Component.literal("  ")).append(watch);
         for (ServerPlayer o : opener.getServer().getPlayerList().getPlayers()) {
             if (o == opener || s.watchers.contains(o.getUUID()) || !eligible(o, opener)) continue;
-            o.displayClientMessage(msg, false);
+            dev.tcgshop.phone.PhoneMessages.notice(o, msg);
         }
     }
 
@@ -350,7 +350,7 @@ public final class PackSpectators {
         s.watchers.add(watcher.getUUID());
         WATCHING.put(watcher.getUUID(), opener.getUUID());
         Net.INSTANCE.send(watcher, s.full());
-        opener.displayClientMessage(Component.translatable("tcgshop.watch.someone", watcher.getDisplayName()).withStyle(ChatFormatting.GRAY), true);
+        dev.tcgshop.phone.PhoneMessages.notice(opener, Component.translatable("tcgshop.watch.someone", watcher.getDisplayName()).withStyle(ChatFormatting.GRAY));
         opener.playNotifySound(SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 0.4f, 1.6f);
         return OK;
     }
@@ -506,7 +506,7 @@ public final class PackSpectators {
                     ServerPlayer w = ctx.getSource().getPlayerOrException();
                     ServerPlayer o = w.getServer().getPlayerList().getPlayerByName(StringArgumentType.getString(ctx, "player"));
                     String r = watch(w, o);
-                    if (!r.equals(OK)) w.displayClientMessage(Component.translatable(r).withStyle(ChatFormatting.RED), false);
+                    if (!r.equals(OK)) dev.tcgshop.phone.PhoneMessages.notice(w, Component.translatable(r).withStyle(ChatFormatting.RED));
                     return r.equals(OK) ? 1 : 0;
                 }));
     }

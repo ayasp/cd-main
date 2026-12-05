@@ -44,7 +44,7 @@ public final class SupplierEffect implements EventEffect {
         ServerPlayer owner = ctx.owner();
         if (owner != null && !spawn.isEmpty()) {
             boolean ok = dev.tcgshop.phone.PhoneUpgrades.spawnWholesalerNear(owner);
-            if (!ok) owner.displayClientMessage(Component.translatable("tcgshop.event.supplier.no_room").withStyle(ChatFormatting.GRAY), true);
+            if (!ok) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.event.supplier.no_room").withStyle(ChatFormatting.GRAY));
         }
         if (speedup > 0) {
             boolean ok = dev.tcgshop.grading.GradingService.speedUpOne(ctx.world.getServer(), ctx.zone.owner, speedup);

@@ -25,7 +25,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
 /**
- * TCG Phone: online Market, Prices with charts, your Collection, your Shops and Titles. Opens silently
+ * TCG Phone: online Market, Prices with charts, your Collection, your Shops. Opens silently
  * (no chat messages); the apps and catalog depend on the phone's tier (dev.tcgshop.phone.PhoneTier).
  *
  * <p>1.0 beta 3: the tier still belongs to the PLAYER, but the server copies it onto the phone stack they carry

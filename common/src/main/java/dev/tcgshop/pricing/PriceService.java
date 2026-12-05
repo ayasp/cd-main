@@ -32,7 +32,7 @@ import java.util.Map;
  * </ol>
  *
  * <h2>Current price (CobbleDollars)</h2>
- * base × {@link MarketModel the day's market trend} × {@link TcgShopConfig#cobbleDollarsPerUsd}.
+ * base × {@link MarketModel the day's market trend} × {@link #YEN_PER_USD} (fixed: 1 USD = 1,000 円).
  *
  * Datapacks can override any price: files are merged in load order.
  * The server sends the table to the client on join (PriceSyncPayload) and the market day when it changes (MarketDayPayload).
@@ -49,7 +49,8 @@ public final class PriceService {
     /** "id|grade" -> USD of the graded card (grades "7", "8", "9", "9.5", "10"; PriceCharting via tools/import_pricecharting.py) */
     private static Map<String, Double> gradedUsd = new HashMap<>();
 
-    private static double cdPerUsd = 250.0;
+    /** Fixed exchange rate: 1 USD = 1,000 円 (not configurable, not changed by the server or the market). */
+    public static final double YEN_PER_USD = 1000.0;
     private static long marketSeed = 0;
     private static double marketVolatility = 1.0;
     private static long marketDay = 0;
@@ -149,6 +150,7 @@ public final class PriceService {
      */
     static double tableMult(String setId, Rarity rarity) {
         EconomyConfig c = EconomyConfig.INSTANCE;
+        if (c.cardPriceByGenerationOn) return 1.0; // 1.6: the generation table already includes the rarity (cardPriceYen)
         double rm = c.rarityMult == null ? 1.0 : c.rarityMult.getOrDefault(rarity.key, 1.0);
         Integer gen = c.setGeneration == null || setId == null ? null : c.setGeneration.get(setId);
         double gm = gen == null || gen < 1 ? 1.0 : Math.pow(c.cardGenerationMult, gen - 1);
@@ -166,12 +168,28 @@ public final class PriceService {
 
     /** 倍率を掛ける前の基準価格（元の計算そのもの）。 */
     private static double rawBaseUsd(String idStr, String setId, Rarity rarity) {
+        if (EconomyConfig.INSTANCE.cardPriceByGenerationOn) return cardPriceYen(idStr, setId, rarity) / YEN_PER_USD; // 1.6
         Double real = cardUsd.get(idStr);
         if (real != null) return real;
         Double median = rarityMedianUsd.get(setId + "|" + rarity.key);
         if (median == null) median = rarityMedianUsd.get("*|" + rarity.key);
         if (median == null) median = rarity.baseUsd;
         return median * variance(idStr);
+    }
+
+    /**
+     * 1.6: base price of a card in 円, without the market trend: the generation's pack price × commonCardRatio
+     * × the rarity multiplier (rarityMult) × the card's fixed variation.
+     */
+    static double cardPriceYen(String idStr, String setId, Rarity rarity) {
+        EconomyConfig c = EconomyConfig.INSTANCE;
+        Integer gen = c.setGeneration == null || setId == null ? null : c.setGeneration.get(setId);
+        int g = gen == null || gen < 1 ? 1 : gen;
+        long[] pk = c.packPriceByGeneration;
+        double packYen = pk == null || pk.length == 0 ? 200 : pk[Math.min(g, pk.length) - 1];
+        double common = packYen * c.commonCardRatio; // commons = a twentieth of the pack
+        double rm = c.rarityMult == null ? 1.0 : c.rarityMult.getOrDefault(rarity.key, 1.0);
+        return common * rm * variance(idStr);
     }
 
     public static boolean hasRealPrice(ResourceLocation id) {
@@ -242,16 +260,40 @@ public final class PriceService {
 
     /** 1.3.5 (F6): fixed box price of the set in CobbleDollars (EconomyConfig.sealedBoxPrices), or 0 = priced from the data. */
     public static long fixedBoxCd(String setId) {
-        Map<String, Long> m = dev.tcgshop.EconomyConfig.INSTANCE.sealedBoxPrices;
+        dev.tcgshop.EconomyConfig c = dev.tcgshop.EconomyConfig.INSTANCE;
+        if (c.boxPriceFromPacks) { // 1.6: packsPerBox × the set's single pack price
+            long gp = genPackCd(setId);
+            if (gp > 0) return gp * c.packsPerBox;
+        }
+        Map<String, Long> m = c.sealedBoxPrices;
         Long v = m == null || setId == null ? null : m.get(setId);
         return v == null ? 0 : Math.max(0, v);
     }
 
     /** 1.3.5 (owner): single pack price of a set with a fixed box price = box / 36 (EconomyConfig.sealedPackFromBox), or 0. */
     public static long fixedPackCd(String setId) {
+        long gp = genPackCd(setId); // 1.6: the generation's fixed pack price (EconomyConfig.packPriceByGeneration)
+        if (gp > 0) return gp;
         if (!dev.tcgshop.EconomyConfig.INSTANCE.sealedPackFromBox) return 0;
         long box = fixedBoxCd(setId);
         return box <= 0 ? 0 : Math.max(1, box / 36); // rounded down: 36 packs never cost more than the box
+    }
+
+    /** 1.6: the generation's fixed single pack price of a set in CobbleDollars, or 0 when the set has no generation or the option is off. */
+    static long genPackCd(String setId) {
+        if (!packByGeneration(setId)) return 0;
+        long[] p = dev.tcgshop.EconomyConfig.INSTANCE.packPriceByGeneration;
+        int gen = dev.tcgshop.EconomyConfig.INSTANCE.setGeneration.get(setId);
+        return p[Math.min(gen, p.length) - 1];
+    }
+
+    /** 1.6: true when the set's single packs cost its generation's fixed price (EconomyConfig.packPriceByGeneration). */
+    public static boolean packByGeneration(String setId) {
+        dev.tcgshop.EconomyConfig c = dev.tcgshop.EconomyConfig.INSTANCE;
+        if (!c.packPriceByGenerationOn || c.packPriceByGeneration == null || c.packPriceByGeneration.length == 0
+                || c.setGeneration == null || setId == null) return false;
+        Integer gen = c.setGeneration.get(setId);
+        return gen != null && gen >= 1;
     }
 
     /** 1.3.5 (F6): the set whose single pack price this set's packs use (EconomyConfig.sealedPackPriceAs, one hop). */
@@ -280,7 +322,7 @@ public final class PriceService {
 
     /** Reference price (USD, without trend) of a sealed product of the set. */
     public static double sealedUsd(String setId, Sealed kind) {
-        if (kind == Sealed.PACK && fixedPackCd(setId) > 0) return fixedPackCd(setId) / Math.max(1e-9, cdPerUsd); // box / 36
+        if (kind == Sealed.PACK && fixedPackCd(setId) > 0) return fixedPackCd(setId) / Math.max(1e-9, YEN_PER_USD); // box / 36
         if (kind == Sealed.PACK) setId = packPriceSet(setId); // 1.3.5 (F6): e.g. Skyridge / Base Set packs = Aquapolis packs
         return sealedUsdOwn(setId, kind);
     }
@@ -292,9 +334,9 @@ public final class PriceService {
     public static double sealedUsdOwn(String setId, Sealed kind) {
         if (kind == Sealed.BOX) {
             long fixed = fixedBoxCd(setId);
-            if (fixed > 0) return fixed / Math.max(1e-9, cdPerUsd); // 1.3.5 (F6): the fixed CobbleDollar price, in USD
+            if (fixed > 0) return fixed / Math.max(1e-9, YEN_PER_USD); // 1.3.5 (F6): the fixed CobbleDollar price, in USD
         }
-        if (kind == Sealed.PACK && fixedPackCd(setId) > 0) return fixedPackCd(setId) / Math.max(1e-9, cdPerUsd); // box / 36
+        if (kind == Sealed.PACK && fixedPackCd(setId) > 0) return fixedPackCd(setId) / Math.max(1e-9, YEN_PER_USD); // box / 36
         Double usd = sealedUsd.get(setId + "|" + kind.key);
         if (kind == Sealed.PACK) {
             if (usd == null) {
@@ -314,7 +356,7 @@ public final class PriceService {
     // ------------------------------------------------------------------ util
 
     private static long toCd(double usd) {
-        return Math.max(1L, Math.round(usd * cdPerUsd));
+        return Math.max(1L, Math.round(usd * YEN_PER_USD));
     }
 
     /** Stable per-card variation (0.41x .. 2.46x, approx. log-normal) for the estimates. */
@@ -362,7 +404,7 @@ public final class PriceService {
     public static Map<String, Double> sealedUsdView() { return sealedUsd; }
     public static Map<String, Double> rarityMedianView() { return rarityMedianUsd; }
     public static Map<String, Double> gradedUsdView() { return gradedUsd; }
-    public static double cdPerUsd() { return cdPerUsd; }
+    public static double cdPerUsd() { return YEN_PER_USD; }
     public static long marketSeed() { return marketSeed; }
     public static double marketVolatility() { return marketVolatility; }
     public static long marketDay() { return marketDay; }
@@ -389,7 +431,6 @@ public final class PriceService {
         cardUsd = new HashMap<>(cards);
         sealedUsd = new HashMap<>(sealed);
         rarityMedianUsd = new HashMap<>(medians);
-        cdPerUsd = rate;
         marketSeed = seed;
         marketVolatility = volatility;
         marketDay = day;
@@ -399,7 +440,6 @@ public final class PriceService {
     /** Server: refreshes the config parameters (when loading data or the world). */
     public static void applyConfig() {
         TcgShopConfig c = TcgShopConfig.INSTANCE;
-        cdPerUsd = c.cobbleDollarsPerUsd;
         marketSeed = c.marketSeed;
         marketVolatility = c.marketEnabled ? c.marketVolatility : 0;
         revision++;

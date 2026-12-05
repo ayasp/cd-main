@@ -8,7 +8,7 @@ import java.util.Map;
  * <pre>
  * Tier   Name                 Cost        Unlocks
  * 0      Basic                free        Basic Market (modern packs and their x36 boxes, furniture, shop blocks, tools),
- *                                         My shop, Collection, Quick sell, Friends, Titles, Achievements, Settings, Upgrades
+ *                                         My shop, Collection, Quick sell, Friends, Achievements, Settings, Upgrades
  * 1      Plus                 20,000      Prices app · packs up to $20 · Mystery Box in the Market
  * 2      Pro                  60,000      Displays, Furniture and TCG League apps (1.0) · packs up to $50 · −3% Market
  * 3      Ultra                150,000     CobbleGrade app · Poké plushies · packs up to $150 · quick sell +3%
@@ -46,7 +46,8 @@ public enum PhoneTier {
     /** Default cost of upgrading TO this tier (index = tier). */
     public static final long[] DEFAULT_COSTS = {0, 20_000, 60_000, 150_000, 400_000, 1_200_000, 5_000_000};
     /** Max price (market USD of the set's PACK) that can be bought at each tier; the last one has no limit. */
-    public static final double[] DEFAULT_PACK_USD = {8, 20, 50, 150, 500, 2_000};
+    /** Max pack price (円) per tier 0..5 (1 USD = 1,000 円 at the fixed rate). */
+    public static final double[] DEFAULT_PACK_YEN = {380, 640, 1_065, 1_375, 1_775, 2_000}; // 1.6: unlock by price, cheapest first (generations 1-3, 4-5, 6-7, 8, 9, 10)
 
     /** Phone Market price multiplier per tier. */
     public static final double[] PHONE_DISCOUNT = {1.0, 1.0, 0.97, 0.97, 0.94, 0.92, 0.88};

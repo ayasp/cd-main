@@ -293,14 +293,14 @@ public class WideDoorBlock extends DoorBlock implements EntityBlock {
         if (why == null && w instanceof net.minecraft.server.level.ServerLevel sw) {
             ShopZones.Zone z = foreignZone(sw, ctx.getPlayer(), cells(main, facing));
             if (z != null) {
-                if (ctx.getPlayer() != null) ctx.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.shop.protected", z.ownerName)
-                        .withStyle(net.minecraft.ChatFormatting.RED), true);
+                if (ctx.getPlayer() != null) dev.tcgshop.phone.PhoneMessages.notice(ctx.getPlayer(), net.minecraft.network.chat.Component.translatable("tcgshop.shop.protected", z.ownerName)
+                        .withStyle(net.minecraft.ChatFormatting.RED));
                 return null;
             }
         }
         if (why != null) {
             if (!w.isClientSide && ctx.getPlayer() != null)
-                ctx.getPlayer().displayClientMessage(problemMessage(why).withStyle(net.minecraft.ChatFormatting.YELLOW), true);
+                dev.tcgshop.phone.PhoneMessages.notice(ctx.getPlayer(), problemMessage(why).withStyle(net.minecraft.ChatFormatting.YELLOW));
             return null;
         }
         boolean powered = false;

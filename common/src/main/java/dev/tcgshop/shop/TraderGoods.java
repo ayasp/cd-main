@@ -109,13 +109,13 @@ public final class TraderGoods {
      */
     public static long sellMegaStones(ServerPlayer player) {
         if (!CobbleDollarsBridge.isAvailable()) {
-            player.displayClientMessage(Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED));
             return 0;
         }
         long unit = megaStonePrice();
         int n = unit <= 0 ? 0 : countMegaStones(player);
         if (n == 0) {
-            player.displayClientMessage(Component.translatable("tcgshop.sell.no_mega").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.no_mega").withStyle(ChatFormatting.GRAY));
             return 0;
         }
         var inv = player.getInventory();
@@ -123,7 +123,7 @@ public final class TraderGoods {
         inv.setChanged();
         long total = unit * n;
         CobbleDollarsBridge.add(player, total);
-        player.displayClientMessage(Component.translatable("tcgshop.sell.mega_done", n, Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.mega_done", n, Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)));
         player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.3f);
         ShopServer.syncZones(player);
         return total;

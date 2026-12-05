@@ -42,10 +42,10 @@ import static dev.tcgshop.client.screen.Draw.withAlpha;
  *  · Market       EVERYTHING from the Wholesaler + packs + plushies + Poké Roulette, by category, with search and sort.
  *  · Prices       search, set and rarity filter, card detail with the card and a 30-day chart.
  *  · My shop      summary, staff (cashier / guard), security, reputation and customer reviews.
- *  · Collection (General Binder) · Titles · Advancements.
+ *  · Collection (General Binder) · Advancements.
  */
 public class PhoneScreen extends Screen {
-    private enum App { HOME, MARKET, PRICES, SHOP, TITLES, GRADE, LEAGUE, SELL, FRIENDS, DISPLAYS, SETTINGS, FURNITURE, UPGRADES, MESSAGES, STATS, LOANS, RANKING, TOURNEY, EMPIRE, PARK }
+    private enum App { HOME, MARKET, PRICES, SHOP, GRADE, LEAGUE, SELL, FRIENDS, DISPLAYS, SETTINGS, FURNITURE, UPGRADES, MESSAGES, STATS, LOANS, RANKING, TOURNEY, EMPIRE }
 
     private record Area(int x, int y, int w, int h, Runnable action) {}
 
@@ -94,11 +94,14 @@ public class PhoneScreen extends Screen {
     private final List<String> deckEdit = new ArrayList<>();
     private boolean deckDirty;
     /** Deck editor and TCG League help (client/screen/league). */
+    /** The deck to play with (the active saved deck), on the league's play tab. */
+    private final dev.tcgshop.client.screen.league.DeckPicker playDeckPicker = new dev.tcgshop.client.screen.league.DeckPicker();
     private final dev.tcgshop.client.screen.league.DeckBuilderPanel deckPanel = new dev.tcgshop.client.screen.league.DeckBuilderPanel(new dev.tcgshop.client.screen.league.DeckBuilderPanel.Host() {
         @Override public List<String> deck() { return deckEdit; }
         @Override public boolean dirty() { return deckDirty; }
         @Override public void setDirty(boolean dirty) { deckDirty = dirty; }
         @Override public void send(String action, List<String> deck) { leagueSend(action, deck); }
+        @Override public void sendDeck(String action, String id, String name) { leagueSendDeck(action, id, name); }
     });
     private final dev.tcgshop.client.screen.league.LeagueHelpPanel leagueHelp = new dev.tcgshop.client.screen.league.LeagueHelpPanel();
 
@@ -143,6 +146,7 @@ public class PhoneScreen extends Screen {
     /** 1.2 (D5): shop whose direct "Upgrade" button was clicked once (the second click pays). */
     private java.util.UUID upgradeArmed;
     private double listScroll;
+    private int homeScroll; // 1.5: scroll of the home app grid
 
     // frame and screen for this render frame
     private int fx, fy, fw, fh, sx, sy, sw, sh;
@@ -164,10 +168,8 @@ public class PhoneScreen extends Screen {
         apps.add(new AppDef("stats", 0xFF7C4DFF, () -> ItemStack.EMPTY));
         apps.add(new AppDef("ranking", 0xFFD4A017, () -> ItemStack.EMPTY)); // 1.1
         apps.add(new AppDef("tourney", 0xFFE0A030, () -> new ItemStack(Items.GOLDEN_SWORD))); // 1.2
-        apps.add(new AppDef("titles", 0xFF8E44AD, () -> new ItemStack(Items.NAME_TAG)));
         apps.add(new AppDef("grade", 0xFF1E8FA8, () -> ItemStack.EMPTY));
         apps.add(new AppDef("league", 0xFFC62828, () -> new ItemStack(TcgBlocks.PLAY_TABLE_ITEM)));
-        apps.add(new AppDef("advancements", 0xFFE07A1F, () -> new ItemStack(Items.NETHER_STAR)));
         apps.add(new AppDef("sell", 0xFFD9472B, () -> new ItemStack(Items.GOLD_INGOT)));
         apps.add(new AppDef("displays", 0xFF5C6BC0, () -> new ItemStack(TcgBlocks.DISPLAY_CASE_ITEM)));
         apps.add(new AppDef("friends", 0xFF26A69A, () -> new ItemStack(Items.PLAYER_HEAD)));
@@ -427,7 +429,6 @@ public class PhoneScreen extends Screen {
             case MARKET -> marketApp(ctx, mouseX, mouseY, delta, t);
             case PRICES -> pricesApp(ctx, mouseX, mouseY, delta, t);
             case SHOP -> shopApp(ctx, mouseX, mouseY, t);
-            case TITLES -> titlesApp(ctx, mouseX, mouseY);
             case GRADE -> gradeApp(ctx, mouseX, mouseY, t);
             case LEAGUE -> {
                 boolean helpOpen = leagueHelp.isOpen(); // with the help open, what's underneath does not react to the mouse
@@ -484,7 +485,7 @@ public class PhoneScreen extends Screen {
         int y = sy + 3, left = p < 0.5f ? sx + 8 : sx + 16;
         ctx.drawString(font, Component.literal(clock).withStyle(ChatFormatting.BOLD), left, y, 0xFFFFFFFF, false);
         if (minecraft != null && minecraft.player != null && dev.tcgshop.economy.CobbleDollarsBridge.isAvailable()) {
-            String wallet = "₽ " + compact(dev.tcgshop.economy.CobbleDollarsBridge.getBalance(minecraft.player));
+            String wallet = compact(dev.tcgshop.economy.CobbleDollarsBridge.getBalance(minecraft.player));
             int wx = left + font.width(clock) + 8;
             Ui.round(ctx, wx - 3, y - 2, font.width(wallet) + 6, 11, 0x55000000);
             ctx.drawString(font, wallet, wx, y, Ui.GOLD, false);
@@ -618,7 +619,7 @@ public class PhoneScreen extends Screen {
                 ctx.fill(cx0 + (i % 2), cy0 - ch, cx0 + cw + (i % 2), cy0, 0xFFFFD34D);
                 ctx.fill(cx0 + (i % 2), cy0 - 1, cx0 + cw + (i % 2), cy0, 0xFFB8860B);
             }
-            ctx.drawString(font, Component.literal("₽").withStyle(ChatFormatting.BOLD), x + s - 10, y + 3 - lift, 0xFFFFFFFF, true);
+            ctx.drawString(font, Component.literal("円").withStyle(ChatFormatting.BOLD), x + s - 10, y + 3 - lift, 0xFFFFFFFF, true);
         } else { // drawn price chart
             int bx = x + s / 5, by = y + s - s / 4 - lift, bw = Math.max(2, s / 9);
             int[] hs = {4, 7, 5, 10, 13};
@@ -748,12 +749,12 @@ public class PhoneScreen extends Screen {
         long tod = minecraft != null && minecraft.level != null ? minecraft.level.getDayTime() : 0;
         long time = (tod + 6000) % 24000;
         String clock = String.format(Locale.ROOT, "%02d:%02d", time / 1000, (time % 1000) * 60 / 1000);
-        Draw.scaledCentered(ctx, Component.literal(clock).withStyle(ChatFormatting.BOLD), sx + sw / 2f, sy + 24, 3.2f, 0xFFFFFFFF);
+        Draw.scaledCentered(ctx, Component.literal(clock).withStyle(ChatFormatting.BOLD), sx + sw / 2f, sy + 12, 2.2f, 0xFFFFFFFF);
         String part = time < 6000 ? "night" : time < 12000 ? "morning" : time < 18000 ? "afternoon" : "evening";
         Draw.scaledCentered(ctx, Component.translatable("tcgshop.phone.day", tod / 24000 + 1).append(" · ").append(Component.translatable("tcgshop.phone.time." + part)),
                 sx + sw / 2f, sy + 54, 1f, 0xFFCCD6FF);
         // widgets
-        int wy = sy + 70, ww = (sw - 22) / 2;
+        int wy = sy + 52, ww = (sw - 22) / 2;
         long balance = 0;
         int rep = -1;
         for (ShopClient.ZoneInfo z : myZones()) { balance += z.balance(); rep = Math.max(rep, z.reputation()); }
@@ -770,35 +771,47 @@ public class PhoneScreen extends Screen {
         int cy = wy + 46;
         Ui.glass(ctx, sx + 8, cy, sw - 16, 24, 8);
         ctx.drawString(font, Component.translatable("tcgshop.phone.w_collection", have, total), sx + 14, cy + 4, 0xFFFFFFFF, false);
-        String pct = String.format(Locale.ROOT, "%.1f%%", have * 100f / total);
-        ctx.drawString(font, pct, sx + sw - 14 - font.width(pct), cy + 4, Ui.GOLD, false);
         Ui.progress(ctx, sx + 14, cy + 15, sw - 28, 5, have / (float) total, 0xFFB3262E);
-        // apps
-        int cols = apps.size() > 16 ? 5 : 4, rowsN = (apps.size() + cols - 1) / cols; // 1.0: 5 columns with the new apps
-        int gy = cy + 34, availH = (sy + sh - Math.min(28, (sw - 60) / 4) - 26) - gy;
-        int is = Math.max(14, Math.min(Math.min(40, (sw - 10 * (cols + 1)) / cols), availH / rowsN - 20)), gap = (sw - cols * is) / (cols + 1);
-        for (int i = 0; i < apps.size(); i++) {
-            AppDef a = apps.get(i);
-            int ix = sx + gap + (i % cols) * (is + gap), iy = gy + (i / cols) * (is + 20);
-            boolean hover = Ui.in(mouseX, mouseY, ix, iy, is, is);
+        // apps: 4 columns of big icons in a scrollable grid (the bottom bar is removed)
+        List<AppDef> grid = homeApps();
+        int cols = 4, rowsN = (grid.size() + cols - 1) / cols;
+        int gy = cy + 34, vBottom = sy + sh - 8, viewH = vBottom - gy;
+        int cellW = (sw - 16) / cols;
+        int is = Math.min(cellW - 8, 46), cellH = is + 22;
+        homeScroll = Mth.clamp(homeScroll, 0, Math.max(0, rowsN * cellH - viewH));
+        ctx.enableScissor(sx, gy, sx + sw, vBottom);
+        for (int i = 0; i < grid.size(); i++) {
+            AppDef a = grid.get(i);
+            int col = i % cols, row = i / cols;
+            int cellX = sx + 8 + col * cellW;
+            int ix = cellX + (cellW - is) / 2, iy = gy + row * cellH - homeScroll;
+            if (iy + cellH < gy || iy > vBottom) continue; // outside the visible part
+            boolean visible = iy >= gy && iy + is <= vBottom;
+            boolean hover = visible && Ui.in(mouseX, mouseY, ix, iy, is, is);
             appIcon(ctx, a, ix, iy, is, hover);
-            Ui.text(ctx, Component.translatable("tcgshop.phone." + a.key), ix - gap / 2, iy + is + 3, is + gap, 10,
+            Ui.text(ctx, Component.translatable("tcgshop.phone." + a.key), cellX, iy + is + 3, cellW, 10,
                     dev.tcgshop.client.phone.PhoneClient.appUnlocked(a.key) ? 0xFFFFFFFF : 0xFF8A8FA8, true);
-            areas.add(new Area(ix, iy, is, is, () -> openApp(a.key)));
+            if (visible) areas.add(new Area(ix, iy, is, is, () -> openApp(a.key)));
         }
-        // dock
-        int ds = Math.min(28, (sw - 60) / 4), dy = sy + sh - ds - 18;
-        Ui.glass(ctx, sx + 10, dy - 5, sw - 20, ds + 10, Math.min(14, (ds + 10) / 2));
-        int[] dock = {0, 2, 3, 1};
-        for (int i = 0; i < dock.length; i++) {
-            AppDef a = apps.get(dock[i]);
-            int dx = sx + 10 + (sw - 20) * (2 * i + 1) / 8 - ds / 2;
-            appIcon(ctx, a, dx, dy, ds, Ui.in(mouseX, mouseY, dx, dy, ds, ds));
-            areas.add(new Area(dx, dy, ds, ds, () -> openApp(a.key)));
-        }
+        ctx.disableScissor();
         if (lockedPrompt != null)
             dev.tcgshop.client.phone.UpgradesPanel.lockPrompt(ctx, sx, sy + 13, sw, sh - 21, lockedPrompt, mouseX, mouseY,
                     (x, y, w, h, r) -> areas.add(new Area(x, y, w, h, r)), () -> openApp("upgrades"), () -> lockedPrompt = null);
+    }
+
+    /** 1.5: the home grid order (4 per row). Any app not listed comes last. */
+    private static final String[] HOME_ORDER = {
+            "collection", "league", "tourney", "upgrades",
+            "market", "prices", "sell", "stats",
+            "shop", "displays", "grade", "ranking",
+            "friends", "furniture", "furncall", "settings",
+            "messages"};
+
+    private List<AppDef> homeApps() {
+        List<AppDef> out = new ArrayList<>();
+        for (String k : HOME_ORDER) for (AppDef a : apps) if (a.key.equals(k) && !out.contains(a)) out.add(a);
+        for (AppDef a : apps) if (!out.contains(a)) out.add(a);
+        return out;
     }
 
     private List<ShopClient.ZoneInfo> myZones() {
@@ -824,7 +837,6 @@ public class PhoneScreen extends Screen {
             case "market" -> open(App.MARKET);
             case "prices" -> open(App.PRICES);
             case "shop" -> open(App.SHOP);
-            case "titles" -> open(App.TITLES);
             case "sell" -> {
                 quickSell.sel.clear();
                 quickSell.restartAppear();
@@ -1211,7 +1223,7 @@ public class PhoneScreen extends Screen {
         topBar(ctx, a, mouseX, mouseY);
         int barY = sy + 13;
         searchBox(ctx, sx + sw - 200, barY + 4, 150, mouseX, mouseY, delta);
-        Component sl = Component.literal(market.sort == 0 ? "⇅" : market.sort == 1 ? "₽ ↑" : "₽ ↓");
+        Component sl = Component.literal(market.sort == 0 ? "⇅" : market.sort == 1 ? "円 ↑" : "円 ↓");
         Ui.chip(ctx, sx + sw - 44, barY + 4, 34, 15, sl, market.sort != 0, Ui.in(mouseX, mouseY, sx + sw - 44, barY + 4, 34, 15), 0xFFFFE680, 0);
         areas.add(new Area(sx + sw - 44, barY + 4, 34, 15, () -> market.sort = (market.sort + 1) % 3));
         // 1.0: locked / unlocked filter (products of a higher phone tier), only with the upgrade system on
@@ -1318,7 +1330,7 @@ public class PhoneScreen extends Screen {
             areas.add(new Area(chx, chy, cwid, 12, () -> { priceBand = fb; listScroll = 0; }));
             chx += cwid + 3;
         }
-        String so = priceSort == 0 ? "⇅" : priceSort == 1 ? "₽↑" : "₽↓";
+        String so = priceSort == 0 ? "⇅" : priceSort == 1 ? "円↑" : "円↓";
         int sow = font.width(so) + 8, sox = px + listW - sow - 4;
         // 1.1: Grade 10 toggle: the list shows what a perfect slab of each card is worth
         String g10 = "G10";
@@ -1549,7 +1561,9 @@ public class PhoneScreen extends Screen {
         if (dev.tcgshop.client.phone.PhoneNotices.contains(mouseX, mouseY)) return true;
         if (app == App.LEAGUE && leagueHelp.mouseScrolled(mouseX, mouseY, v)) return true;
         if (app == App.LEAGUE && leagueTab.equals("deck") && deckPanel.mouseScrolled(mouseX, mouseY, v)) return true;
+        if (app == App.LEAGUE && leagueTab.equals("play") && playDeckPicker.mouseScrolled(mouseX, mouseY, v)) return true;
         if (app == App.FURNITURE) { furniture.mouseScrolled(mouseX, mouseY, v); return true; }
+        if (app == App.HOME) { homeScroll += (int) Math.round(-v * 14); return true; } // 1.5: home grid
         if (app == App.MESSAGES) { messagesApp.scroll(v); return true; }
         if (app == App.STATS) { statsApp.scroll(v); return true; }
         if (app == App.RANKING) { rankingApp.scroll(v); return true; }
@@ -1968,7 +1982,7 @@ public class PhoneScreen extends Screen {
         boolean armed = role.equals(upArmed) && System.nanoTime() / 1e9 - upArmedAt < 3;
         boolean afford = wallet >= cost;
         boolean enabled = staffed && afford;
-        Component label = armed ? Component.translatable("tcgshop.phone.up.confirm") : Component.literal("₽ " + dev.tcgshop.client.phone.UpgradesPanel.compact(cost));
+        Component label = armed ? Component.translatable("tcgshop.phone.up.confirm") : Component.literal(dev.tcgshop.client.phone.UpgradesPanel.compact(cost));
         Ui.button(ctx, bx, by, bw, 14, label, mouseX, mouseY, enabled, armed ? 0xFF2E9C5A : accent);
         if (enabled && visible && by >= clipY && by + 14 <= clipY + clipH)
             areas.add(new Area(bx, by, bw, 14, () -> {
@@ -2280,29 +2294,6 @@ public class PhoneScreen extends Screen {
         return "★".repeat(n) + "☆".repeat(5 - n);
     }
 
-    // ------------------------------------------------------------------ titles
-
-    private void titlesApp(GuiGraphics ctx, int mouseX, int mouseY) {
-        AppDef a = def("titles");
-        topBar(ctx, a, mouseX, mouseY);
-        List<String> options = new ArrayList<>();
-        options.add("");
-        options.addAll(ClientCollection.titles);
-        int cols = sw >= 420 ? 3 : 2, gap = 6, cw = (sw - 24 - gap * (cols - 1)) / cols, y0 = sy + 44;
-        for (int i = 0; i < options.size(); i++) {
-            String opt = options.get(i);
-            int x = sx + 12 + (i % cols) * (cw + gap), y = y0 + (i / cols) * 20;
-            if (y > sy + sh - 26) break;
-            boolean sel = opt.equals(ClientCollection.title);
-            Component label = opt.isEmpty() ? Component.translatable("tcgshop.binder.no_title") : Component.literal(opt);
-            Ui.chip(ctx, x, y, cw, 16, label, sel, Ui.in(mouseX, mouseY, x, y, cw, 16), 0xFFB983FF, 0);
-            areas.add(new Area(x, y, cw, 16, () -> ClientCollection.action(BinderActionPayload.TITLE_SET, opt, 0)));
-        }
-        if (ClientCollection.titles.isEmpty())
-            paragraph(ctx, Component.translatable("tcgshop.binder.no_titles"), sx + 14, y0 + 30, sw - 28, 0xFFCCCCCC);
-    }
-
-
     // ------------------------------------------------------------------ CobbleGrade
 
     private void gradeApp(GuiGraphics ctx, int mouseX, int mouseY, double t) {
@@ -2562,6 +2553,15 @@ public class PhoneScreen extends Screen {
 
     private static String gs(com.google.gson.JsonObject o, String k) { return o != null && o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : ""; }
 
+    /** Saved decks: {"a": action, "id": ..., "name": ...} (empty fields are left out). */
+    private void leagueSendDeck(String action, String id, String name) {
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        o.addProperty("a", action);
+        if (!id.isEmpty()) o.addProperty("id", id);
+        if (!name.isEmpty()) o.addProperty("name", name);
+        dev.tcgshop.client.ClientPtcg.leagueAction(o);
+    }
+
     private void leagueSend(String action, List<String> deck) {
         com.google.gson.JsonObject o = new com.google.gson.JsonObject();
         o.addProperty("a", action);
@@ -2598,7 +2598,10 @@ public class PhoneScreen extends Screen {
         switch (leagueTab) {
             case "deck" -> deckPanel.render(ctx, L, px, py, pw, ph, mouseX, mouseY, sx, sy, sw, sh);
             case "rules" -> paragraph(ctx, Component.translatable("tcgshop.ptcg.rules"), px + 4, py + 4, pw - 8, 0xFFDDE3F0);
-            case "play" -> leaguePlay(ctx, L, px, py, pw, ph, mouseX, mouseY, t);
+            case "play" -> {
+                leaguePlay(ctx, L, px, py, pw, ph, mouseX, mouseY, t);
+                playDeckPicker.drawList(ctx, mouseX, mouseY, px, py, px + pw, py + ph);
+            }
             case "coins" -> listScroll = cosPanel.coins(ctx, L, px, py, pw, ph, mouseX, mouseY, t, listScroll, (x, y, w, h, r) -> areas.add(new Area(x, y, w, h, r)));
             case "boards" -> {
                 boardsSeen = boardsOpen = true;
@@ -2926,6 +2929,10 @@ public class PhoneScreen extends Screen {
         Ui.button(ctx, px + 8, py + ph - 20, lw - 16, 14, Component.translatable("tcgshop.league.auto"), mouseX, mouseY, hasPool, 0xFF5A4AA0);
         if (hasPool) areas.add(new Area(px + 8, py + ph - 20, lw - 16, 14, () -> { deckDirty = false; leagueSend("auto", deckEdit.size() < 60 ? new ArrayList<>(deckEdit) : null); }));
         int x = px + lw + 8, w = pw - lw - 8, y = py;
+        // --- the deck to play with: the active saved deck, chosen here (same dropdown as the deck editor)
+        ctx.drawString(font, Component.translatable("tcgshop.league.play.deck_pick").withStyle(ChatFormatting.BOLD), x, y + 2, 0xFFFFFFFF, false);
+        playDeckPicker.drawButton(ctx, L, x, y + 13, Math.min(w, 230), mouseX, mouseY);
+        y += 30;
         // --- match in progress
         if (inMatch) {
             Ui.roundGradient(ctx, x, y, w, 30, 0xF0203A2A, 0xF0142418);
@@ -2950,7 +2957,7 @@ public class PhoneScreen extends Screen {
             var lv = k < levels.size() ? levels.get(k).getAsJsonObject() : null;
             Ui.text(ctx, Component.translatable("tcgshop.league.play.ai_rating", gi(lv, "rating")), cx2, y + 14, cw, 9, 0xFFAEB6CC, false);
             boolean locked = lv != null && lv.has("allowed") && !lv.get("allowed").getAsBoolean();
-            Ui.text(ctx, locked ? Component.translatable("tcgshop.league.level_locked_short") : Component.literal("$" + gi(lv, "reward")), cx2, y + 23, cw, 9, locked ? 0xFFFF7A7A : 0xFFFFD34D, false);
+            Ui.text(ctx, locked ? Component.translatable("tcgshop.league.level_locked_short") : Component.literal(dev.tcgshop.pricing.PriceService.format(gi(lv, "reward"))), cx2, y + 23, cw, 9, locked ? 0xFFFF7A7A : 0xFFFFD34D, false);
             int kk = k;
             areas.add(new Area(cx2, y, cw, 34, () -> aiLevel = kk));
         }
@@ -2964,7 +2971,7 @@ public class PhoneScreen extends Screen {
         int loss = lvSel != null && lvSel.has("loss") ? gi(lvSel, "loss") : dev.tcgshop.duel.League.AI_LOSS[lvi];
         boolean lvOk = lvSel == null || !lvSel.has("allowed") || lvSel.get("allowed").getAsBoolean();
         modeCard(ctx, x + half + 6, y, half, 46, "ranked_ai", 0xFFD0A020, canPlay && lvOk, mouseX, mouseY, () -> playMode("ranked_ai"));
-        Ui.text(ctx, lvOk ? Component.literal("+" + gain + " / -" + loss + " pts · -$" + dev.tcgshop.ptcg.PtcgDuels.LEVEL_PENALTY[lvi])
+        Ui.text(ctx, lvOk ? Component.literal("+" + gain + " / -" + loss + " pts · -" + dev.tcgshop.pricing.PriceService.format(dev.tcgshop.ptcg.PtcgDuels.LEVEL_PENALTY[lvi]))
                 : Component.translatable("tcgshop.league.level_locked_short"), x + half + 6, y + 33, half, 9, lvOk ? 0xFFFFE08A : 0xFFFF7A7A, false);
         y += 52;
         // --- queue against players
@@ -3025,6 +3032,8 @@ public class PhoneScreen extends Screen {
         if (app == App.MESSAGES && messagesApp.mouseClicked(mouseX, mouseY, button)) return true;
         if (app == App.LEAGUE && leagueHelp.mouseClicked(mouseX, mouseY, button)) return true;
         if (app == App.LEAGUE && leagueTab.equals("deck") && deckPanel.mouseClicked(mouseX, mouseY, button)) return true;
+        if (app == App.LEAGUE && leagueTab.equals("play") && playDeckPicker.mouseClicked(mouseX, mouseY, button,
+                id -> leagueSendDeck("deck_active", id, ""))) return true;
         if (app == App.GRADE && gradeTab.equals("send") && gradePanel.mouseClicked(mouseX, mouseY, button)) return true;
         if ((app == App.MARKET || app == App.PRICES) && search.mouseClicked(mouseX, mouseY, button)) {
             setFocused(search);
@@ -3060,6 +3069,7 @@ public class PhoneScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (app == App.MESSAGES && messagesApp.keyPressed(keyCode, scanCode, modifiers)) return true;
+        if (app == App.LEAGUE && keyCode == GLFW.GLFW_KEY_ESCAPE) playDeckPicker.hide(); // closes the deck list, the key goes on
         if (app == App.LEAGUE && leagueHelp.keyPressed(keyCode)) return true;
         if (app == App.LEAGUE && leagueTab.equals("deck") && deckPanel.keyPressed(keyCode, scanCode, modifiers)) return true;
         if (app == App.FURNITURE && furniture.keyPressed(keyCode, scanCode, modifiers)) return true;

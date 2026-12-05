@@ -40,6 +40,6 @@ public interface EventEffect {
     /** Does it stay in effect after being resolved? (if no effect asks for it, the event ends when resolved) */
     default boolean keepsAfterResolve() { return false; }
 
-    /** The event needs the shop to have something for it to make sense ("cashier", "register", "door", "playtable", "cobblemon"). */
+    /** The event needs the shop to have something for it to make sense ("cashier", "register", "door", "playtable"). */
     default java.util.Set<String> implicitRequires() { return java.util.Set.of(); }
 }

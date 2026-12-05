@@ -55,6 +55,6 @@ public final class EventContext {
     /** Message for the owner only (action bar if actionBar). */
     public void tellOwner(Component msg, boolean actionBar) {
         ServerPlayer p = owner();
-        if (p != null) p.displayClientMessage(msg, actionBar);
+        if (p != null) dev.tcgshop.phone.PhoneMessages.notice(p, msg);
     }
 }

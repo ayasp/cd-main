@@ -36,6 +36,6 @@ public final class FunFacts {
         Component title = Component.translatable("tcgshop.fact.title", best);
         Component body = Component.translatable("tcgshop.fact." + best);
         if (Net.INSTANCE.canSend(player, FactPayload.ID)) Net.INSTANCE.send(player, new FactPayload(title, body));
-        player.displayClientMessage(Component.literal("✦ ").withStyle(ChatFormatting.GOLD).append(body.copy().withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.literal("✦ ").withStyle(ChatFormatting.GOLD).append(body.copy().withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)));
     }
 }

@@ -66,9 +66,9 @@ public final class TradeManager {
         if (server == null) return;
         ServerPlayer to = server.getPlayerList().getPlayer(targetId);
         if (to == null || to == from) return;
-        if (!near(from, to)) { from.displayClientMessage(Component.translatable("tcgshop.trade.too_far").withStyle(ChatFormatting.RED), true); return; }
-        if (SESSIONS.containsKey(from.getUUID())) { from.displayClientMessage(Component.translatable("tcgshop.trade.busy_self").withStyle(ChatFormatting.RED), true); return; }
-        if (SESSIONS.containsKey(to.getUUID())) { from.displayClientMessage(Component.translatable("tcgshop.trade.busy", to.getDisplayName()).withStyle(ChatFormatting.RED), true); return; }
+        if (!near(from, to)) { dev.tcgshop.phone.PhoneMessages.notice(from, Component.translatable("tcgshop.trade.too_far").withStyle(ChatFormatting.RED)); return; }
+        if (SESSIONS.containsKey(from.getUUID())) { dev.tcgshop.phone.PhoneMessages.notice(from, Component.translatable("tcgshop.trade.busy_self").withStyle(ChatFormatting.RED)); return; }
+        if (SESSIONS.containsKey(to.getUUID())) { dev.tcgshop.phone.PhoneMessages.notice(from, Component.translatable("tcgshop.trade.busy", to.getDisplayName()).withStyle(ChatFormatting.RED)); return; }
         long now = server.overworld().getGameTime();
         // if the other player had already invited me, accept directly
         Long theirs = INVITES.getOrDefault(from.getUUID(), Map.of()).get(to.getUUID());
@@ -84,10 +84,10 @@ public final class TradeManager {
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("tcgshop.trade.accept_hover"))));
         Component deny = Component.translatable("tcgshop.trade.deny_btn").setStyle(Style.EMPTY.withColor(ChatFormatting.RED).withBold(true)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tcgtrade deny " + name)));
-        to.displayClientMessage(Component.translatable("tcgshop.trade.invite", from.getDisplayName()).withStyle(ChatFormatting.AQUA)
-                .append(" ").append(accept).append(" ").append(deny), false);
+        dev.tcgshop.phone.PhoneMessages.notice(to, Component.translatable("tcgshop.trade.invite", from.getDisplayName()).withStyle(ChatFormatting.AQUA)
+                .append(" ").append(accept).append(" ").append(deny));
         to.playNotifySound(SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.8f, 1.4f);
-        from.displayClientMessage(Component.translatable("tcgshop.trade.sent", to.getDisplayName()).withStyle(ChatFormatting.GRAY), true);
+        dev.tcgshop.phone.PhoneMessages.notice(from, Component.translatable("tcgshop.trade.sent", to.getDisplayName()).withStyle(ChatFormatting.GRAY));
     }
 
     public static void respond(ServerPlayer to, String fromName, boolean accept) {
@@ -97,18 +97,18 @@ public final class TradeManager {
         Map<UUID, Long> mine = INVITES.get(to.getUUID());
         Long exp = from == null || mine == null ? null : mine.remove(from.getUUID());
         if (from == null || exp == null || exp < server.overworld().getGameTime()) {
-            to.displayClientMessage(Component.translatable("tcgshop.trade.no_invite").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(to, Component.translatable("tcgshop.trade.no_invite").withStyle(ChatFormatting.RED));
             return;
         }
         if (!accept) {
-            from.displayClientMessage(Component.translatable("tcgshop.trade.denied", to.getDisplayName()).withStyle(ChatFormatting.YELLOW), false);
+            dev.tcgshop.phone.PhoneMessages.notice(from, Component.translatable("tcgshop.trade.denied", to.getDisplayName()).withStyle(ChatFormatting.YELLOW));
             return;
         }
         if (SESSIONS.containsKey(from.getUUID()) || SESSIONS.containsKey(to.getUUID())) {
-            to.displayClientMessage(Component.translatable("tcgshop.trade.busy", from.getDisplayName()).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(to, Component.translatable("tcgshop.trade.busy", from.getDisplayName()).withStyle(ChatFormatting.RED));
             return;
         }
-        if (!near(from, to)) { to.displayClientMessage(Component.translatable("tcgshop.trade.too_far").withStyle(ChatFormatting.RED), false); return; }
+        if (!near(from, to)) { dev.tcgshop.phone.PhoneMessages.notice(to, Component.translatable("tcgshop.trade.too_far").withStyle(ChatFormatting.RED)); return; }
         open(from, to);
     }
 
@@ -203,8 +203,8 @@ public final class TradeManager {
             CardAdvancements.grant(p, "trade_first");
             if (n >= 10) CardAdvancements.grant(p, "trade_10");
         }
-        a.displayClientMessage(Component.translatable("tcgshop.trade.log", fromA.getDisplayName(), fromB.getDisplayName(), b.getDisplayName()).withStyle(ChatFormatting.GREEN), false);
-        b.displayClientMessage(Component.translatable("tcgshop.trade.log", fromB.getDisplayName(), fromA.getDisplayName(), a.getDisplayName()).withStyle(ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(a, Component.translatable("tcgshop.trade.log", fromA.getDisplayName(), fromB.getDisplayName(), b.getDisplayName()).withStyle(ChatFormatting.GREEN));
+        dev.tcgshop.phone.PhoneMessages.notice(b, Component.translatable("tcgshop.trade.log", fromB.getDisplayName(), fromA.getDisplayName(), a.getDisplayName()).withStyle(ChatFormatting.GREEN));
     }
 
     private static void give(ServerPlayer p, ItemStack st) {

@@ -3,7 +3,6 @@ package dev.tcgshop.onboarding;
 import dev.masterball.api.platform.event.ServerEvents;
 import dev.masterball.api.card.CardInfo;
 import dev.tcgshop.TcgShopConfig;
-import dev.tcgshop.compat.CobblemonSpawn;
 import dev.tcgshop.pricing.PriceService;
 import dev.tcgshop.shop.CardSales;
 import dev.tcgshop.shop.PackLock;
@@ -32,9 +31,7 @@ import net.minecraft.world.phys.Vec3;
  * Mod welcome. The first time you join the world (1.0): N random sealed packs (TcgShopConfig.starterPackCount, 5 by
  * default) from the cheapest sets, plus the personal starter binder (25 pockets, with your name) already equipped in the
  * Accessories slot (or in the inventory without Accessories). The starting money ({@link dev.tcgshop.EconomyConfig#startingMoney})
- * is paid once, when that new player opens their first pack. Then the "Team Rocket Meowth" tutorial the first time you
- * create a shop (a normal, catchable wild Meowth appears next to you, stands still looking at you and gives you a few
- * short tips in speech bubbles: see MeowthTalk), and the one-time visitors of {@link OnboardingVisits}. The flags are
+ * is paid once, when that new player opens their first pack. Then the one-time visitors of {@link OnboardingVisits}. The flags are
  * stored as player tags (saved with the player's data, so they last forever in that world).
  */
 public final class Onboarding {
@@ -52,8 +49,6 @@ public final class Onboarding {
     private static final int OLD_STARTER_COUNT = 3;
     /** Picked from the N cheapest sets (by pack price). */
     public static final int CHEAPEST_SETS = 8;
-    /** Cobblemon properties of the tutorial Meowth. */
-    public static final String MEOWTH_PROPS = "meowth level=10";
 
     private Onboarding() {}
 
@@ -85,7 +80,7 @@ public final class Onboarding {
      * Anyone who already has {@link #STARTER_TAG} (players from before 1.0 included) gets nothing new.
      */
     public static void onJoin(ServerPlayer player) {
-        // players who already own a shop (worlds from before the tutorial) don't need the Meowth: mark it as seen
+        // players who already own a shop (worlds from before the tutorial) are marked as seen
         if (!player.getTags().contains(TUTORIAL_TAG) && ownedShops(player) > 0) player.addTag(TUTORIAL_TAG);
         if (!TcgShopConfig.INSTANCE.starterPacks || player.getTags().contains(STARTER_TAG)) return;
         int count = Math.max(0, TcgShopConfig.INSTANCE.starterPackCount);
@@ -96,14 +91,14 @@ public final class Onboarding {
         for (Item it : picks) player.getInventory().placeItemBackInInventory(new ItemStack(it));
         boolean equipped = StarterBinder.give(player);
         if (!picks.isEmpty()) {
-            player.displayClientMessage(Component.translatable("tcgshop.onboarding.starter", picks.size()).withStyle(ChatFormatting.GOLD), false);
-            player.displayClientMessage(Component.translatable("tcgshop.onboarding.starter_hint").withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.onboarding.starter", picks.size()).withStyle(ChatFormatting.GOLD));
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.onboarding.starter_hint").withStyle(ChatFormatting.GRAY));
         }
-        player.displayClientMessage(Component.translatable(equipped ? "tcgshop.onboarding.binder_equipped" : "tcgshop.onboarding.binder_inventory")
-                .withStyle(ChatFormatting.YELLOW), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable(equipped ? "tcgshop.onboarding.binder_equipped" : "tcgshop.onboarding.binder_inventory")
+                .withStyle(ChatFormatting.YELLOW));
         long money = dev.tcgshop.EconomyConfig.INSTANCE.startingMoney;
         if (money > 0 && dev.tcgshop.economy.CobbleDollarsBridge.isAvailable())
-            player.displayClientMessage(Component.translatable("tcgshop.onboarding.money_hint", PriceService.format(money)).withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.onboarding.money_hint", PriceService.format(money)).withStyle(ChatFormatting.GRAY));
         player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.4f);
     }
 
@@ -125,9 +120,9 @@ public final class Onboarding {
             player.addTag(START_MONEY_TAG);
             return;
         }
-        player.displayClientMessage(Component.translatable("tcgshop.onboarding.start_money", Component.literal(PriceService.format(money)).withStyle(ChatFormatting.GOLD))
-                .withStyle(ChatFormatting.YELLOW), false);
-        player.displayClientMessage(Component.translatable("tcgshop.onboarding.start_money_hint").withStyle(ChatFormatting.GRAY), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.onboarding.start_money", Component.literal(PriceService.format(money)).withStyle(ChatFormatting.GOLD))
+                .withStyle(ChatFormatting.YELLOW));
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.onboarding.start_money_hint").withStyle(ChatFormatting.GRAY));
         player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.2f);
     }
 
@@ -168,68 +163,10 @@ public final class Onboarding {
         return out;
     }
 
-    // ------------------------------------------------------------------ Meowth tutorial
-
-    /** Meowth's name (translatable: each client sees it in its own language). */
-    public static Component meowthName() {
-        return Component.translatable("tcgshop.tutorial.speaker");
-    }
-
-    /**
-     * On shop creation (ShopCoreBlock.onPlaced, after the zone is created): if it is the player's first shop,
-     * the Team Rocket Meowth appears next to them, stands still looking at them and gives a few tips in speech bubbles.
-     * No chat spam: at most one short line (and the "right click" hint goes to the action bar).
-     */
-    public static void onShopCreated(ServerPlayer player) {
-        if (player.getTags().contains(TUTORIAL_TAG)) return;
-        player.addTag(TUTORIAL_TAG);
-        // the new zone is already created: if they have more than one, they're a veteran (world from before the tutorial)
-        if (ownedShops(player) > 1) return;
-        Entity meowth = MeowthTalk.findNear(player); // never two Meowths: if one of theirs is already nearby, that one talks
-        if (meowth == null) meowth = spawnMeowth(player);
-        if (meowth != null && MeowthTalk.start(player, meowth)) {
-            player.displayClientMessage(Component.translatable("tcgshop.tutorial.appears", meowthName().copy().withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.YELLOW), true);
-        } else {
-            player.displayClientMessage(Component.translatable("tcgshop.tutorial.no_meowth").withStyle(ChatFormatting.GRAY), false);
-        }
-    }
-
     /** The player's shops (zones) across all server dimensions. */
     public static int ownedShops(ServerPlayer player) {
         if (player.getServer() == null) return 0;
         return ShopZones.ownedBy(player.getServer(), player.getUUID()).size(); // 1.1: dormant shops count too
     }
 
-    /**
-     * /tcgshop tutorial: if their Meowth is nearby, it repeats the speech bubbles; otherwise the same short lines go to
-     * chat (without spawning another Meowth).
-     */
-    public static int replay(ServerPlayer player) {
-        Entity meowth = MeowthTalk.findNear(player);
-        if (meowth != null && MeowthTalk.start(player, meowth)) {
-            player.displayClientMessage(Component.translatable("tcgshop.tutorial.appears", meowthName().copy().withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.YELLOW), true);
-            return 1;
-        }
-        MeowthTalk.stop(player); // a talk paused far away is not resumed later repeating the same thing
-        for (int i = 0; i < MeowthTalk.LINES; i++) player.displayClientMessage(MeowthTalk.chatLine(MeowthTalk.line(i)), false);
-        return 1;
-    }
-
-    /** Normal wild Meowth (catchable, persistent) nicknamed "Team Rocket Meowth". Null if Cobblemon is not present. */
-    public static Entity spawnMeowth(ServerPlayer player) {
-        if (!CobblemonSpawn.available()) return null;
-        ServerLevel world = player.serverLevel();
-        Vec3 spot = CobblemonSpawn.freeSpotNear(world, player.position(), player.getLookAngle());
-        if (spot == null) spot = player.position();
-        // make it face the player
-        Vec3 d = player.position().subtract(spot);
-        float yaw = (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90.0);
-        Entity e = CobblemonSpawn.spawnWild(world, spot, yaw, MEOWTH_PROPS, Component.translatable("tcgshop.tutorial.speaker"));
-        if (e == null) return null;
-        MeowthTalk.tag(e, player);
-        world.sendParticles(ParticleTypes.POOF, spot.x, spot.y + 0.5, spot.z, 14, 0.3, 0.3, 0.3, 0.02);
-        world.sendParticles(ParticleTypes.WAX_ON, spot.x, spot.y + 0.8, spot.z, 8, 0.4, 0.4, 0.4, 0.05);
-        world.playSound(null, e.blockPosition(), SoundEvents.CAT_AMBIENT, SoundSource.NEUTRAL, 1.0f, 1.1f);
-        return e;
-    }
 }

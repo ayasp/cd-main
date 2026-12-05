@@ -58,6 +58,7 @@ public final class CardZoom {
         Draw.glow(ctx, cx + cw / 2f, cy + ch / 2f, cw * 1.25f, ch * 1.1f, r.tier > 0 ? r.color : 0xFFFFFFFF, 0.35f * in);
         Draw.cardFace(ctx, CardInfo.texture(CardInfo.id(card)), card, cx, cy, cw, ch, in);
         if (r.tier > 0) Draw.holo(ctx, cx, cy, cw, ch, r.tier, r.color, t, mx);
+        UnplayableMark.draw(ctx, card, cx, cy, cw);
         Ui.outline(ctx, cx - 1, cy - 1, cw + 2, ch + 2, 0xCCFFFFFF);
         if (in >= 1) OwnedBadge.draw(ctx, card, cx, cy, Math.min(cw, 90));
         if (infoW > 60) {
@@ -74,6 +75,7 @@ public final class CardZoom {
             if (g > 0) lines.add(Component.translatable("tcgshop.zoom.grade", String.format(Locale.ROOT, "%.1f", g / 10.0)).withStyle(ChatFormatting.LIGHT_PURPLE));
             lines.add(Component.translatable("tcgshop.zoom.value", PriceService.format(price)).withStyle(ChatFormatting.GOLD));
             lines.add(OwnedBadge.line(card));
+            if (UnplayableMark.applies(card)) lines.add(UnplayableMark.line().copy().withStyle(ChatFormatting.RED));
             for (var l : font.split(card.getHoverName().copy().withStyle(ChatFormatting.BOLD), infoW)) {
                 ctx.drawString(font, l, ix, iy, 0xFFFFFFFF, true);
                 iy += 11;

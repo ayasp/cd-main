@@ -44,16 +44,15 @@ public final class RankingApp {
         scroll -= v * 24;
     }
 
-    /** 1,234 / 12.5K / 3.4M / 7.8B / 100T. */
+    /** Money in 円 with Japanese units: 1,234円 / 1.2万円 / 3.4億円 / 7.8兆円. */
     public static String compact(long v) {
         long a = Math.abs(v);
         String s;
-        if (a >= 1_000_000_000_000L) s = trim(a / 1e12) + "T";
-        else if (a >= 1_000_000_000L) s = trim(a / 1e9) + "B";
-        else if (a >= 1_000_000L) s = trim(a / 1e6) + "M";
-        else if (a >= 10_000L) s = trim(a / 1e3) + "K";
-        else s = String.valueOf(a);
-        return (v < 0 ? "-" : "") + "₽" + s;
+        if (a >= 1_000_000_000_000L) s = trim(a / 1e12) + "兆円";
+        else if (a >= 100_000_000L) s = trim(a / 1e8) + "億円";
+        else if (a >= 10_000L) s = trim(a / 1e4) + "万円";
+        else s = a + "円";
+        return (v < 0 ? "-" : "") + s;
     }
 
     private static String trim(double v) {

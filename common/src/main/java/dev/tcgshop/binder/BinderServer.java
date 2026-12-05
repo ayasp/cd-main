@@ -58,9 +58,9 @@ public final class BinderServer {
         BinderTag tag = st.get(TcgItems.BINDER_TAG);
         if (tag == null) {
             st.set(TcgItems.BINDER_TAG, new BinderTag(UUID.randomUUID(), player.getUUID(), player.getName().getString()));
-            player.displayClientMessage(Component.translatable("tcgshop.binder.bound").withStyle(ChatFormatting.GREEN), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.bound").withStyle(ChatFormatting.GREEN));
         } else if (!tag.owner().equals(player.getUUID())) {
-            player.displayClientMessage(Component.translatable("tcgshop.binder.foreign", tag.ownerName()).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.foreign", tag.ownerName()).withStyle(ChatFormatting.RED));
             return;
         }
         PersonalBinderData d = st.getOrDefault(TcgItems.PERSONAL_BINDER_DATA, PersonalBinderData.DEFAULT);
@@ -133,7 +133,7 @@ public final class BinderServer {
                 if (id == null || !CardInfo.isCard(id)) return;
                 if (!wish) {
                     if (general == null) {
-                        player.displayClientMessage(Component.translatable("tcgshop.binder.need").withStyle(ChatFormatting.RED), true);
+                        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.need").withStyle(ChatFormatting.RED));
                         return;
                     }
                     if (general.count(arg) <= 0) return; // you don't have it in the General Binder
@@ -170,9 +170,9 @@ public final class BinderServer {
                     }
                     d = d.withSlot(slot, "");
                 }
-                if (moved > 0) player.displayClientMessage(Component.translatable(general != null ? "tcgshop.personal.took_many_general" : "tcgshop.personal.took_many_inv",
-                        moved).withStyle(ChatFormatting.GREEN), true);
-                if (stayed > 0) player.displayClientMessage(Component.translatable("tcgshop.personal.inv_full_many", stayed).withStyle(ChatFormatting.RED), false);
+                if (moved > 0) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable(general != null ? "tcgshop.personal.took_many_general" : "tcgshop.personal.took_many_inv",
+                        moved).withStyle(ChatFormatting.GREEN));
+                if (stayed > 0) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.personal.inv_full_many", stayed).withStyle(ChatFormatting.RED));
                 generalChanged = true;
             }
             case BinderActionPayload.PERSONAL_MOVE -> {
@@ -184,7 +184,7 @@ public final class BinderServer {
             case BinderActionPayload.PERSONAL_DEPOSIT -> d = depositInventory(player, d);
             case BinderActionPayload.PERSONAL_ADD_PAGE -> {
                 if (d.fixedSize()) {
-                    player.displayClientMessage(Component.translatable("tcgshop.personal.fixed_size", d.capacity()).withStyle(ChatFormatting.RED), true);
+                    dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.personal.fixed_size", d.capacity()).withStyle(ChatFormatting.RED));
                     return;
                 }
                 if (d.pages() >= PersonalBinderData.MAX_PAGES) return;
@@ -230,7 +230,7 @@ public final class BinderServer {
         ItemStack out = special != null ? special.copyWithCount(1) : BinderSlots.stackFor(id, 1);
         if (out.isEmpty()) return true; // the card no longer exists: the pocket is just emptied
         if (CollectionService.giveToInventory(player, out) > 0) {
-            if (warn) player.displayClientMessage(Component.translatable("tcgshop.personal.inv_full").withStyle(ChatFormatting.RED), true);
+            if (warn) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.personal.inv_full").withStyle(ChatFormatting.RED));
             return false;
         }
         return true;
@@ -267,7 +267,7 @@ public final class BinderServer {
     public static void storePersonalInto(ServerPlayer player, ItemStack st, List<ItemStack> cards, java.util.function.Consumer<ItemStack> back) {
         if (st.get(TcgItems.BINDER_TAG) == null) {
             st.set(TcgItems.BINDER_TAG, new BinderTag(UUID.randomUUID(), player.getUUID(), player.getName().getString()));
-            player.displayClientMessage(Component.translatable("tcgshop.binder.bound").withStyle(ChatFormatting.GREEN), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.bound").withStyle(ChatFormatting.GREEN));
         }
         PersonalBinderData d = st.getOrDefault(TcgItems.PERSONAL_BINDER_DATA, PersonalBinderData.DEFAULT);
         CardCollection pd = CollectionService.playerData(player);
@@ -325,7 +325,7 @@ public final class BinderServer {
             else left += card.getCount();
         }
         if (!credit.isEmpty()) CardAdvancements.credit(player, CollectionService.playerData(player), null, credit);
-        if (filed == 0 && left == 0) player.displayClientMessage(Component.translatable("tcgshop.binder.nothing_to_deposit").withStyle(ChatFormatting.GRAY), true);
+        if (filed == 0 && left == 0) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.nothing_to_deposit").withStyle(ChatFormatting.GRAY));
         else notifyFiled(player, d, filed, left);
         return d;
     }
@@ -333,10 +333,10 @@ public final class BinderServer {
     private static void notifyFiled(ServerPlayer player, PersonalBinderData d, int filed, int left) {
         if (left > 0) {
             // truly full: say it clearly (chat, not just the action bar) instead of silently leaving cards in the inventory
-            player.displayClientMessage(Component.translatable(d.fixedSize() ? "tcgshop.personal.full_store_fixed" : "tcgshop.personal.full_store",
-                    left, d.cards(), d.limit()).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable(d.fixedSize() ? "tcgshop.personal.full_store_fixed" : "tcgshop.personal.full_store",
+                    left, d.cards(), d.limit()).withStyle(ChatFormatting.RED));
         } else if (filed > 0) {
-            player.displayClientMessage(Component.translatable("tcgshop.personal.stored", filed, d.cards(), d.limit()).withStyle(ChatFormatting.GREEN), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.personal.stored", filed, d.cards(), d.limit()).withStyle(ChatFormatting.GREEN));
         }
     }
 

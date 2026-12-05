@@ -113,23 +113,23 @@ public final class CashierUpgrades {
         Stat s = parse(statKey);
         if (s == null) return;
         if (!z.cashier && !z.cashier2) {
-            player.displayClientMessage(Component.translatable("tcgshop.cashup.no_cashier").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.cashup.no_cashier").withStyle(ChatFormatting.RED));
             return;
         }
         int[] lv = levels(world.getServer(), z.id);
         int cur = lv(lv, s);
         if (cur >= MAX[s.ordinal()]) {
-            player.displayClientMessage(Component.translatable("tcgshop.cashup.maxed", statName(s)).withStyle(ChatFormatting.YELLOW), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.cashup.maxed", statName(s)).withStyle(ChatFormatting.YELLOW));
             return;
         }
         if (!unlocked(lv, s, z.tier)) {
-            player.displayClientMessage(Component.translatable("tcgshop.cashup.locked_haggle",
-                    Component.translatable("tcgshop.shop.tier." + haggleMinTier().key)).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.cashup.locked_haggle",
+                    Component.translatable("tcgshop.shop.tier." + haggleMinTier().key)).withStyle(ChatFormatting.RED));
             return;
         }
         long price = cost(s, cur + 1);
         if (!CobbleDollarsBridge.tryCharge(player, price)) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(price)).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.no_money", PriceService.format(price)).withStyle(ChatFormatting.RED));
             return;
         }
         zones.addCost(player.getUUID(), price);
@@ -139,8 +139,8 @@ public final class CashierUpgrades {
         for (EmployeeEntity e : world.getEntitiesOfClass(EmployeeEntity.class, z.box().inflate(32), e -> !e.isGuard() && z.id.equals(e.zoneId())))
             e.announce(Component.translatable("tcgshop.cashup.thanks." + world.random.nextInt(4)));
         world.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.3f);
-        player.displayClientMessage(Component.translatable("tcgshop.cashup.bought", statName(s), cur + 1, MAX[s.ordinal()],
-                Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.cashup.bought", statName(s), cur + 1, MAX[s.ordinal()],
+                Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN));
         ShopServer.syncZones(world.getServer());
     }
 }

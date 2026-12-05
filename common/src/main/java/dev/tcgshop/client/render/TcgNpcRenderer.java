@@ -97,7 +97,7 @@ public class TcgNpcRenderer<T extends Mob & TcgNpc> extends HumanoidMobRenderer<
     /** Skin look of an NPC: role, skin int and its name (the name decides the sex of skins that don't store it). */
     static NpcSkins.Look lookOf(Mob entity, TcgNpc npc) {
         Component name = entity.getCustomName();
-        return NpcSkins.look(npc.roleKey(), npc.npcSkin(), name == null ? null : name.getString());
+        return NpcSkins.tinted(NpcSkins.look(npc.roleKey(), npc.npcSkin(), name == null ? null : name.getString()), entity); // 1.5: shirt colors
     }
 
     /**

@@ -145,7 +145,7 @@ public final class RewardEffect implements EventEffect {
                 owner.getInventory().placeItemBackInInventory(st);
             }
         }
-        if (n > 0) owner.displayClientMessage(Component.translatable("tcgshop.event.reward.items", n).withStyle(ChatFormatting.GREEN), false);
+        if (n > 0) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.event.reward.items", n).withStyle(ChatFormatting.GREEN));
     }
 
     /**

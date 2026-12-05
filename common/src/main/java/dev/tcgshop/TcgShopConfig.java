@@ -28,7 +28,6 @@ public class TcgShopConfig {
      * 250 => a modern pack (~5-10 USD) costs 1,250-2,500 ₽ (3-6 Poké Balls from the CobbleDollars shop),
      * a common (~0.27 USD) ~70 ₽ and a top 100 USD card 25,000 ₽ (an elytra at the bank).
      */
-    public double cobbleDollarsPerUsd = 1000.0;
     /** Config file version (to migrate old default values). */
     public int configVersion = 3;
     /** Text after money amounts. */
@@ -81,7 +80,6 @@ public class TcgShopConfig {
                 }
             }
             if (INSTANCE.configVersion < 2) { // v2: prices x4 for a balanced shop economy
-                if (INSTANCE.cobbleDollarsPerUsd == 250.0) INSTANCE.cobbleDollarsPerUsd = 1000.0;
                 INSTANCE.configVersion = 2;
             }
             if (INSTANCE.configVersion < 3) { // v3: money is shown in 円 (was " ₽")

@@ -2,6 +2,7 @@ package dev.tcgshop.casino;
 
 import dev.masterball.api.platform.Net;
 import dev.masterball.api.platform.event.PlayerEvents;
+import dev.masterball.api.platform.event.ServerEvents;
 import dev.tcgshop.TcgShop;
 import dev.tcgshop.advancement.CardAdvancements;
 import dev.tcgshop.economy.CobbleDollarsBridge;
@@ -71,22 +72,81 @@ public final class Casino {
             Session s = BLACKJACK.remove(pl.getUUID());
             if (s != null) resolve(pl, s, false);
             LAST_SPIN.remove(pl.getUUID());
+            flushWhere(e -> e.player().getUUID().equals(pl.getUUID())); // rounds still waiting for their reveal are paid now
         });
+        ServerEvents.TICK_END.register(server -> flushWhere(e -> e.due() <= server.getTickCount()));
         TcgShop.LOGGER.info("Casino odds: slots RTP {}%, roulette 97.30%, blackjack ~99.6% (basic strategy), wheel 75.9-88.9%, scratch {}/{}/{}%",
                 String.format(java.util.Locale.ROOT, "%.2f", SlotMath.exactRtp() * 100),
                 Math.round(ScratchMath.rtp(ScratchMath.Tier.BRONZE) * 100), Math.round(ScratchMath.rtp(ScratchMath.Tier.SILVER) * 100),
                 Math.round(ScratchMath.rtp(ScratchMath.Tier.GOLD) * 100));
     }
 
+    // ------------------------------------------------------------------ settling after the reveal (1.5)
+
+    /**
+     * Stakes on the table. A bet is reserved when it is placed and taken only when its round settles (after the reveal),
+     * so the balance does not move on the press: it moves once, with the result.
+     */
+    private static final Map<UUID, Long> RESERVED = new HashMap<>();
+    /** A round's money, paid at {@code due} (server tick). Scratch cards: at most 10 minutes, or when the card is closed. */
+    private record Pending(ServerPlayer player, long due, boolean scratch, Runnable pay) {}
+    private static final List<Pending> PENDING = new ArrayList<>();
+    /** Reveal lengths in server ticks, matching the client animations (dice 1.6 s, slots ~2.3 s, coin 2 s, wheel 5 s, roulette 5.5 s). */
+    private static final int DELAY_SLOTS = 50, DELAY_DICE = 40, DELAY_COIN = 45, DELAY_WHEEL = 105, DELAY_ROULETTE = 115, DELAY_BLACKJACK = 60;
+    private static final int SCRATCH_MAX_TICKS = 20 * 60 * 10;
+
+    /** Money not yet taken: the balance minus the stakes on the table. */
+    private static long available(ServerPlayer p) {
+        return CobbleDollarsBridge.getBalance(p) - RESERVED.getOrDefault(p.getUUID(), 0L);
+    }
+
+    private static void unreserve(UUID u, long amount) {
+        RESERVED.computeIfPresent(u, (k, v) -> v - amount > 0 ? v - amount : null);
+    }
+
+    /** The money part of a round runs once its reveal is over. */
+    private static void later(ServerPlayer p, int ticks, Runnable pay) {
+        PENDING.add(new Pending(p, p.getServer().getTickCount() + ticks, false, pay));
+    }
+
+    private static void scratchLater(ServerPlayer p, Runnable pay) {
+        PENDING.add(new Pending(p, p.getServer().getTickCount() + SCRATCH_MAX_TICKS, true, pay));
+    }
+
+    private static void flushWhere(java.util.function.Predicate<Pending> match) {
+        for (Pending e : new ArrayList<>(PENDING)) {
+            if (!match.test(e)) continue;
+            PENDING.remove(e);
+            try {
+                e.pay().run();
+            } catch (RuntimeException ex) {
+                TcgShop.LOGGER.warn("casino settlement failed: {}", ex.toString());
+            }
+        }
+    }
+
+    /** The scratch screen was closed: the prize of that card is paid now. */
+    private static void scratchDone(ServerPlayer p) {
+        flushWhere(e -> e.scratch() && e.player().getUUID().equals(p.getUUID()));
+    }
+
+    /** Tells an open screen the new balance after a round moved money (the reveal itself is already on screen). */
+    private static void sendBalance(ServerPlayer p, CasinoGame g) {
+        CompoundTag d = new CompoundTag();
+        d.putBoolean("Settle", true);
+        d.putLong("Balance", CobbleDollarsBridge.getBalance(p));
+        if (Net.INSTANCE.canSend(p, CasinoPayloads.Update.ID)) Net.INSTANCE.send(p, new CasinoPayloads.Update(g.key, d));
+    }
+
     // ------------------------------------------------------------------ opening a machine
 
     public static void open(ServerPlayer p, BlockPos pos, CasinoGame g) {
         if (!CasinoConfig.INSTANCE.enabled) {
-            p.displayClientMessage(Component.translatable("tcgshop.casino.disabled").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.disabled").withStyle(ChatFormatting.RED));
             return;
         }
         if (!Net.INSTANCE.canSend(p, CasinoPayloads.Open.ID)) {
-            p.displayClientMessage(Component.translatable("tcgshop.casino.need_client").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.need_client").withStyle(ChatFormatting.RED));
             return;
         }
         CompoundTag d = base(p, g);
@@ -116,6 +176,7 @@ public final class Casino {
     // ------------------------------------------------------------------ actions
 
     private static void act(ServerPlayer p, CasinoPayloads.Act a) {
+        if ("scratch_done".equals(a.game())) { scratchDone(p); return; } // the scratch screen was closed
         if (!CasinoConfig.INSTANCE.enabled) return;
         CasinoGame g = CasinoGame.byKey(a.game());
         if (g == null) return;
@@ -145,7 +206,7 @@ public final class Casino {
     private static boolean validBet(ServerPlayer p, long bet, long max) {
         CasinoConfig c = CasinoConfig.INSTANCE;
         if (bet < c.minBet || bet > max) {
-            p.displayClientMessage(Component.translatable("tcgshop.casino.bad_bet", PriceService.format(c.minBet), PriceService.format(max)).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.bad_bet", PriceService.format(c.minBet), PriceService.format(max)).withStyle(ChatFormatting.RED));
             return false;
         }
         return true;
@@ -153,14 +214,15 @@ public final class Casino {
 
     private static boolean charge(ServerPlayer p, long amount) {
         if (!CobbleDollarsBridge.isAvailable()) {
-            p.displayClientMessage(Component.translatable("tcgshop.casino.no_economy").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.no_economy").withStyle(ChatFormatting.RED));
             return false;
         }
-        if (amount <= 0 || !CobbleDollarsBridge.tryCharge(p, amount)) {
-            p.displayClientMessage(Component.translatable("tcgshop.casino.no_money", PriceService.format(amount)).withStyle(ChatFormatting.RED), true);
+        if (amount <= 0 || available(p) < amount) {
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.no_money", PriceService.format(amount)).withStyle(ChatFormatting.RED));
             ding(p, SoundEvents.VILLAGER_NO, 0.6f, 1f);
             return false;
         }
+        RESERVED.merge(p.getUUID(), amount, Long::sum); // reserved, not taken: the balance moves when the round settles
         return true;
     }
 
@@ -178,7 +240,11 @@ public final class Casino {
      * edge: the game's house edge for this bet (caps the owner's cut, see the class comment).
      */
     private static void settle(ServerPlayer p, CasinoBlockEntity be, CasinoGame g, long bet, long payout, double edge) {
-        if (payout > 0) CobbleDollarsBridge.add(p, payout);
+        unreserve(p.getUUID(), bet);
+        long net = payout - bet;
+        if (net > 0) CobbleDollarsBridge.add(p, net);
+        else if (net < 0) CobbleDollarsBridge.add(p, -Math.min(-net, Math.max(0, CobbleDollarsBridge.getBalance(p))));
+        sendBalance(p, g);
         if (be != null) {
             be.record(bet, payout);
             double share = Math.min(CasinoConfig.INSTANCE.ownerSharePercent / 100.0, Math.max(0, edge) * OWNER_EDGE_CAP);
@@ -215,7 +281,7 @@ public final class Casino {
         int[] reels = SlotMath.spin(RNG);
         int mult = SlotMath.multiplier(reels);
         long payout = bet * mult;
-        settle(p, be, g, bet, payout, SLOT_EDGE);
+        later(p, DELAY_SLOTS, () -> settle(p, be, g, bet, payout, SLOT_EDGE));
         if (reels[0] == SlotMath.GEM && reels[1] == SlotMath.GEM && reels[2] == SlotMath.GEM) CardAdvancements.grant(p, "casino_jackpot");
         be.animate(reels);
         p.serverLevel().playSound(null, be.getBlockPos(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.BLOCKS, 0.6f, 1.6f);
@@ -255,7 +321,8 @@ public final class Casino {
                 if (Long.bitCount(e.getKey()) == 1) CardAdvancements.grant(p, "casino_straight_up");
             }
         }
-        settle(p, be, CasinoGame.ROULETTE, total, payout, ROULETTE_EDGE);
+        final long stake = total, win = payout;
+        later(p, DELAY_ROULETTE, () -> settle(p, be, CasinoGame.ROULETTE, stake, win, ROULETTE_EDGE));
         be.animate(n);
         p.serverLevel().playSound(null, be.getBlockPos(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.BLOCKS, 0.6f, 1.3f);
         CompoundTag out = new CompoundTag();
@@ -277,7 +344,7 @@ public final class Casino {
         if (!validBet(p, bet, CasinoGame.WHEEL.maxBet()) || loanBlocked(p) || cooldown(p) || !charge(p, bet)) return;
         int seg = WheelMath.spin(RNG);
         long payout = WheelMath.payout(sym, bet, seg);
-        settle(p, be, CasinoGame.WHEEL, bet, payout, 1 - WheelMath.rtp(sym));
+        later(p, DELAY_WHEEL, () -> settle(p, be, CasinoGame.WHEEL, bet, payout, 1 - WheelMath.rtp(sym)));
         if (payout > 0 && sym >= 5) CardAdvancements.grant(p, "casino_wheel_joker");
         be.animate(seg);
         p.serverLevel().playSound(null, be.getBlockPos(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.BLOCKS, 0.6f, 1.1f);
@@ -298,7 +365,7 @@ public final class Casino {
         if (!validBet(p, bet, CasinoGame.DICE.maxBet()) || loanBlocked(p) || cooldown(p) || !charge(p, bet)) return;
         int d1 = DiceMath.roll(RNG), d2 = DiceMath.roll(RNG);
         long payout = DiceMath.payout(pick, bet, d1, d2);
-        settle(p, be, CasinoGame.DICE, bet, payout, 1 - DiceMath.rtp(pick));
+        later(p, DELAY_DICE, () -> settle(p, be, CasinoGame.DICE, bet, payout, 1 - DiceMath.rtp(pick)));
         be.animate(d1, d2);
         p.serverLevel().playSound(null, be.getBlockPos(), dev.tcgshop.TcgSounds.CASINO_CHIP, SoundSource.BLOCKS, 0.7f, 1f);
         CompoundTag out = new CompoundTag();
@@ -317,7 +384,7 @@ public final class Casino {
         if (!validBet(p, bet, CasinoGame.COIN.maxBet()) || loanBlocked(p) || cooldown(p) || !charge(p, bet)) return;
         int side = CoinMath.flip(RNG);
         long payout = CoinMath.payout(pick, bet, side);
-        settle(p, be, CasinoGame.COIN, bet, payout, 1 - CoinMath.rtp(pick));
+        later(p, DELAY_COIN, () -> settle(p, be, CasinoGame.COIN, bet, payout, 1 - CoinMath.rtp(pick)));
         be.animate(side);
         p.serverLevel().playSound(null, be.getBlockPos(), dev.tcgshop.TcgSounds.CASINO_CHIP, SoundSource.BLOCKS, 0.7f, 1.4f);
         CompoundTag out = new CompoundTag();
@@ -367,7 +434,7 @@ public final class Casino {
             out = bj.toNbt();
             if (bj.finished) {
                 BLACKJACK.remove(p.getUUID());
-                settleBlackjack(p, be, bj);
+                later(p, DELAY_BLACKJACK, () -> settleBlackjack(p, be, bj));
                 out.putLong("Payout", bj.totalPayout());
                 out.putLong("Bet", bj.totalBet());
             }
@@ -390,18 +457,18 @@ public final class Casino {
         bj.forceStand();
         CasinoBlockEntity be = p.getServer() != null && p.level().getBlockEntity(s.pos()) instanceof CasinoBlockEntity b ? b : null;
         settleBlackjack(p, be, bj);
-        if (tell) p.displayClientMessage(Component.translatable("tcgshop.casino.bj.auto_stand", PriceService.format(bj.totalPayout())).withStyle(ChatFormatting.YELLOW), false);
+        if (tell) dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.bj.auto_stand", PriceService.format(bj.totalPayout())).withStyle(ChatFormatting.YELLOW));
     }
 
     // ------------------------------------------------------------------ scratch cards
 
     public static void scratch(ServerPlayer p, ItemStack stack, ScratchMath.Tier tier, boolean instant) {
         if (!CasinoConfig.INSTANCE.enabled) {
-            p.displayClientMessage(Component.translatable("tcgshop.casino.disabled").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.disabled").withStyle(ChatFormatting.RED));
             return;
         }
         if (!CobbleDollarsBridge.isAvailable()) {
-            p.displayClientMessage(Component.translatable("tcgshop.casino.no_economy").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.no_economy").withStyle(ChatFormatting.RED));
             return;
         }
         long face = faceValue(tier, stack);
@@ -409,16 +476,20 @@ public final class Casino {
         int mult = ScratchMath.roll(tier, RNG);
         long prize = face * mult;
         int[] grid = ScratchMath.grid(tier, mult, RNG);
-        if (prize > 0) CobbleDollarsBridge.add(p, prize);
-        if (mult >= 2) CardAdvancements.grant(p, "casino_first_win");
-        if (mult >= 100) CardAdvancements.grant(p, "casino_scratch_top");
-        if (prize - face >= 1_000_000) CardAdvancements.grant(p, "casino_millionaire");
-        announce(p, Component.translatable("tcgshop.casino.scratch." + tier.key), prize);
+        // the prize is paid when the card is scratched out (the screen is closed), never before
+        Runnable pay = () -> {
+            if (prize > 0) CobbleDollarsBridge.add(p, prize);
+            if (mult >= 2) CardAdvancements.grant(p, "casino_first_win");
+            if (mult >= 100) CardAdvancements.grant(p, "casino_scratch_top");
+            if (prize - face >= 1_000_000) CardAdvancements.grant(p, "casino_millionaire");
+            announce(p, Component.translatable("tcgshop.casino.scratch." + tier.key), prize);
+        };
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.7f, 1.6f);
         if (instant || !Net.INSTANCE.canSend(p, CasinoPayloads.Open.ID)) {
-            p.displayClientMessage(prize > 0
+            pay.run();
+            dev.tcgshop.phone.PhoneMessages.notice(p, prize > 0
                     ? Component.translatable("tcgshop.casino.scratch.won", Component.literal(PriceService.format(prize)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN)
-                    : Component.translatable("tcgshop.casino.scratch.lost").withStyle(ChatFormatting.GRAY), true);
+                    : Component.translatable("tcgshop.casino.scratch.lost").withStyle(ChatFormatting.GRAY));
             if (prize > 0) ding(p, SoundEvents.PLAYER_LEVELUP, 0.7f, 1.4f);
             return;
         }
@@ -430,13 +501,9 @@ public final class Casino {
         d.putLong("Prize", prize);
         d.putLong("Balance", CobbleDollarsBridge.getBalance(p));
         Net.INSTANCE.send(p, new CasinoPayloads.Open("scratch", BlockPos.ZERO, d));
+        scratchLater(p, pay);
     }
 
-    /**
-     * Face value a ticket pays multiples of: CasinoConfig.scratchFaceValues, but never above the ticket's store price
-     * (itemPrices in tcgshop-economy.json). The two live in different files; raising the face value without the price
-     * would otherwise turn a 59-70% ticket into free money.
-     */
     public static long faceValue(ScratchMath.Tier tier, ItemStack ticket) {
         long face = CasinoConfig.INSTANCE.scratchFace(tier);
         long price = dev.tcgshop.shop.ShopServer.priceOf(ticket.copyWithCount(1), 1.0);
@@ -452,11 +519,11 @@ public final class Casino {
             be.tray = 0;
             be.setChanged();
             ding(p, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
-            p.displayClientMessage(Component.translatable("tcgshop.casino.collected", Component.literal(PriceService.format(tray)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN), false);
-        } else p.displayClientMessage(Component.translatable("tcgshop.casino.tray_empty").withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.collected", Component.literal(PriceService.format(tray)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN));
+        } else dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.tray_empty").withStyle(ChatFormatting.GRAY));
         String rtp = be.wagered > 0 ? String.format(java.util.Locale.ROOT, "%.1f%%", be.paid * 100.0 / be.wagered) : "-";
-        p.displayClientMessage(Component.translatable("tcgshop.casino.stats", be.rounds, PriceService.format(be.wagered), PriceService.format(be.paid), rtp)
-                .withStyle(ChatFormatting.GRAY), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.casino.stats", be.rounds, PriceService.format(be.wagered), PriceService.format(be.paid), rtp)
+                .withStyle(ChatFormatting.GRAY));
     }
 
     // ------------------------------------------------------------------ shop customers play

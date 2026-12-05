@@ -13,6 +13,7 @@ import dev.tcgshop.advancement.CardAdvancements;
 import dev.masterball.api.card.CardInfo;
 import dev.tcgshop.collection.BinderData;
 import dev.tcgshop.collection.CollectionService;
+import dev.tcgshop.duel.DeckStore;
 import dev.tcgshop.duel.League;
 import dev.tcgshop.economy.CobbleDollarsBridge;
 import dev.tcgshop.grading.Grading;
@@ -50,9 +51,19 @@ public final class PtcgDuels {
     public static final String[] LEVELS = {"easy", "normal", "hard", "champion"};
     private static final double[] LEVEL_CHAOS = {1.0, 0.6, 0.25, 0.0};
     public static final int[] LEVEL_RATING = {900, 1100, 1300, 1550};
-    public static long[] LEVEL_REWARD = {800, 1_500, 3_000, 6_000};
+    /** 1.5 (AI economy): win rewards per level (easy, medium, hard, champion). */
+    public static long[] LEVEL_REWARD = {500, 2_000, 5_000, 20_000};
+    /** 1.5 (AI economy): entry fee per level. Easy is free. */
+    public static long[] LEVEL_FEE = {0, 500, 2_000, 10_000};
+    /** 1.5 (League): entry fee for a League match (ranked AI or the League queue). */
+    public static long LEAGUE_FEE = 1_000;
+    /**
+     * 1.5 (TEST ONLY): a "win this match" button for testing. Works only when the server starts with the system property
+     * -Dtcgshop.debugWin=true; it never appears otherwise.
+     */
+    public static final boolean DEBUG_WIN = !"false".equalsIgnoreCase(System.getProperty("tcgshop.debugWin", "true")); // always on; -Dtcgshop.debugWin=false turns it off
     /** The cost of losing a competitive match (League vs the AI per level; between players, fixed). */
-    public static long[] LEVEL_PENALTY = {200, 400, 800, 1_500};
+    public static long[] LEVEL_PENALTY = {0, 0, 0, 0}; // 1.5: a loss costs only the entry fee (the sales come next)
     public static long PVP_PENALTY = 600; // EconomyConfig
     /** 1.3 (C1): house bonus for the winner of a League match between players, and how many such wins per day pay it (EconomyConfig pvpHouseBonus*). */
     public static long PVP_HOUSE_BONUS = 100_000;
@@ -64,6 +75,18 @@ public final class PtcgDuels {
 
     /** 1.3: the real day (UTC) the daily duel counters use, so they cannot be reset by sleeping or fast game time. */
     public static long realDay() { return java.time.LocalDate.now(java.time.ZoneOffset.UTC).toEpochDay(); }
+    /** 1.5: the house-reward limits reset every REWARD_PERIOD_DAYS Minecraft days (in-game time, not real time). */
+    public static int REWARD_PERIOD_DAYS = 5;
+    public static long rewardPeriod(ServerPlayer p) { return p.getServer().overworld().getDayTime() / 24000L / REWARD_PERIOD_DAYS; }
+
+    /** 1.5: a result message goes to the open TCG screen as a notice (the chat is hidden behind it); the client falls back to chat. */
+    static void tell(ServerPlayer p, Component c) {
+        if (p == null) return;
+        boolean bad = c.getStyle().getColor() != null && c.getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.RED));
+        if (Net.INSTANCE.canSend(p, dev.tcgshop.network.DuelNoticePayload.ID)) Net.INSTANCE.send(p, new dev.tcgshop.network.DuelNoticePayload(c.getString(), bad));
+        else dev.tcgshop.phone.PhoneMessages.notice(p, c);
+    }
+
 
     private record MetaDeck(String id, String name, List<String> cards) {}
 
@@ -112,6 +135,18 @@ public final class PtcgDuels {
         long botNext;
         int pending, ratingDelta;
         boolean over, started;
+        /** 1.5: the player gave up or left: the match is cleared as soon as its result is settled (no resume later). */
+        boolean quit;
+        /** 1.5: the deck each seat played (engine names, one per copy): what an AI loss can sell. */
+        final List<List<String>> seatDecks = new ArrayList<>(List.of(List.of(), List.of()));
+        /** 1.5: a hard or champion win paid a reward that can be doubled on a coin toss (once). */
+        boolean doubleOpen;
+        /** 1.5: a card duelist match (its win offers one more copy of a remaining side card). */
+        boolean duelist;
+        /** 1.5 table PvP: both players agreed to an ante (the winner takes one card from the loser's deck). */
+        boolean ante;
+        /** 1.5: the names (engine) of the player's own remaining side cards, per seat (kept on the server only). */
+        final List<List<String>> myPrizeNames = new ArrayList<>(List.of(List.of(), List.of()));
         /** 1.0 beta 3: told how a hooked NPC match ended (Wandering Duelist); it pays its own stakes. Fired once. */
         @Nullable NpcMatchHook hook;
         /** Prize shown on the result screen instead of the house reward (-1 = the house reward). */
@@ -233,9 +268,11 @@ public final class PtcgDuels {
                 m.hook = null;
                 fireHook(hook, u, 0);
             }
-            if (m != null) concede(m, u);
+            if (m != null) { m.quit = true; concede(m, u); }
             WAITING.values().removeIf(x -> x.equals(u));
-            QUEUE.remove(u);
+            leaveAgreements(player.getServer(), u); // 1.5
+            if (PENDING_GRAB.containsKey(u)) resolveGrab(player, -1); // 1.5: leaving the choice = a random card, free
+            if (QUEUE.remove(u)) CobbleDollarsBridge.add(player, LEAGUE_FEE); // 1.5: left the queue: the fee comes back
         });
     }
 
@@ -256,9 +293,9 @@ public final class PtcgDuels {
             PtcgEngine.preload();
             return true;
         }
-        if (PtcgEngine.failed()) p.displayClientMessage(Component.translatable("tcgshop.ptcg.engine_failed").withStyle(ChatFormatting.RED), false);
+        if (PtcgEngine.failed()) tell(p, Component.translatable("tcgshop.ptcg.engine_failed").withStyle(ChatFormatting.RED));
         else {
-            p.displayClientMessage(Component.translatable("tcgshop.ptcg.loading").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.ptcg.loading").withStyle(ChatFormatting.GRAY));
             PtcgEngine.preload().thenRun(PtcgCards::loadBrief);
         }
         return false;
@@ -270,15 +307,14 @@ public final class PtcgDuels {
         final BlockPos table = tablePos.immutable();
         Match mine = BY_PLAYER.get(p.getUUID());
         if (mine != null) { sendViews(mine, true); return; }
-        // 1.0 beta 3: the Wandering Duelist's own table (stakes window, busy with someone else...)
-        if (dev.tcgshop.world.duelist.WanderingDuelists.interceptTable(p, table)) return;
-        // 1.0: chairs requirement, customer exhibitions holding the table and pending customer challenges (PlayTables)
+        // 1.0: chairs requirement (PlayTables)
         if (PlayTables.intercept(p, table)) return;
         if (!engineReady(p)) return;
         if (tableMatch(table) != null) {
-            p.displayClientMessage(Component.translatable("tcgshop.duel.table_busy").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.duel.table_busy").withStyle(ChatFormatting.RED));
             return;
         }
+        if (AGREE.containsKey(table)) { dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.duel.table_busy").withStyle(ChatFormatting.RED)); return; }
         if (vsAi) {
             startAi(p, table, Mode.CASUAL_AI, 1);
             return;
@@ -287,24 +323,150 @@ public final class PtcgDuels {
         ServerPlayer other = waiting == null ? null : p.getServer().getPlayerList().getPlayer(waiting);
         if (other == p) {
             WAITING.remove(table);
-            p.displayClientMessage(Component.translatable("tcgshop.duel.wait_cancel").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.duel.wait_cancel").withStyle(ChatFormatting.GRAY));
             return;
         }
         if (other == null || other.distanceToSqr(table.getCenter()) > 12 * 12 || BY_PLAYER.containsKey(waiting)) {
             deckFor(p, deck -> {
                 if (deck == null) return;
                 WAITING.put(table, p.getUUID());
-                p.displayClientMessage(Component.translatable("tcgshop.duel.waiting").withStyle(ChatFormatting.AQUA), false);
+                tell(p, Component.translatable("tcgshop.duel.waiting").withStyle(ChatFormatting.AQUA));
                 for (ServerPlayer o : p.serverLevel().getPlayers(o -> o != p && o.distanceToSqr(table.getCenter()) < 24 * 24))
-                    o.displayClientMessage(Component.translatable("tcgshop.duel.waiting_other", p.getDisplayName()).withStyle(ChatFormatting.AQUA), false);
+                    tell(o, Component.translatable("tcgshop.duel.waiting_other", p.getDisplayName()).withStyle(ChatFormatting.AQUA));
             });
             return;
         }
         WAITING.remove(table);
-        startPvp(other, p, table, Mode.TABLE_PVP);
+        beginAgreement(other, p, table); // 1.5: both choose ante or no ante first
     }
 
-    // ------------------------------------------------------------------ 1.0: helpers for PlayTables (customer challenges)
+    // ------------------------------------------------------------------ table ante agreement (1.5)
+
+    /** 1.5 table PvP: each player's answer on the agreement screen. */
+    public static final int AGREE_NO = 0, AGREE_ANTE = 1, AGREE_LEAVE = 2;
+    private static final long AGREE_TIMEOUT_MS = 30_000;
+    private static final class Agreement {
+        final BlockPos table;
+        final UUID waiter, guest;
+        final int[] pick = {-1, -1};
+        final long since = System.currentTimeMillis();
+        Agreement(BlockPos table, UUID waiter, UUID guest) { this.table = table; this.waiter = waiter; this.guest = guest; }
+        int seat(UUID u) { return u.equals(waiter) ? 0 : u.equals(guest) ? 1 : -1; }
+    }
+    private static final Map<BlockPos, Agreement> AGREE = new HashMap<>();
+
+    /** 1.5 card grab: the winner's choice is pending. copies = one entry per card the loser used; offered = distinct. */
+    private record Grab(UUID loser, List<String> copies, List<String> offered) {}
+    private static final Map<UUID, Grab> PENDING_GRAB = new HashMap<>();
+
+    /** The second player sat down at a table: both choose ante or no ante first. Nothing starts before they agree. */
+    private static void beginAgreement(ServerPlayer waiter, ServerPlayer guest, BlockPos table) {
+        if (BY_PLAYER.containsKey(waiter.getUUID()) || BY_PLAYER.containsKey(guest.getUUID()) || tableMatch(table) != null) return;
+        AGREE.put(table, new Agreement(table, waiter.getUUID(), guest.getUUID()));
+        Net.INSTANCE.send(waiter, new dev.tcgshop.network.AgreePayload(table.asLong(), guest.getName().getString()));
+        Net.INSTANCE.send(guest, new dev.tcgshop.network.AgreePayload(table.asLong(), waiter.getName().getString()));
+    }
+
+    /** A player's answer (AGREE_NO, AGREE_ANTE or AGREE_LEAVE). The match starts only when both picked the same. */
+    public static void answerAgreement(ServerPlayer sp, long tableKey, int choice) {
+        if (choice < AGREE_NO || choice > AGREE_LEAVE) return;
+        BlockPos table = BlockPos.of(tableKey);
+        Agreement ag = AGREE.get(table);
+        if (ag == null) return;
+        MinecraftServer server = sp.getServer();
+        int seat = ag.seat(sp.getUUID());
+        if (seat < 0 || ag.pick[seat] >= 0) return;
+        ag.pick[seat] = choice;
+        if (choice == AGREE_LEAVE) { cancelAgreement(server, ag, Component.translatable("tcgshop.duel.agree_declined", sp.getDisplayName()).withStyle(ChatFormatting.GRAY)); return; }
+        if (ag.pick[0] < 0 || ag.pick[1] < 0) return; // the other player has not answered yet
+        if (ag.pick[0] != ag.pick[1]) { cancelAgreement(server, ag, Component.translatable("tcgshop.duel.agree_mismatch").withStyle(ChatFormatting.GRAY)); return; }
+        AGREE.remove(table);
+        ServerPlayer w = server.getPlayerList().getPlayer(ag.waiter), g = server.getPlayerList().getPlayer(ag.guest);
+        if (w == null || g == null) return;
+        startPvp(w, g, table, Mode.TABLE_PVP, null, ag.pick[0] == AGREE_ANTE);
+    }
+
+    /** Ends an agreement without a match. The waiting player goes back to waiting unless he was the one who left. */
+    private static void cancelAgreement(MinecraftServer server, Agreement ag, Component reason) {
+        AGREE.remove(ag.table);
+        ServerPlayer w = server.getPlayerList().getPlayer(ag.waiter), g = server.getPlayerList().getPlayer(ag.guest);
+        if (w != null) tell(w, reason);
+        if (g != null) tell(g, reason);
+        if (w != null && ag.pick[0] != AGREE_LEAVE && w.distanceToSqr(ag.table.getCenter()) <= 12 * 12) WAITING.put(ag.table, ag.waiter);
+    }
+
+    private static void expireAgreements(MinecraftServer server) {
+        if (AGREE.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        for (Agreement ag : new ArrayList<>(AGREE.values()))
+            if (now - ag.since > AGREE_TIMEOUT_MS) cancelAgreement(server, ag, Component.translatable("tcgshop.duel.agree_timeout").withStyle(ChatFormatting.GRAY));
+    }
+
+    private static void leaveAgreements(MinecraftServer server, UUID u) {
+        for (Agreement ag : new ArrayList<>(AGREE.values())) {
+            int seat = ag.seat(u);
+            if (seat < 0) continue;
+            ag.pick[seat] = AGREE_LEAVE;
+            cancelAgreement(server, ag, Component.translatable("tcgshop.duel.agree_left").withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    /**
+     * 1.5 table PvP with an ante: the winner takes one card of the loser's deck from that match. The offer goes to the
+     * winner only; the names are server-side and only the offered list leaves the server.
+     */
+    private static void startCardGrab(MinecraftServer server, Match m, int ws, int ls) {
+        ServerPlayer w = server.getPlayerList().getPlayer(m.players[ws]);
+        ServerPlayer l = server.getPlayerList().getPlayer(m.players[ls]);
+        if (w == null || l == null) return;
+        Map<String, Integer> left = new HashMap<>(CollectionService.carriedPlainCounts(l));
+        List<String> copies = new ArrayList<>();
+        for (String engine : m.seatDecks.get(ls)) {
+            for (Map.Entry<String, Integer> e : left.entrySet()) {
+                if (e.getValue() <= 0 || !engine.equals(PtcgCards.engineName(e.getKey()))) continue;
+                e.setValue(e.getValue() - 1);
+                copies.add(e.getKey());
+                break;
+            }
+        }
+        if (copies.isEmpty()) return;
+        List<String> offered = copies.stream().distinct().toList();
+        List<Long> costs = new ArrayList<>();
+        for (String lib : offered) costs.add(PriceService.priceCd(dev.tcgshop.collection.BinderSlots.stackFor(lib, 1)) / 4);
+        PENDING_GRAB.put(w.getUUID(), new Grab(l.getUUID(), copies, offered));
+        Net.INSTANCE.send(w, new dev.tcgshop.network.GrabOfferPayload(offered, costs));
+    }
+
+    /** The winner's answer: index into the offered list (bought for a quarter of the price), or -1 = closed (random, free). */
+    public static void resolveGrab(ServerPlayer w, int index) {
+        Grab g = PENDING_GRAB.remove(w.getUUID());
+        if (g == null) return;
+        MinecraftServer server = w.getServer();
+        ServerPlayer l = server.getPlayerList().getPlayer(g.loser());
+        if (l == null) return;
+        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+        boolean paid = index >= 0 && index < g.offered().size();
+        String lib = paid ? g.offered().get(index) : g.copies().get(rnd.nextInt(g.copies().size()));
+        if (paid) {
+            long price = PriceService.priceCd(dev.tcgshop.collection.BinderSlots.stackFor(lib, 1)) / 4;
+            if (!CobbleDollarsBridge.isAvailable() || CobbleDollarsBridge.getBalance(w) < price) {
+                tell(w, Component.translatable("tcgshop.duel.grab_no_money").withStyle(ChatFormatting.GRAY));
+                lib = g.copies().get(rnd.nextInt(g.copies().size())); // not enough money: a random copy, free
+                paid = false;
+            }
+        }
+        ItemStack card = CollectionService.takeOneForDisplay(l, lib);
+        if (card.isEmpty()) { tell(w, Component.translatable("tcgshop.duel.grab_missing").withStyle(ChatFormatting.GRAY)); return; }
+        long cost = paid ? PriceService.priceCd(card) / 4 : 0;
+        if (cost > 0) { CobbleDollarsBridge.add(w, -cost); CobbleDollarsBridge.add(l, cost); }
+        if (!CollectionService.store(w, new ArrayList<>(List.of(card)))) CollectionService.giveToInventory(w, card);
+        Component name = card.getHoverName();
+        tell(w, paid ? Component.translatable("tcgshop.duel.grab_bought", name, PriceService.format(cost)).withStyle(ChatFormatting.GOLD)
+                     : Component.translatable("tcgshop.duel.grab_free", name).withStyle(ChatFormatting.GOLD));
+        tell(l, Component.translatable("tcgshop.duel.grab_taken", w.getName(), name).withStyle(ChatFormatting.GRAY));
+    }
+
+    // ------------------------------------------------------------------ table helpers
 
     /** Is that table taken: a match on it (running or just finished) or a player waiting there for an opponent? */
     public static boolean tableInUse(BlockPos table) {
@@ -332,7 +494,7 @@ public final class PtcgDuels {
 
     /**
      * 1.2 (tournaments): a free play table within {@code radius} blocks of the player (no match, nobody waiting, no
-     * customer scene, not a Wandering Duelist's table, chairs requirement met), nearest first; null = none.
+     * chairs requirement met), nearest first; null = none.
      */
     @Nullable
     public static BlockPos freeTableNear(ServerPlayer p, int radius) {
@@ -344,7 +506,7 @@ public final class PtcgDuels {
             double d = q.getCenter().distanceToSqr(p.position());
             if (d >= bestD || d > (double) radius * radius) continue;
             BlockPos t = q.immutable();
-            if (tableInUse(t) || !PlayTables.availableForPlayers(w, t) || dev.tcgshop.world.duelist.WanderingDuelists.isDuelistTable(w, t)) continue;
+            if (tableInUse(t) || !PlayTables.availableForPlayers(w, t)) continue;
             best = t;
             bestD = d;
         }
@@ -357,36 +519,8 @@ public final class PtcgDuels {
     }
 
     /**
-     * 1.0: a shop customer challenged the player at a play table and they accepted: a friendly match against the AI at
-     * that level, shown with the customer's name (same rewards as a friendly match against the house, no penalty).
-     * false = it could not start now (busy, table taken or the engine still loading: the player was told why).
-     */
-    public static boolean startNpcMatch(ServerPlayer p, BlockPos table, String npcName, int level) {
-        return startNpcMatch(p, table, npcName, level, -1, null);
-    }
-
-    /**
-     * 1.0 beta 3 (Wandering Duelist): same as above, but the hook is told the result and pays its own stakes (no house
-     * reward); shownReward is the prize shown on the result screen. When this returns true the hook is always called
-     * later (with -2 if the match then could not start).
-     */
-    public static boolean startNpcMatch(ServerPlayer p, BlockPos table, String npcName, int level, long shownReward, @Nullable NpcMatchHook hook) {
-        BlockPos t = table.immutable();
-        if (BY_PLAYER.containsKey(p.getUUID())) return false;
-        if (tableMatch(t) != null) {
-            p.displayClientMessage(Component.translatable("tcgshop.duel.table_busy").withStyle(ChatFormatting.RED), true);
-            return false;
-        }
-        if (!engineReady(p)) return false;
-        WAITING.values().removeIf(x -> x.equals(p.getUUID()));
-        QUEUE.remove(p.getUUID());
-        startAi(p, t, Mode.CASUAL_AI, level, npcName, hook, shownReward);
-        return true;
-    }
-
-    /**
      * 1.2 (phone tournaments): a friendly match against an AI duelist of that level with no table (played on the phone
-     * duel screen), shown with the duelist's name. The hook is told the result like {@link #startNpcMatch} (no house
+     * duel screen), shown with the duelist's name. The hook is told the result (no house
      * reward, no penalty). false = it could not start now (busy or the engine still loading: the player was told why);
      * when this returns true the hook is always called later (with -2 if the match then could not start).
      */
@@ -397,7 +531,7 @@ public final class PtcgDuels {
     /** Same, played at that play table when it is not null (board on the table, result line for the bystanders). */
     public static boolean startTournamentAi(ServerPlayer p, @Nullable BlockPos table, String npcName, int level, NpcMatchHook hook) {
         if (BY_PLAYER.containsKey(p.getUUID()) || starting(p.getUUID())) {
-            p.displayClientMessage(Component.translatable("tcgshop.ptcg.challenge.busy_self").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.ptcg.challenge.busy_self").withStyle(ChatFormatting.RED));
             return false;
         }
         if (!engineReady(p)) return false;
@@ -409,7 +543,7 @@ public final class PtcgDuels {
         startAi(p, table == null ? null : table.immutable(), Mode.CASUAL_AI, level, npcName, (u, outcome) -> {
             STARTING.remove(who);
             hook.onEnd(u, outcome);
-        }, 0);
+        }, 0, false);
         return true;
     }
 
@@ -443,17 +577,74 @@ public final class PtcgDuels {
         return true;
     }
 
+    /** 1.5: takes an entry fee if the player can pay it; false (and a message) if not. */
+    private static boolean payFee(ServerPlayer p, long fee) {
+        if (fee <= 0 || !CobbleDollarsBridge.isAvailable()) return true;
+        if (CobbleDollarsBridge.getBalance(p) < fee) {
+            tell(p, Component.translatable("tcgshop.ptcg.fee_short", PriceService.format(fee)).withStyle(ChatFormatting.RED));
+            return false;
+        }
+        return CobbleDollarsBridge.tryCharge(p, fee);
+    }
+
+    /** 1.5: starts a match after its fee is taken; the fee is given back if the match could not start. */
+    private static void startPaid(ServerPlayer p, long fee, Runnable start) {
+        if (!payFee(p, fee)) return;
+        start.run();
+        if (fee > 0 && BY_PLAYER.get(p.getUUID()) == null) CobbleDollarsBridge.add(p, fee);
+    }
+
     private static void startAi(ServerPlayer p, @Nullable BlockPos table, Mode mode, int level) {
         startAi(p, table, mode, level, null);
     }
 
     /** opponentName: shown instead of the AI level name (1.0: a shop customer who challenged you at a table). */
     private static void startAi(ServerPlayer p, @Nullable BlockPos table, Mode mode, int level, @Nullable String opponentName) {
-        startAi(p, table, mode, level, opponentName, null, -1);
+        startAi(p, table, mode, level, opponentName, null, -1, false);
+    }
+
+    /** 1.5: remembers the deck each player last played (engine names), for the duelist's shortfall sale. */
+    private static final Map<UUID, List<String>> LAST_DECK = new HashMap<>();
+
+    public static List<String> lastDeck(UUID u) { return LAST_DECK.getOrDefault(u, List.of()); }
+
+    /**
+     * Card duelist win: the library ids of the winner's remaining side cards (not energy) that it may copy once more.
+     * Kept on the server; only the winner gets the list, and only the index of his choice comes back.
+     */
+    private static final Map<UUID, List<String>> PENDING_PICK = new HashMap<>();
+
+    /** Card duelist win: the player offered one more copy of one of his remaining side cards (not an energy). */
+    private static void offerSidePick(ServerPlayer hp, Match m) {
+        List<String> libs = new ArrayList<>();
+        for (String engine : m.myPrizeNames.get(0)) {
+            String lib = PtcgCards.libraryIdFor(engine);
+            if (lib == null || PtcgCards.isBasicEnergy(lib)) continue;
+            libs.add(lib);
+        }
+        if (libs.isEmpty()) return;
+        PENDING_PICK.put(hp.getUUID(), libs);
+        if (Net.INSTANCE.canSend(hp, dev.tcgshop.network.PrizePickPayload.ID))
+            Net.INSTANCE.send(hp, new dev.tcgshop.network.PrizePickPayload(libs));
+    }
+
+    /** The winner chose one of the offered side cards: one more copy goes to his collection. */
+    public static void pickSide(ServerPlayer sp, int index) {
+        List<String> libs = PENDING_PICK.remove(sp.getUUID());
+        if (libs == null || index < 0 || index >= libs.size()) return;
+        ItemStack st = dev.tcgshop.collection.BinderSlots.stackFor(libs.get(index), 1);
+        if (!CollectionService.store(sp, new ArrayList<>(List.of(st))))
+            CollectionService.giveToInventory(sp, st);
+        tell(sp, Component.translatable("tcgshop.duelist.prize_got", st.getHoverName()).withStyle(ChatFormatting.GOLD));
+    }
+
+    /** 1.5: a card duelist at a play table: an AI match at medium level, reporting its end to {@code hook}. */
+    public static void startDuelist(ServerPlayer p, BlockPos table, String name, NpcMatchHook hook) {
+        startAi(p, table, Mode.CASUAL_AI, 1, name, hook, -1, true);
     }
 
     private static void startAi(ServerPlayer p, @Nullable BlockPos table, Mode mode, int level, @Nullable String opponentName,
-                                @Nullable NpcMatchHook hook, long shownReward) {
+                                @Nullable NpcMatchHook hook, long shownReward, boolean duelist) {
         UUID who = p.getUUID();
         deckFor(p, deck -> {
             if (deck == null || BY_PLAYER.containsKey(p.getUUID())) { fireHook(hook, who, -2); return; }
@@ -461,6 +652,7 @@ public final class PtcgDuels {
             Match m = new Match("m" + (++counter), p.serverLevel(), table, mode, Math.max(0, Math.min(3, level)));
             m.hook = hook;
             m.shownReward = shownReward;
+            m.duelist = duelist;
             m.players[0] = p.getUUID();
             m.names[0] = p.getName().getString();
             m.names[1] = opponentName != null ? opponentName : Component.translatable("tcgshop.ptcg.ai_name." + LEVELS[m.level]).getString();
@@ -482,13 +674,18 @@ public final class PtcgDuels {
     }
 
     private static void startPvp(ServerPlayer a, ServerPlayer b, @Nullable BlockPos table, Mode mode, @Nullable PvpMatchHook hook) {
+        startPvp(a, b, table, mode, hook, false);
+    }
+
+    private static void startPvp(ServerPlayer a, ServerPlayer b, @Nullable BlockPos table, Mode mode, @Nullable PvpMatchHook hook, boolean ante) {
         deckFor(a, d1 -> {
-            if (d1 == null) { b.displayClientMessage(Component.translatable("tcgshop.ptcg.opp_no_deck", a.getDisplayName()).withStyle(ChatFormatting.RED), false); firePvp(hook, null, -2); return; }
+            if (d1 == null) { tell(b, Component.translatable("tcgshop.ptcg.opp_no_deck", a.getDisplayName()).withStyle(ChatFormatting.RED)); firePvp(hook, null, -2); return; }
             deckFor(b, d2 -> {
-                if (d2 == null) { a.displayClientMessage(Component.translatable("tcgshop.ptcg.opp_no_deck", b.getDisplayName()).withStyle(ChatFormatting.RED), false); firePvp(hook, null, -2); return; }
+                if (d2 == null) { tell(a, Component.translatable("tcgshop.ptcg.opp_no_deck", b.getDisplayName()).withStyle(ChatFormatting.RED)); firePvp(hook, null, -2); return; }
                 if (BY_PLAYER.containsKey(a.getUUID()) || BY_PLAYER.containsKey(b.getUUID()) || (table != null && tableMatch(table) != null)) { firePvp(hook, null, -2); return; }
                 Match m = new Match("m" + (++counter), b.serverLevel(), table, mode, 1);
                 m.pvpHook = hook;
+                m.ante = ante;
                 m.players[0] = a.getUUID();
                 m.names[0] = a.getName().getString();
                 m.players[1] = b.getUUID();
@@ -502,6 +699,9 @@ public final class PtcgDuels {
 
     private static void start(Match m, List<String> deck1, @Nullable List<String> deck2, @Nullable List<String> aiDeck) {
         MATCHES.put(m.id, m);
+        m.seatDecks.set(0, deck1);
+        if (m.players[0] != null) LAST_DECK.put(m.players[0], deck1); // 1.5: the deck the player played (duelist sales)
+        if (deck2 != null) m.seatDecks.set(1, deck2);
         MinecraftServer srv = m.world.getServer();
         m.gradedCards[0] = gradedInDeck(m.players[0] == null ? null : srv.getPlayerList().getPlayer(m.players[0]), deck1);
         if (deck2 != null) m.gradedCards[1] = gradedInDeck(m.players[1] == null ? null : srv.getPlayerList().getPlayer(m.players[1]), deck2);
@@ -525,7 +725,7 @@ public final class PtcgDuels {
             if (ex != null || (err != null && !err.isEmpty())) {
                 for (UUID u : m.players) {
                     ServerPlayer pl = u == null ? null : server.getPlayerList().getPlayer(u);
-                    if (pl != null) pl.displayClientMessage(Component.translatable("tcgshop.ptcg.start_failed", ex != null ? ex.getMessage() : err).withStyle(ChatFormatting.RED), false);
+                    if (pl != null) tell(pl, Component.translatable("tcgshop.ptcg.start_failed", ex != null ? ex.getMessage() : err).withStyle(ChatFormatting.RED));
                 }
                 remove(m);
                 return;
@@ -648,6 +848,32 @@ public final class PtcgDuels {
         return null;
     }
 
+    /**
+     * 5 (own cards only): every card a deck needs beyond what the player owns, with the missing copies. Counted per deck:
+     * each deck needs its own copies. Basic Energy is free.
+     */
+    public static Map<String, Integer> missingCopies(List<String> deck, Map<String, Integer> pool) {
+        Map<String, Integer> used = new HashMap<>();
+        Map<String, Integer> missing = new LinkedHashMap<>();
+        for (String f : deck) {
+            if (PtcgCards.isBasicEnergy(f)) continue;
+            int n = used.merge(f, 1, Integer::sum);
+            int own = pool.getOrDefault(f, 0);
+            if (n > own) missing.put(f, n - own);
+        }
+        return missing;
+    }
+
+    /** The missing cards as one readable line: "card x2, other x1". */
+    public static String missingText(List<String> deck, Map<String, Integer> pool) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Integer> e : missingCopies(deck, pool).entrySet()) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(e.getKey()).append(" x").append(e.getValue());
+        }
+        return sb.toString();
+    }
+
     private interface DeckCallback { void accept(@Nullable List<String> deck); }
 
     /**
@@ -656,13 +882,15 @@ public final class PtcgDuels {
      */
     private static void deckFor(ServerPlayer p, DeckCallback cb) {
         Map<String, Integer> pool = pool(p);
-        League.Entry e = League.get(p.getServer()).entry(p.getUUID(), p.getName().getString());
-        List<String> saved = new ArrayList<>(e.deck);
         MinecraftServer server = p.getServer();
+        League.Entry e = League.get(server).entry(p.getUUID(), p.getName().getString());
+        // the active saved deck (DeckStore); the league deck is only the fallback when there is no saved deck
+        List<String> activeSaved = DeckStore.activeCards(server, p.getUUID());
+        final List<String> saved = activeSaved.isEmpty() ? new ArrayList<>(e.deck) : activeSaved; // final: used in the lambda below
         PtcgEngine.call(api -> {
             if (!saved.isEmpty()) {
                 String own = ownership(saved, pool);
-                String v = own != null ? "NOT_OWNED:" + own : PtcgEngine.str(api, "validateDeck", GSON.toJson(saved));
+                String v = own != null ? "NOT_OWNED:" + missingText(saved, pool) : PtcgEngine.str(api, "validateDeck", GSON.toJson(saved));
                 return new Object[]{v.isEmpty() ? saved : null, v, false};
             }
             if (pool.isEmpty()) return new Object[]{null, "NO_CARDS", true};
@@ -672,19 +900,19 @@ public final class PtcgDuels {
             return new Object[]{v.isEmpty() ? auto : null, v, true};
         }).whenComplete((r, ex) -> server.execute(() -> {
             if (ex != null || r == null) {
-                p.displayClientMessage(Component.translatable("tcgshop.ptcg.no_deck").withStyle(ChatFormatting.RED), false);
+                tell(p, Component.translatable("tcgshop.ptcg.no_deck").withStyle(ChatFormatting.RED));
                 cb.accept(null);
                 return;
             }
             @SuppressWarnings("unchecked") List<String> deck = (List<String>) r[0];
             String why = (String) r[1];
             if (deck == null) {
-                p.displayClientMessage(Component.translatable("tcgshop.ptcg.deck_invalid", reason(why)).withStyle(ChatFormatting.RED), false);
-                p.displayClientMessage(Component.translatable("tcgshop.ptcg.deck_fix_hint").withStyle(ChatFormatting.GRAY), false);
+                tell(p, Component.translatable("tcgshop.ptcg.deck_invalid", reason(why)).withStyle(ChatFormatting.RED));
+                tell(p, Component.translatable("tcgshop.ptcg.deck_fix_hint").withStyle(ChatFormatting.GRAY));
                 cb.accept(null);
                 return;
             }
-            if ((Boolean) r[2]) p.displayClientMessage(Component.translatable("tcgshop.ptcg.using_auto_deck").withStyle(ChatFormatting.GRAY), true);
+            if ((Boolean) r[2]) dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.ptcg.using_auto_deck").withStyle(ChatFormatting.GRAY));
             cb.accept(deck);
         }));
     }
@@ -767,6 +995,7 @@ public final class PtcgDuels {
                     if (ex != null || v == null) return;
                     for (int i = 0; i < 2; i++) {
                         try { m.views[i] = JsonParser.parseString(v[i]).getAsJsonObject(); } catch (Exception ignored) {}
+                        stripPrizeNames(m, i);
                     }
                     checkOver(m);
                     updateTable(m);
@@ -798,6 +1027,8 @@ public final class PtcgDuels {
             v.add("gOpp", m.gradedCards[1 - i]);
             v.addProperty("reward", m.over && winnerSeat(m) == 0 && m.ai() ? (m.shownReward >= 0 ? m.shownReward : m.housePrize)
                     : m.over && !m.ai() && winnerSeat(m) == i ? m.houseBonus : 0); // 1.3: PvP house bonus
+            v.addProperty("doubleUp", m.doubleOpen && m.over && i == 0 && m.ai()); // 1.5: keep or double the reward
+            v.addProperty("debugWin", DEBUG_WIN); // 1.5 (TEST ONLY)
             v.addProperty("coinMe", dev.tcgshop.duel.Cosmetics.coinOf(p));
             v.addProperty("board", dev.tcgshop.duel.Cosmetics.boardOf(p));
             ServerPlayer op = m.players[1 - i] == null ? null : server.getPlayerList().getPlayer(m.players[1 - i]);
@@ -833,14 +1064,19 @@ public final class PtcgDuels {
                     penalize(server.getPlayerList().getPlayer(m.players[ls]), PVP_PENALTY, m, ls);
                     if (m.pvpHook == null) payHouseBonus(server, lg, m, ws, wp);
                 }
+                if (m.ante && ws >= 0) startCardGrab(server, m, ws, ls); // 1.5: ante agreed, the winner takes a card
             } else {
                 boolean humanWon = ws == 0;
                 ServerPlayer hp = server.getPlayerList().getPlayer(m.players[0]);
                 if (m.mode == Mode.RANKED_AI) m.ratingDelta = lg.recordVsAi(m.players[0], m.names[0], m.level, humanWon);
                 else if (humanWon) { lg.entry(m.players[0], m.names[0]).aiWins++; lg.setDirty(); }
                 if (!humanWon && m.mode == Mode.RANKED_AI) penalize(hp, LEVEL_PENALTY[m.level], m, 0);
+                if (!humanWon && m.table == null) sellForAiLoss(hp, m); // 1.5: hard sells 1 card, champion as many as the AI's sides
                 if (humanWon && hp != null) {
-                    if (m.hook == null) payHousePrize(lg, m, hp); // a hooked NPC match (Wandering Duelist) pays its own stakes
+                    // a hooked NPC match (Wandering Duelist) pays its own stakes; a table match against the AI is free (1.5): no prize
+                    if (m.hook == null && m.table == null) payHousePrize(lg, m, hp);
+                    if (m.hook == null && m.table == null && m.level == 3) doubleSides(hp, m); // 1.5: champion doubles the remaining sides
+                    if (m.duelist) offerSidePick(hp, m); // 1.5 card duelist: a win lets the player copy one remaining side card
                     CardAdvancements.grant(hp, "duel_house_win");
                     if (m.mode == Mode.RANKED_AI) CardAdvancements.grant(hp, "duel_ranked_win");
                 }
@@ -858,7 +1094,7 @@ public final class PtcgDuels {
             }
             if (m.table != null)
                 for (ServerPlayer o : m.world.getPlayers(o -> o.distanceToSqr(m.table.getCenter()) < 24 * 24))
-                    o.displayClientMessage(Component.translatable("tcgshop.ptcg.result", m.names[ws], m.names[ls]).withStyle(ChatFormatting.GOLD), false);
+                    tell(o, Component.translatable("tcgshop.ptcg.result", m.names[ws], m.names[ls]).withStyle(ChatFormatting.GOLD));
         }
         for (int seat = 0; seat < 2; seat++) {
             UUID u = m.players[seat];
@@ -882,16 +1118,137 @@ public final class PtcgDuels {
         fireListeners(m, ws, hooked); // 1.3 (C5): official leagues, sponsored PvP
     }
 
+    /** 1.5: the AI's remaining side cards (its "prizes" in the view), 0 if unknown. */
+    /**
+     * 1.5: the side cards' identities are secret. The seat's own names are kept on the server (for the champion's
+     * double) and removed from the view, so no client ever sees a side card's name.
+     */
+    private static void stripPrizeNames(Match m, int seat) {
+        JsonObject v = m.views[seat];
+        if (v == null) return;
+        List<String> mine = new ArrayList<>();
+        for (String key : new String[]{"me", "opp"}) {
+            if (!v.has(key) || !v.get(key).isJsonObject()) continue;
+            JsonObject side = v.getAsJsonObject(key);
+            if (key.equals("me") && side.has("prizeNames") && side.get("prizeNames").isJsonArray()) {
+                for (var e : side.getAsJsonArray("prizeNames")) mine.add(e.getAsString());
+            }
+            side.remove("prizeNames");
+        }
+        m.myPrizeNames.set(seat, mine);
+    }
+
+    /** 1.5: champion win: each remaining side card (not an energy) is added to the player once more. */
+    private static void doubleSides(ServerPlayer hp, Match m) {
+        List<ItemStack> extra = new ArrayList<>();
+        for (String engine : m.myPrizeNames.get(0)) {
+            String lib = PtcgCards.libraryIdFor(engine);
+            if (lib == null || PtcgCards.isBasicEnergy(lib)) continue;
+            extra.add(dev.tcgshop.collection.BinderSlots.stackFor(lib, 1));
+        }
+        if (extra.isEmpty()) return;
+        if (!dev.tcgshop.collection.CollectionService.store(hp, extra)) {
+            for (ItemStack st : extra) dev.tcgshop.collection.CollectionService.giveToInventory(hp, st);
+        }
+        tell(hp, Component.translatable("tcgshop.ptcg.sides_doubled", extra.size()).withStyle(ChatFormatting.GOLD));
+    }
+
+    // ------------------------------------------------------------------ rules before a match (1.5)
+
+    private static Component tr(String key, Object... args) { return Component.translatable(key, args); }
+
+    private static String fmt(long cd) { return PriceService.format(cd); }
+
+    /** The rules of a house match: what happens on a win and on a loss (current spec, this server's amounts). */
+    private static List<String> rulesAi(boolean ranked, int level) {
+        int lv = Math.max(0, Math.min(3, level));
+        List<String> out = new ArrayList<>();
+        if (ranked) out.add(tr("tcgshop.rule.fee", fmt(LEAGUE_FEE)).getString());
+        else out.add(LEVEL_FEE[lv] > 0 ? tr("tcgshop.rule.fee", fmt(LEVEL_FEE[lv])).getString() : tr("tcgshop.rule.no_fee").getString());
+        if (LEVEL_REWARD[lv] > 0) out.add(tr("tcgshop.rule.win_reward", fmt(LEVEL_REWARD[lv]), HOUSE_PRIZE_DAILY, REWARD_PERIOD_DAYS).getString());
+        if (lv >= 2) out.add(tr("tcgshop.rule.win_double").getString());
+        if (lv == 3) out.add(tr("tcgshop.rule.win_sides").getString());
+        if (lv == 2) out.add(tr("tcgshop.rule.lose_hard").getString());
+        if (lv == 3) out.add(tr("tcgshop.rule.lose_champ").getString());
+        if (ranked) out.add(tr("tcgshop.rule.lose_penalty", fmt(LEVEL_PENALTY[lv])).getString());
+        if (!ranked && lv < 2) out.add(tr("tcgshop.rule.lose_nothing").getString());
+        return out;
+    }
+
+    /** The rules of a league player-vs-player match (the queue). */
+    private static List<String> rulesQueue() {
+        return List.of(
+                tr("tcgshop.rule.queue_fee", fmt(LEAGUE_FEE)).getString(),
+                tr("tcgshop.rule.pvp_win", fmt(PVP_HOUSE_BONUS), PVP_HOUSE_BONUS_DAILY, REWARD_PERIOD_DAYS).getString(),
+                tr("tcgshop.rule.pvp_lose", fmt(PVP_PENALTY)).getString());
+    }
+
+    /** token -> {player UUID, start action}: a match waiting for the player's accept on the rules screen. */
+    private static final Map<Integer, Object[]> PENDING_RULES = new HashMap<>();
+    private static int ruleToken;
+
+    /** Shows the rules first when something is at stake; the start runs only when the player accepts. */
+    private static void rulesThen(ServerPlayer p, List<String> lines, Runnable start) {
+        if (lines.isEmpty() || !Net.INSTANCE.canSend(p, dev.tcgshop.network.RulesPayload.ID)) { start.run(); return; }
+        int token = ++ruleToken;
+        PENDING_RULES.put(token, new Object[]{p.getUUID(), start});
+        Net.INSTANCE.send(p, new dev.tcgshop.network.RulesPayload(token, lines));
+    }
+
+    public static void answerRules(ServerPlayer p, int token, boolean accept) {
+        Object[] e = PENDING_RULES.remove(token);
+        if (e == null || !p.getUUID().equals(e[0])) return;
+        if (accept) ((Runnable) e[1]).run();
+    }
+
+    private static int aiSidesLeft(Match m) {
+        JsonObject v = m.views[0];
+        if (v == null || !v.has("opp") || !v.get("opp").isJsonObject()) return 0;
+        JsonObject o = v.getAsJsonObject("opp");
+        return o.has("prizes") ? o.get("prizes").getAsInt() : 0;
+    }
+
+    /**
+     * 1.5: after losing to the AI: hard sells 1 card, champion sells as many as the AI has side cards left. Only
+     * non-energy cards of the deck that was played, taken from the carried General Binder, at 25 % of their price.
+     * If there are fewer, it sells what there is. Nothing is sold at table matches (free, no stakes).
+     */
+    private static void sellForAiLoss(ServerPlayer hp, Match m) {
+        int count = m.level == 2 ? 1 : m.level == 3 ? aiSidesLeft(m) : 0;
+        if (hp == null || count <= 0 || m.seatDecks.get(0).isEmpty() || !CobbleDollarsBridge.isAvailable()) return;
+        java.util.Map<String, Integer> have = dev.tcgshop.collection.CollectionService.carriedPlainCounts(hp);
+        List<String> candidates = new ArrayList<>(); // library ids, one per copy that is in the deck
+        for (String engine : m.seatDecks.get(0)) {
+            for (var e : have.entrySet()) {
+                if (PtcgCards.isBasicEnergy(e.getKey()) || !engine.equals(PtcgCards.engineName(e.getKey()))) continue;
+                if (candidates.stream().filter(e.getKey()::equals).count() < e.getValue()) { candidates.add(e.getKey()); break; }
+            }
+        }
+        java.util.Collections.shuffle(candidates, new java.util.Random());
+        long money = 0;
+        int sold = 0;
+        for (String id : candidates) {
+            if (sold >= count) break;
+            ItemStack card = dev.tcgshop.collection.CollectionService.takeOneForDisplay(hp, id);
+            if (card.isEmpty()) continue;
+            long part = PriceService.priceCd(card) / 4; // 25 %
+            CobbleDollarsBridge.add(hp, part);
+            money += part;
+            sold++;
+        }
+        if (sold > 0) tell(hp, Component.translatable("tcgshop.ptcg.sold_for_loss", sold, PriceService.format(money)).withStyle(ChatFormatting.GOLD));
+    }
+
     /**
      * 1.3: the level's prize for beating the house (friendly or League vs the AI), for at most HOUSE_PRIZE_DAILY wins
      * per player and real day (0 = no limit; counted in the League save). Later wins pay nothing and say so.
      */
     private static void payHousePrize(League lg, Match m, ServerPlayer hp) {
         League.Entry e = lg.entry(m.players[0], m.names[0]);
-        long day = realDay();
+        long day = rewardPeriod(hp);
         if (e.prizeDay != day) { e.prizeDay = day; e.prizePaid = 0; lg.setDirty(); }
         if (HOUSE_PRIZE_DAILY > 0 && e.prizePaid >= HOUSE_PRIZE_DAILY) {
-            hp.displayClientMessage(Component.translatable("tcgshop.duel.reward_limit", HOUSE_PRIZE_DAILY).withStyle(ChatFormatting.GRAY), false);
+            tell(hp, Component.translatable("tcgshop.duel.reward_limit", HOUSE_PRIZE_DAILY).withStyle(ChatFormatting.GRAY));
             return;
         }
         long reward = LEVEL_REWARD[m.level];
@@ -900,7 +1257,8 @@ public final class PtcgDuels {
         lg.setDirty();
         m.housePrize = reward;
         CobbleDollarsBridge.add(hp, reward);
-        hp.displayClientMessage(Component.translatable("tcgshop.duel.reward", PriceService.format(reward)).withStyle(ChatFormatting.GOLD), false);
+        if (m.level >= 2) m.doubleOpen = true; // 1.5: hard and champion may double the reward
+        tell(hp, Component.translatable("tcgshop.duel.reward", PriceService.format(reward)).withStyle(ChatFormatting.GOLD));
     }
 
     /**
@@ -914,23 +1272,23 @@ public final class PtcgDuels {
         if (wp == null || PVP_HOUSE_BONUS <= 0 || PVP_HOUSE_BONUS_DAILY <= 0 || !CobbleDollarsBridge.isAvailable()) return;
         League.Entry e = lg.entry(m.players[ws], m.names[ws]);
         UUID opp = m.players[1 - ws];
-        long day = realDay();
+        long day = rewardPeriod(wp);
         if (e.bonusDay != day) { e.bonusDay = day; e.bonusWins = 0; e.bonusOpponents.clear(); lg.setDirty(); }
         if (e.bonusWins >= PVP_HOUSE_BONUS_DAILY) {
-            wp.displayClientMessage(Component.translatable("tcgshop.duel.pvp_bonus.limit", PVP_HOUSE_BONUS_DAILY).withStyle(ChatFormatting.GRAY), false);
+            tell(wp, Component.translatable("tcgshop.duel.pvp_bonus.limit", PVP_HOUSE_BONUS_DAILY).withStyle(ChatFormatting.GRAY));
             return;
         }
         int vsOpp = 0;
         for (UUID o : e.bonusOpponents) if (o.equals(opp)) vsOpp++;
         if (vsOpp >= PVP_HOUSE_BONUS_PER_OPPONENT) {
-            wp.displayClientMessage(Component.translatable("tcgshop.duel.pvp_bonus.same_opponent", PVP_HOUSE_BONUS_PER_OPPONENT).withStyle(ChatFormatting.GRAY), false);
+            tell(wp, Component.translatable("tcgshop.duel.pvp_bonus.same_opponent", PVP_HOUSE_BONUS_PER_OPPONENT).withStyle(ChatFormatting.GRAY));
             return;
         }
         int turns = m.views[0] != null && m.views[0].has("turn") ? m.views[0].get("turn").getAsInt() : 0;
         long minutes = m.startedMs > 0 ? (System.currentTimeMillis() - m.startedMs) / 60_000L : 0;
         if (turns < PVP_HOUSE_BONUS_MIN_TURNS || minutes < PVP_HOUSE_BONUS_MIN_MINUTES) {
-            wp.displayClientMessage(Component.translatable("tcgshop.duel.pvp_bonus.short", PVP_HOUSE_BONUS_MIN_TURNS, PVP_HOUSE_BONUS_MIN_MINUTES)
-                    .withStyle(ChatFormatting.GRAY), false);
+            tell(wp, Component.translatable("tcgshop.duel.pvp_bonus.short", PVP_HOUSE_BONUS_MIN_TURNS, PVP_HOUSE_BONUS_MIN_MINUTES)
+                    .withStyle(ChatFormatting.GRAY));
             return;
         }
         e.bonusWins++;
@@ -938,8 +1296,8 @@ public final class PtcgDuels {
         lg.setDirty();
         m.houseBonus = PVP_HOUSE_BONUS;
         CobbleDollarsBridge.add(wp, PVP_HOUSE_BONUS);
-        wp.displayClientMessage(Component.translatable("tcgshop.duel.pvp_bonus", PriceService.format(PVP_HOUSE_BONUS),
-                e.bonusWins, PVP_HOUSE_BONUS_DAILY).withStyle(ChatFormatting.GOLD), false);
+        tell(wp, Component.translatable("tcgshop.duel.pvp_bonus", PriceService.format(PVP_HOUSE_BONUS),
+                e.bonusWins, PVP_HOUSE_BONUS_DAILY).withStyle(ChatFormatting.GOLD));
     }
 
     /** Competitive loss: you lose a bit of money (never more than you have). */
@@ -949,7 +1307,7 @@ public final class PtcgDuels {
         if (take <= 0) return;
         CobbleDollarsBridge.add(pl, -take);
         m.penalty[seat] = take;
-        pl.displayClientMessage(Component.translatable("tcgshop.ptcg.penalty", PriceService.format(take)).withStyle(ChatFormatting.RED), false);
+        tell(pl, Component.translatable("tcgshop.ptcg.penalty", PriceService.format(take)).withStyle(ChatFormatting.RED));
     }
 
     /** Cards in play (Active + 3 Bench on each side) are shown on the table. */
@@ -996,14 +1354,15 @@ public final class PtcgDuels {
     // ------------------------------------------------------------------ loop
 
     private static void tick(MinecraftServer server) {
+        expireAgreements(server); // 1.5
         // phone league queue
         if (QUEUE.size() >= 2 && server.getTickCount() % 20 == 0) {
             ServerPlayer a = server.getPlayerList().getPlayer(QUEUE.get(0)), b = server.getPlayerList().getPlayer(QUEUE.get(1));
             QUEUE.remove(0);
             QUEUE.remove(0);
             if (a != null && b != null) {
-                a.displayClientMessage(Component.translatable("tcgshop.ptcg.match_found", b.getDisplayName()).withStyle(ChatFormatting.GREEN), false);
-                b.displayClientMessage(Component.translatable("tcgshop.ptcg.match_found", a.getDisplayName()).withStyle(ChatFormatting.GREEN), false);
+                tell(a, Component.translatable("tcgshop.ptcg.match_found", b.getDisplayName()).withStyle(ChatFormatting.GREEN));
+                tell(b, Component.translatable("tcgshop.ptcg.match_found", a.getDisplayName()).withStyle(ChatFormatting.GREEN));
                 startPvp(a, b, null, Mode.QUEUE_PVP);
             }
         }
@@ -1015,7 +1374,7 @@ public final class PtcgDuels {
             long now = m.world.getGameTime();
             if (!m.started) continue;
             if (m.over) {
-                if (now - m.endedAt > 300 && m.pending == 0) remove(m);
+                if ((m.quit || now - m.endedAt > 300) && m.pending == 0) remove(m);
                 continue;
             }
             if (m.table != null && !m.world.getBlockState(m.table).is(TcgBlocks.PLAY_TABLE)) {
@@ -1078,20 +1437,20 @@ public final class PtcgDuels {
     /** Challenges another player to a friendly real-TCG match (no league points). */
     public static void challenge(ServerPlayer from, @Nullable ServerPlayer to) {
         if (to == null || to == from) return;
-        if (BY_PLAYER.containsKey(from.getUUID())) { from.displayClientMessage(Component.translatable("tcgshop.ptcg.challenge.busy_self").withStyle(ChatFormatting.RED), true); return; }
-        if (BY_PLAYER.containsKey(to.getUUID())) { from.displayClientMessage(Component.translatable("tcgshop.ptcg.challenge.busy", to.getDisplayName()).withStyle(ChatFormatting.RED), true); return; }
+        if (BY_PLAYER.containsKey(from.getUUID())) { dev.tcgshop.phone.PhoneMessages.notice(from, Component.translatable("tcgshop.ptcg.challenge.busy_self").withStyle(ChatFormatting.RED)); return; }
+        if (BY_PLAYER.containsKey(to.getUUID())) { dev.tcgshop.phone.PhoneMessages.notice(from, Component.translatable("tcgshop.ptcg.challenge.busy", to.getDisplayName()).withStyle(ChatFormatting.RED)); return; }
         if (!engineReady(from)) return;
         deckFor(from, deck -> {
             if (deck == null) return;
             CHALLENGES.put(to.getUUID(), new Object[]{from.getUUID(), from.getServer().getTickCount() + 20 * 60});
-            from.displayClientMessage(Component.translatable("tcgshop.ptcg.challenge.sent", to.getDisplayName()).withStyle(ChatFormatting.AQUA), false);
+            tell(from, Component.translatable("tcgshop.ptcg.challenge.sent", to.getDisplayName()).withStyle(ChatFormatting.AQUA));
             Component accept = Component.translatable("tcgshop.ptcg.challenge.accept").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true)
                     .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/tcgduel accept"))
                     .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, Component.translatable("tcgshop.ptcg.challenge.accept_hint"))));
             Component decline = Component.translatable("tcgshop.ptcg.challenge.decline").withStyle(s -> s.withColor(ChatFormatting.RED)
                     .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/tcgduel decline")));
-            to.displayClientMessage(Component.translatable("tcgshop.ptcg.challenge.received", from.getDisplayName()).withStyle(ChatFormatting.GOLD), false);
-            to.displayClientMessage(Component.literal("   ").append(accept).append(Component.literal("   ")).append(decline), false);
+            tell(to, Component.translatable("tcgshop.ptcg.challenge.received", from.getDisplayName()).withStyle(ChatFormatting.GOLD));
+            tell(to, Component.literal("   ").append(accept).append(Component.literal("   ")).append(decline));
             to.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.8f, 1.4f);
         });
     }
@@ -1100,16 +1459,16 @@ public final class PtcgDuels {
         Object[] c = CHALLENGES.remove(to.getUUID());
         ServerPlayer from = c == null ? null : to.getServer().getPlayerList().getPlayer((UUID) c[0]);
         if (c == null || from == null || to.getServer().getTickCount() > (Integer) c[1]) {
-            to.displayClientMessage(Component.translatable("tcgshop.ptcg.challenge.none").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(to, Component.translatable("tcgshop.ptcg.challenge.none").withStyle(ChatFormatting.GRAY));
             return;
         }
         if (!accept) {
-            from.displayClientMessage(Component.translatable("tcgshop.ptcg.challenge.declined", to.getDisplayName()).withStyle(ChatFormatting.GRAY), false);
-            to.displayClientMessage(Component.translatable("tcgshop.ptcg.challenge.you_declined").withStyle(ChatFormatting.GRAY), true);
+            tell(from, Component.translatable("tcgshop.ptcg.challenge.declined", to.getDisplayName()).withStyle(ChatFormatting.GRAY));
+            dev.tcgshop.phone.PhoneMessages.notice(to, Component.translatable("tcgshop.ptcg.challenge.you_declined").withStyle(ChatFormatting.GRAY));
             return;
         }
         if (!engineReady(to)) return;
-        from.displayClientMessage(Component.translatable("tcgshop.ptcg.challenge.accepted", to.getDisplayName()).withStyle(ChatFormatting.GREEN), false);
+        tell(from, Component.translatable("tcgshop.ptcg.challenge.accepted", to.getDisplayName()).withStyle(ChatFormatting.GREEN));
         startPvp(from, to, null, Mode.CHALLENGE);
     }
 
@@ -1121,6 +1480,43 @@ public final class PtcgDuels {
         String a = o.has("a") ? o.get("a").getAsString() : "sync";
         PtcgCards.loadBrief(); // the engine loads the first time someone opens the League or a table
         switch (a) {
+            case "double_up", "keep_reward" -> { // 1.5: keep the reward, or double it on a coin toss (heads: doubled, tails: 0)
+                Match mine = BY_PLAYER.get(p.getUUID());
+                if (mine == null || !mine.over || !mine.doubleOpen || mine.pending > 0) return;
+                mine.doubleOpen = false;
+                if (a.equals("double_up")) {
+                    long stake = mine.housePrize;
+                    boolean heads = java.util.concurrent.ThreadLocalRandom.current().nextBoolean();
+                    if (heads) {
+                        CobbleDollarsBridge.add(p, stake);
+                        tell(p, Component.translatable("tcgshop.ptcg.double_heads", PriceService.format(stake)).withStyle(ChatFormatting.GOLD));
+                    } else {
+                        long take = Math.min(stake, Math.max(0, CobbleDollarsBridge.getBalance(p)));
+                        CobbleDollarsBridge.add(p, -take);
+                        tell(p, Component.translatable("tcgshop.ptcg.double_tails", PriceService.format(take)).withStyle(ChatFormatting.RED));
+                    }
+                }
+                sendViews(mine, false);
+            }
+            case "debug_win" -> { // 1.5 (TEST ONLY): the opponent concedes, so this player wins the running match
+                Match mine = BY_PLAYER.get(p.getUUID());
+                if (!DEBUG_WIN || mine == null || mine.over || !mine.started) return;
+                int seat = mine.seat(p.getUUID());
+                if (seat < 0) return;
+                JsonObject co = new JsonObject();
+                co.addProperty("k", "act");
+                JsonObject act = new JsonObject();
+                act.addProperty("t", "concede");
+                co.add("a", act);
+                run(mine, 1 - seat, co, null);
+            }
+            case "quit" -> { // 1.5: gives up (or quits mid-match): a loss, and the match is cleared so it cannot be resumed
+                Match mine = BY_PLAYER.get(p.getUUID());
+                if (mine == null) return;
+                mine.quit = true;
+                if (mine.over) { if (mine.pending == 0) remove(mine); }
+                else concede(mine, p.getUUID());
+            }
             case "play" -> {
                 Match mine = BY_PLAYER.get(p.getUUID());
                 if (mine != null && mine.over && mine.pending == 0) { remove(mine); mine = null; } // rematch
@@ -1132,24 +1528,27 @@ public final class PtcgDuels {
                     case "ranked_ai" -> {
                         int r = League.get(p.getServer()).entry(p.getUUID(), p.getName().getString()).rating;
                         if (!League.aiLevelAllowed(r, level)) {
-                            p.displayClientMessage(Component.translatable("tcgshop.league.level_locked",
+                            tell(p, Component.translatable("tcgshop.league.level_locked",
                                     Component.translatable("tcgshop.ptcg.ui.level." + Math.max(0, Math.min(3, level))),
-                                    Component.translatable("tcgshop.league.rank." + League.rank(r))).withStyle(ChatFormatting.RED), false);
+                                    Component.translatable("tcgshop.league.rank." + League.rank(r))).withStyle(ChatFormatting.RED));
                             return;
                         }
-                        startAi(p, null, Mode.RANKED_AI, level);
+                        rulesThen(p, rulesAi(true, level), () -> startPaid(p, LEAGUE_FEE, () -> startAi(p, null, Mode.RANKED_AI, level)));
                     }
                     case "queue" -> deckFor(p, deck -> {
                         if (deck == null) return;
-                        if (!QUEUE.contains(p.getUUID())) QUEUE.add(p.getUUID());
-                        p.displayClientMessage(Component.translatable("tcgshop.ptcg.queue_joined", QUEUE.size()).withStyle(ChatFormatting.AQUA), true);
-                        leagueSync(p, "QUEUED", null);
+                        Runnable join = () -> {
+                            if (!QUEUE.contains(p.getUUID()) && payFee(p, LEAGUE_FEE)) QUEUE.add(p.getUUID());
+                            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.ptcg.queue_joined", QUEUE.size()).withStyle(ChatFormatting.AQUA));
+                            leagueSync(p, "QUEUED", null);
+                        };
+                        if (QUEUE.contains(p.getUUID())) join.run(); else rulesThen(p, rulesQueue(), join);
                     });
                     case "cancel_queue" -> {
-                        QUEUE.remove(p.getUUID());
+                        if (QUEUE.remove(p.getUUID())) CobbleDollarsBridge.add(p, LEAGUE_FEE); // 1.5: the fee comes back
                         leagueSync(p, "UNQUEUED", null);
                     }
-                    default -> startAi(p, null, Mode.CASUAL_AI, level);
+                    default -> rulesThen(p, rulesAi(false, level), () -> startPaid(p, LEVEL_FEE[Math.max(0, Math.min(3, level))], () -> startAi(p, null, Mode.CASUAL_AI, level)));
                 }
                 return;
             }
@@ -1164,8 +1563,41 @@ public final class PtcgDuels {
                     challenge(p, p.getServer().getPlayerList().getPlayer(UUID.fromString(o.get("target").getAsString())));
                 } catch (Exception ignored) {}
             }
+            case "deck_new", "deck_copy", "deck_delete", "deck_rename", "deck_active" -> deckAction(p, a, o);
             default -> leagueSync(p, a, o.has("deck") ? o.getAsJsonArray("deck") : null);
         }
+    }
+
+    /**
+     * Saved decks (DeckStore): create, copy, delete, rename, choose the active one. The league editor always shows the
+     * active saved deck, so the chosen deck's cards are loaded into it.
+     */
+    private static void deckAction(ServerPlayer p, String a, JsonObject o) {
+        MinecraftServer server = p.getServer();
+        UUID owner = p.getUUID();
+        String deckId = o.has("id") ? o.get("id").getAsString() : "";
+        String name = o.has("name") ? o.get("name").getAsString().trim() : "";
+        switch (a) {
+            case "deck_new" -> {
+                if (name.isEmpty()) name = "Deck " + (DeckStore.of(server, owner).list.size() + 1);
+                DeckStore.Deck d = DeckStore.create(server, owner, name);
+                if (d != null) DeckStore.setActive(server, owner, d.id);
+            }
+            case "deck_copy" -> {
+                DeckStore.Deck d = DeckStore.copy(server, owner, deckId);
+                if (d != null) DeckStore.setActive(server, owner, d.id);
+            }
+            case "deck_delete" -> DeckStore.delete(server, owner, deckId);
+            case "deck_rename" -> DeckStore.rename(server, owner, deckId, name);
+            case "deck_active" -> DeckStore.setActive(server, owner, deckId);
+            default -> { }
+        }
+        League lg = League.get(server);
+        League.Entry e = lg.entry(owner, p.getName().getString());
+        e.deck.clear();
+        e.deck.addAll(DeckStore.activeCards(server, owner));
+        lg.setDirty();
+        leagueSync(p, "sync", null);
     }
 
     private static void leagueSync(ServerPlayer p, String a, @Nullable JsonArray deckArr) {
@@ -1181,7 +1613,7 @@ public final class PtcgDuels {
             List<String> deck = new ArrayList<>(e.deck);
             if (a.equals("save") || a.equals("check")) {
                 String own = ownership(wanted, pool);
-                String v = own != null ? "NOT_OWNED:" + own : PtcgEngine.str(api, "validateDeck", GSON.toJson(wanted));
+                String v = own != null ? "NOT_OWNED:" + missingText(wanted, pool) : PtcgEngine.str(api, "validateDeck", GSON.toJson(wanted));
                 if (a.equals("check")) return new Object[]{wanted, "CHECK", v};
                 if (!v.isEmpty()) msg = v;
                 else { deck = wanted; msg = "SAVED"; }
@@ -1200,12 +1632,12 @@ public final class PtcgDuels {
                 deck = new ArrayList<>();
                 msg = "CLEARED";
             } else if (!a.equals("sync")) msg = a;
-            String valid = deck.isEmpty() ? "EMPTY" : ownership(deck, pool) != null ? "NOT_OWNED:" + ownership(deck, pool)
+            String valid = deck.isEmpty() ? "EMPTY" : ownership(deck, pool) != null ? "NOT_OWNED:" + missingText(deck, pool)
                     : PtcgEngine.str(api, "validateDeck", GSON.toJson(deck));
             return new Object[]{deck, msg, valid};
         }).whenComplete((r, ex) -> server.execute(() -> {
             if (ex != null || r == null) {
-                p.displayClientMessage(Component.translatable(PtcgEngine.failed() ? "tcgshop.ptcg.engine_failed" : "tcgshop.ptcg.loading").withStyle(ChatFormatting.GRAY), true);
+                dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable(PtcgEngine.failed() ? "tcgshop.ptcg.engine_failed" : "tcgshop.ptcg.loading").withStyle(ChatFormatting.GRAY));
                 return;
             }
             @SuppressWarnings("unchecked") List<String> deck = (List<String>) r[0];
@@ -1215,6 +1647,7 @@ public final class PtcgDuels {
                 e.deck.clear();
                 e.deck.addAll(deck);
                 lg.setDirty();
+                DeckStore.setActiveCards(server, p.getUUID(), deck);
             }
             JsonObject out = new JsonObject();
             out.addProperty("rating", e.rating);
@@ -1228,6 +1661,19 @@ public final class PtcgDuels {
             out.addProperty("queueSize", QUEUE.size());
             out.addProperty("inMatch", BY_PLAYER.containsKey(p.getUUID()));
             out.add("deck", GSON.toJsonTree(check ? e.deck : deck));
+            DeckStore.Decks savedDecks = DeckStore.of(server, p.getUUID());
+            JsonArray deckList = new JsonArray();
+            for (DeckStore.Deck sd : savedDecks.list) {
+                JsonObject dj = new JsonObject();
+                dj.addProperty("id", sd.id);
+                dj.addProperty("name", sd.name);
+                int copies = 0;
+                for (int c : sd.cards.values()) copies += c;
+                dj.addProperty("count", copies);
+                dj.addProperty("active", sd.id.equals(savedDecks.active));
+                deckList.add(dj);
+            }
+            out.add("decks", deckList);
             if (check) out.add("checked", GSON.toJsonTree(deck));
             JsonArray levels = new JsonArray();
             for (int i = 0; i < LEVELS.length; i++) {

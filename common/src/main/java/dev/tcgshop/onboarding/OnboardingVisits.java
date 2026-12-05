@@ -149,7 +149,7 @@ public final class OnboardingVisits {
         if (!PhoneUpgrades.spawnNearPlayer(w, p, e)) return false;
         p.addTag(COLLECTOR_TAG);
         w.sendParticles(ParticleTypes.HAPPY_VILLAGER, e.getX(), e.getY() + 1, e.getZ(), 10, 0.4, 0.6, 0.4, 0.02);
-        p.displayClientMessage(Component.translatable("tcgshop.onb.collector.arrived").withStyle(ChatFormatting.GOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.onb.collector.arrived").withStyle(ChatFormatting.GOLD));
         p.playNotifySound(SoundEvents.VILLAGER_AMBIENT, SoundSource.NEUTRAL, 0.8f, 1.1f);
         return true;
     }
@@ -236,8 +236,8 @@ public final class OnboardingVisits {
             }
         }
         if (to != null && !reached)
-            to.displayClientMessage(Component.literal("<").append(who.getDisplayName().copy().withStyle(ChatFormatting.YELLOW)).append("> ")
-                    .append(line.copy().withStyle(ChatFormatting.WHITE)), false);
+            dev.tcgshop.phone.PhoneMessages.notice(to, Component.literal("<").append(who.getDisplayName().copy().withStyle(ChatFormatting.YELLOW)).append("> ")
+                    .append(line.copy().withStyle(ChatFormatting.WHITE)));
     }
 
     /** Money text in gold, for chat messages. */

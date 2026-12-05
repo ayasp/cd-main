@@ -14,9 +14,6 @@
     "defaultRequire": 1
   },
   "client": [
-    "client.PlayerEntityRendererMixin",
-    "client.PlayerEntityRendererInvoker",
-    "client.InteractWheelMixin",
     "client.ItemRendererMixin",
     "client.DrawContextMixin",
     "client.BufferSourceAccessor",

@@ -35,6 +35,13 @@ public final class PtcgCards {
     @Nullable
     public static String engineName(String cobbletcgId) { return toEngine.get(cobbletcgId); }
 
+    /** 1.5: the library id whose engine name this is (the reverse of engineName), or null. */
+    public static String libraryIdFor(String engine) {
+        if (engine == null) return null;
+        for (var e : toEngine.entrySet()) if (engine.equals(e.getValue())) return e.getKey();
+        return null;
+    }
+
     @Nullable
     public static String itemId(String fullName) { return toItem.get(fullName); }
 

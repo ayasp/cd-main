@@ -1,6 +1,8 @@
 package dev.tcgshop.client.render;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.tcgshop.TcgShop;
+import dev.tcgshop.entity.CustomerEntity;
 import dev.tcgshop.entity.NpcIdentity;
 import org.jetbrains.annotations.Nullable;
 
@@ -9,6 +11,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.world.entity.Mob;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Locale;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
@@ -36,7 +43,7 @@ public final class NpcSkins {
     private static final String[] ROLES = {
             "customer", "cashier", "guard", "wholesaler", "furniture_seller", "trader", "scalper",
             "mayor", "engineer", "janitor", "manager", "card_expert", // 1.1 NPC update; 1.2 janitor; 1.3 (C4b) general manager, card expert
-            "tourist", "park_operator", "park_mechanic", "park_mascot"}; // 1.3 (C7) theme park
+            "tourist"};
     private static final int MAX_PROBE = 512;
     public static final int BACKPACK_COLORS = 8;
 
@@ -66,6 +73,87 @@ public final class NpcSkins {
         else for (String k : ROLES) if (k.equals(r)) out = k;
         if (ROLE_CACHE.size() < 256) ROLE_CACHE.put(roleKey, out);
         return out;
+    }
+
+    // ------------------------------------------------------------------ shirt colors (1.5)
+
+    /**
+     * Shirt colors that tell the customer kinds apart at a glance: torso color and arm color. The base skin keeps its
+     * shading (the color is multiplied by the brightness of each pixel). Plain customers (REGULAR, PICKY) and the
+     * unique customers keep their own skins.
+     */
+    public enum Tint {
+        DUELIST(0xC62828, 0xF2F2F2), // card duelist: red shirt, white sleeves
+        THIEF(0x202020, 0x202020),   // thief: black
+        COLLECTOR(0x2E7D32, 0x2E7D32), // collector (WHALE, TRADER): green
+        HAGGLER(0x6D4C2A, 0x6D4C2A), // haggler: brown
+        SELLER(0x1565C0, 0x1565C0);  // seller: blue
+
+        final int torso, arms;
+        Tint(int torso, int arms) { this.torso = torso; this.arms = arms; }
+    }
+
+    /** Body parts of the 64x64 skin layout, as {x0, y0, x1, y1} (base and outer layer). */
+    private static final int[][] TORSO_RECTS = {{16, 20, 40, 32}, {16, 36, 40, 48}};
+    private static final int[][] ARM_RECTS = {{40, 16, 56, 32}, {40, 32, 56, 48}, {32, 48, 48, 64}, {48, 48, 64, 64}};
+
+    private record TintKey(Look base, Tint tint) {}
+    private static final Map<TintKey, Look> TINTED = new HashMap<>();
+
+    /** The look with its shirt color for this customer (cached per skin and color; the base look for the others). */
+    public static Look tinted(Look base, @Nullable Mob entity) {
+        if (!(entity instanceof CustomerEntity c) || c.fixedId() >= 0) return base;
+        Tint t = tintOf(c);
+        if (t == null) return base;
+        return TINTED.computeIfAbsent(new TintKey(base, t), k -> makeTinted(k.base(), k.tint()));
+    }
+
+    @Nullable private static Tint tintOf(CustomerEntity c) {
+        if (c.duelistLook()) return Tint.DUELIST;
+        return switch (c.type()) {
+            case THIEF -> Tint.THIEF;
+            case WHALE, TRADER -> Tint.COLLECTOR;
+            case HAGGLER -> Tint.HAGGLER;
+            case SELLER -> Tint.SELLER;
+            default -> null;
+        };
+    }
+
+    private static Look makeTinted(Look base, Tint t) {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            NativeImage img;
+            try (InputStream in = mc.getResourceManager().getResourceOrThrow(base.texture()).open()) {
+                img = NativeImage.read(in);
+            }
+            paint(img, t.torso, TORSO_RECTS);
+            paint(img, t.arms, ARM_RECTS);
+            ResourceLocation tex = base.texture();
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID,
+                    "npc_tint/" + t.name().toLowerCase(Locale.ROOT) + "/" + tex.getNamespace() + "_" + tex.getPath().replace('/', '_').replace('.', '_'));
+            mc.getTextureManager().register(id, new DynamicTexture(img)); // the texture takes the image: it is not closed here
+            return new Look(id, base.slim(), base.backpack());
+        } catch (IOException | RuntimeException ex) {
+            return base;
+        }
+    }
+
+    /** Multiplies the pixels of these rectangles by the color (keeps each pixel's brightness and transparency). */
+    private static void paint(NativeImage img, int rgb, int[][] rects) {
+        int tr = (rgb >> 16) & 0xFF, tg = (rgb >> 8) & 0xFF, tb = rgb & 0xFF;
+        for (int[] r : rects) {
+            for (int y = r[1]; y < r[3] && y < img.getHeight(); y++) {
+                for (int x = r[0]; x < r[2] && x < img.getWidth(); x++) {
+                    int p = img.getPixelRGBA(x, y);
+                    // NativeImage pixels are packed ABGR: alpha in the top byte, red in the lowest
+                    int pa = (p >>> 24) & 0xFF, pb = (p >>> 16) & 0xFF, pg = (p >>> 8) & 0xFF, pr = p & 0xFF;
+                    if (pa == 0) continue;
+                    int lum = (pr * 299 + pg * 587 + pb * 114) / 1000;
+                    int nr = tr * lum / 255, ng = tg * lum / 255, nb = tb * lum / 255;
+                    img.setPixelRGBA(x, y, (pa << 24) | (nb << 16) | (ng << 8) | nr);
+                }
+            }
+        }
     }
 
     /** Client init: drop the probed skin sets on resource reload (F3+T, resource packs adding or removing skins). */
@@ -118,6 +206,7 @@ public final class NpcSkins {
     /** Clears the probed sets (e.g. after a resource reload that adds skins). */
     public static void clearCache() {
         SETS_F.clear();
+        TINTED.clear();
         SETS_M.clear();
         java.util.Arrays.fill(FIXED, null);
     }

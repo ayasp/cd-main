@@ -252,14 +252,14 @@ public class MysteryBoxItem extends Item {
             long cost = boxCost();
             Result d = draw(world.random, cost, sp.getServer());
             if (d == null) {
-                sp.displayClientMessage(Component.translatable("tcgshop.mystery.empty").withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.mystery.empty").withStyle(ChatFormatting.RED));
                 return InteractionResultHolder.fail(stack);
             }
             ItemStack shown = d.card().copy(); // offerOrDrop may empty the stack it is given
             // 1.2: copies the player had BEFORE this one (counted here: the card may not even fit in the inventory)
             int ownedBefore = CardInfo.isCard(shown) ? dev.tcgshop.collection.CollectionService.ownedCopies(sp, CardInfo.id(shown).toString()) : -1;
             sp.getInventory().placeItemBackInInventory(d.card());
-            sp.displayClientMessage(Component.translatable("tcgshop.mystery.got", shown.getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.mystery.got", shown.getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE));
             if (d.jackpot()) {
                 TcgShop.LOGGER.info("{} hit the Mystery Box jackpot: {}", sp.getName().getString(), CardInfo.id(shown));
                 sp.getServer().getPlayerList().broadcastSystemMessage(Component.translatable("tcgshop.mystery.jackpot_broadcast",

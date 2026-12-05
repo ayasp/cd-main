@@ -77,8 +77,8 @@ public final class NpcLines {
         for (ServerPlayer p : dev.masterball.api.platform.Platform.INSTANCE.trackingPlayers(who)) {
             if (p.distanceToSqr(who) > 40 * 40) continue;
             if (Net.INSTANCE.canSend(p, NpcSpeechPayload.ID)) Net.INSTANCE.send(p, payload);
-            else p.displayClientMessage(Component.literal("<").append(who.getDisplayName().copy().withStyle(ChatFormatting.YELLOW)).append("> ")
-                    .append(line.copy().withStyle(ChatFormatting.WHITE)), false);
+            else dev.tcgshop.phone.PhoneMessages.notice(p, Component.literal("<").append(who.getDisplayName().copy().withStyle(ChatFormatting.YELLOW)).append("> ")
+                    .append(line.copy().withStyle(ChatFormatting.WHITE)));
         }
     }
 

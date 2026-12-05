@@ -154,7 +154,7 @@ public final class BinderKeep extends SavedData {
         if (list == null || list.isEmpty()) return;
         st.setDirty();
         putBack(p, p.getInventory(), list);
-        p.displayClientMessage(Component.translatable("tcgshop.binder.kept", list.size()).withStyle(ChatFormatting.GOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.binder.kept", list.size()).withStyle(ChatFormatting.GOLD));
     }
 
     /**

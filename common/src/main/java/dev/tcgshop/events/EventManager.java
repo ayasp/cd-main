@@ -524,7 +524,6 @@ public final class EventManager {
         z.events.addHist(w.getDayTime() / 24000, inst.defId, def == null ? "neutral" : def.category().key(), out);
         if (w.getServer() != null) {
             EventState st = EventState.get(w.getServer());
-            st.clearActorsOf(inst.uid);
             // perks ("next purchase/hire/grading") last until their until even if the event ends (e.g. the
             // visitor leaves); they are only removed if the event is cut short (command, shop deleted, cancelled)
             if (outcome.equals("removed") || outcome.equals("command") || outcome.equals("cancelled")) {
@@ -536,7 +535,7 @@ public final class EventManager {
         ShopZones.get(w).setDirty();
         if (def != null && def.negative() && !inst.resolved() && outcome.equals("expired")) {
             ServerPlayer owner = w.getServer().getPlayerList().getPlayer(z.owner);
-            if (owner != null) owner.displayClientMessage(Component.translatable("tcgshop.event.expired", name(def)).withStyle(ChatFormatting.GRAY), false);
+            if (owner != null) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.event.expired", name(def)).withStyle(ChatFormatting.GRAY));
         }
         sync(w, z);
     }
@@ -571,8 +570,7 @@ public final class EventManager {
      * ({@link #shiftFrozen}) instead of being ended.
      */
     public static void onShopClosed(ServerLevel w, ShopZones.Zone z) {
-        endQuietlyIf(w, z, (inst, e, i) -> e instanceof dev.tcgshop.events.actor.ActorEffect
-                || (e instanceof VisitorEffect && !inst.data.getCompound("e" + i).getBoolean("complete")));
+        endQuietlyIf(w, z, (inst, e, i) -> e instanceof VisitorEffect && !inst.data.getCompound("e" + i).getBoolean("complete"));
     }
 
     /**
@@ -622,18 +620,6 @@ public final class EventManager {
     }
 
     private static void endQuietly(ServerLevel w, ShopZones.Zone z, EventInstance inst) {
-        EventDef def = EventRegistry.get(inst.defId);
-        if (def != null) {
-            List<EventEffect> effs = def.effectsFor(inst.variant);
-            for (int i = 0; i < effs.size(); i++) {
-                if (!(effs.get(i) instanceof dev.tcgshop.events.actor.ActorEffect)) continue;
-                String k = "e" + i;
-                if (!inst.data.contains(k)) inst.data.put(k, new CompoundTag());
-                // nothing stolen yet: no charge (the actor just leaves). A theft that already happened ("ts") is still
-                // charged by ActorEffect.end, so closing the shop is never a way to undo it.
-                if (!inst.data.getCompound(k).getBoolean("ts")) inst.data.getCompound(k).putBoolean("tpaid", true);
-            }
-        }
         end(w, z, inst, "closed");
     }
 
@@ -820,8 +806,8 @@ public final class EventManager {
         long granted = grantMoney(w, z, extra, false);
         if (granted > 0 && tip != null) {
             ServerPlayer owner = w.getServer().getPlayerList().getPlayer(z.owner);
-            if (owner != null) owner.displayClientMessage(Component.translatable("tcgshop.event.tip_paid", Component.literal(dev.tcgshop.pricing.PriceService.format(granted))
-                    .withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN), false);
+            if (owner != null) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.event.tip_paid", Component.literal(dev.tcgshop.pricing.PriceService.format(granted))
+                    .withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN));
         }
         return granted;
     }
@@ -954,8 +940,8 @@ public final class EventManager {
         ShopZones.get(w).setDirty();
         if (tell) {
             ServerPlayer owner = w.getServer().getPlayerList().getPlayer(z.owner);
-            if (owner != null) owner.displayClientMessage(Component.translatable("tcgshop.event.money", Component.literal(dev.tcgshop.pricing.PriceService.format(give))
-                    .withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN), false);
+            if (owner != null) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.event.money", Component.literal(dev.tcgshop.pricing.PriceService.format(give))
+                    .withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN));
         }
         return give;
     }
@@ -1053,7 +1039,7 @@ public final class EventManager {
                     .append(Component.literal(" — ").withStyle(ChatFormatting.GRAY)).append(body.copy().withStyle(ChatFormatting.WHITE));
             if (def.hasFix()) chat.append(Component.literal(" ")).append(Component.translatable("tcgshop.event.fix_prefix").withStyle(ChatFormatting.YELLOW))
                     .append(Component.translatable(k + ".fix").withStyle(ChatFormatting.YELLOW));
-            owner.displayClientMessage(chat, false);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, chat);
             owner.playNotifySound(def.negative() ? SoundEvents.NOTE_BLOCK_BASS.value() : SoundEvents.NOTE_BLOCK_CHIME.value(),
                     SoundSource.PLAYERS, 0.8f, def.negative() ? 0.8f : 1.4f);
         }
@@ -1066,7 +1052,7 @@ public final class EventManager {
         if (EventsConfig.INSTANCE.toasts && Net.INSTANCE.canSend(owner, FactPayload.ID))
             Net.INSTANCE.send(owner, new FactPayload(Component.literal("✔ ").append(name(def)).withStyle(ChatFormatting.GREEN),
                     Component.translatable("tcgshop.event.resolved_body")));
-        owner.displayClientMessage(msg.withStyle(ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(owner, msg.withStyle(ChatFormatting.GREEN));
         owner.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.6f);
     }
 

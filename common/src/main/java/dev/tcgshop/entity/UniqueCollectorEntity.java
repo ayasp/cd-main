@@ -185,7 +185,7 @@ public class UniqueCollectorEntity extends PathfinderMob implements TcgNpc {
         if (Net.INSTANCE.canSend(sp, dev.tcgshop.network.UiPayloads.Open.ID))
             Net.INSTANCE.send(sp, new dev.tcgshop.network.UiPayloads.Open("unique_collector", d));
         else // vanilla client: no window, he just explains (the offer cannot be answered without the add-on)
-            sp.displayClientMessage(Component.translatable("tcgshop.onb.collector.need_mod", card.getHoverName(), OnboardingVisits.money(offer)).withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.onb.collector.need_mod", card.getHoverName(), OnboardingVisits.money(offer)).withStyle(ChatFormatting.GRAY));
     }
 
     /** The player's answer from the window: "accept" or "decline". Revalidated here. */
@@ -193,13 +193,13 @@ public class UniqueCollectorEntity extends PathfinderMob implements TcgNpc {
         if (!isAlive() || leaveTicks >= 0 || forPlayer == null || !forPlayer.equals(p.getUUID()) || distanceToSqr(p) > 8 * 8) return;
         if ("decline".equals(action)) {
             OnboardingVisits.speak(this, p, OnboardingVisits.line(random, "collector.decline"), 70);
-            p.displayClientMessage(Component.translatable("tcgshop.onb.collector.declined").withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.onb.collector.declined").withStyle(ChatFormatting.GRAY));
             leave(p);
             return;
         }
         if (!"accept".equals(action)) return;
         if (!CobbleDollarsBridge.isAvailable()) {
-            p.displayClientMessage(Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED));
             return;
         }
         OwnedCards.Want w = OwnedCards.Want.parse(wish);
@@ -207,15 +207,15 @@ public class UniqueCollectorEntity extends PathfinderMob implements TcgNpc {
         if (got.isEmpty() || !CardInfo.isCard(got)) {
             if (!got.isEmpty()) p.getInventory().placeItemBackInInventory(got);
             OnboardingVisits.speak(this, p, OnboardingVisits.line(random, "collector.gone"), 60);
-            p.displayClientMessage(Component.translatable("tcgshop.onb.collector.missing").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.onb.collector.missing").withStyle(ChatFormatting.RED));
             return; // the next right-click picks another card
         }
         if (!CobbleDollarsBridge.add(p, offer)) { // paying failed: the card goes back, nothing is lost
             p.getInventory().placeItemBackInInventory(got);
-            p.displayClientMessage(Component.translatable("tcgshop.onb.collector.pay_failed").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.onb.collector.pay_failed").withStyle(ChatFormatting.RED));
             return;
         }
-        p.displayClientMessage(Component.translatable("tcgshop.onb.collector.sold", got.getDisplayName(), OnboardingVisits.money(offer)).withStyle(ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.onb.collector.sold", got.getDisplayName(), OnboardingVisits.money(offer)).withStyle(ChatFormatting.GREEN));
         p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.3f);
         playSound(SoundEvents.VILLAGER_CELEBRATE, 1f, 1.1f);
         entityData.set(EMOTE, EMOTE_LOVE);

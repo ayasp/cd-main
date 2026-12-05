@@ -17,7 +17,6 @@ import java.util.UUID;
  * Global event state (overworld, "tcgshop_events"):
  *  · deck      which events exist in this world (drawn once per event and saved; /tcgshop event deck reroll)
  *  · owners    per owner: day's roll, cooldowns, history, reward money and pending perks
- *  · actors    live entities of event actors (uuid -> event uid): API for ActorModule
  *  · nextUid   instance counter
  */
 public final class EventState extends SavedData {
@@ -27,7 +26,6 @@ public final class EventState extends SavedData {
     final Map<String, Boolean> deck = new LinkedHashMap<>();
     long nextUid = 1;
     final Map<UUID, OwnerData> owners = new HashMap<>();
-    final Map<UUID, Long> actors = new HashMap<>();
 
     /** An owner's pending perk (discount on the next Wholesaler purchase, hire, grading...). */
     public static final class Perk {
@@ -149,35 +147,6 @@ public final class EventState extends SavedData {
 
     public Map<String, Boolean> deckView() { return java.util.Collections.unmodifiableMap(deck); }
 
-    // ------------------------------------------------------------------ actors (API for ActorModule)
-
-    /** Registers an event entity BEFORE calling world.spawnEntity (ENTITY_LOAD fires on spawn). */
-    public void registerActor(UUID entity, long uid) {
-        actors.put(entity, uid);
-        setDirty();
-    }
-
-    public void unregisterActor(UUID entity) {
-        if (actors.remove(entity) != null) setDirty();
-    }
-
-    public boolean isLiveActor(UUID entity) { return actors.containsKey(entity); }
-
-    /** uid of the event the entity belongs to, or -1. */
-    public long actorEvent(UUID entity) { return actors.getOrDefault(entity, -1L); }
-
-    public List<UUID> actorsOf(long uid) {
-        List<UUID> out = new ArrayList<>();
-        actors.forEach((k, v) -> { if (v == uid) out.add(k); });
-        return out;
-    }
-
-    public void clearActorsOf(long uid) {
-        if (actors.values().removeIf(v -> v == uid)) setDirty();
-    }
-
-    public int actorCount() { return actors.size(); }
-
     // ------------------------------------------------------------------ NBT
 
     private static EventState fromNbt(CompoundTag nbt, HolderLookup.Provider lookup) {
@@ -210,10 +179,6 @@ public final class EventState extends SavedData {
             ListTag pl = c.getList("perks", Tag.TAG_COMPOUND);
             for (int i = 0; i < pl.size(); i++) o.perks.add(Perk.fromNbt(pl.getCompound(i)));
             s.owners.put(id, o);
-        }
-        CompoundTag ac = nbt.getCompound("actors");
-        for (String k : ac.getAllKeys()) {
-            try { s.actors.put(UUID.fromString(k), ac.getLong(k)); } catch (IllegalArgumentException ignored) {}
         }
         return s;
     }
@@ -253,9 +218,6 @@ public final class EventState extends SavedData {
             ow.put(id.toString(), c);
         });
         nbt.put("owners", ow);
-        CompoundTag ac = new CompoundTag();
-        actors.forEach((k, v) -> ac.putLong(k.toString(), v));
-        nbt.put("actors", ac);
         return nbt;
     }
 

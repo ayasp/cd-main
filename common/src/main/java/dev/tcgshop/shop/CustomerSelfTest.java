@@ -202,7 +202,7 @@ public final class CustomerSelfTest {
     /** Every NpcLines category has exactly its count of lines in both languages (the 1.1 categories included). */
     private static void linesComplete() {
         int missing = 0;
-        for (String lang : new String[]{"en_us", "es_es"}) {
+        for (String lang : new String[]{"ja_jp"}) {
             InputStream in = CustomerSelfTest.class.getClassLoader().getResourceAsStream("assets/tcgshop/lang/" + lang + ".json");
             if (in == null) throw new IllegalStateException("lang file not found: " + lang);
             com.google.gson.JsonObject o;

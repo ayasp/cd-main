@@ -36,7 +36,6 @@ public class TcgShopClient {
         dev.tcgshop.client.options.ModOptions.init(); // 1.0: options screen (key O), card art option and its first-play notice
         // 1.0 onboarding one-time visitors
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.UNIQUE_COLLECTOR, dev.tcgshop.client.render.TcgNpcRenderer::new);
-        ClientPlatform.INSTANCE.entityRenderer(TcgEntities.WANDERING_DUELIST, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.0 Wandering Duelist
         ClientPlatform.INSTANCE.entityRenderer(TcgEntities.ENGINEER, dev.tcgshop.client.render.TcgNpcRenderer::new); // 1.1 CREATive Engineer
         dev.tcgshop.client.ShopClient.init();
         dev.tcgshop.client.DecorTooltip.register(); // 1.1: decoration points / % in decor items' tooltips
@@ -91,7 +90,6 @@ public class TcgShopClient {
             switch (p.kind()) {
                 case "slot" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.SlotEditScreen(p.data()));
                 case "unique_collector" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.UniqueCollectorScreen(p.data()));
-                case "duelist" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.DuelistStakesScreen(p.data())); // 1.0 Wandering Duelist
                 case "shop_status" -> Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.ShopStatusScreen(p.data()));
                 case "register" -> { // 1.1: cash register window (withdraw / deposit)
                     if (p.data().hasUUID("zone"))
@@ -125,6 +123,24 @@ public class TcgShopClient {
             if (p.source() == -1) dev.tcgshop.client.screen.PhoneScreen.openOrRefresh(p.goods(), p.prices());
             else Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.StoreScreen(p.source(), p.goods(), p.prices()));
         }));
+
+        ClientPlatform.INSTANCE.receive(dev.tcgshop.network.DuelNoticePayload.ID, p -> Minecraft.getInstance().execute(() -> {
+            var mc = Minecraft.getInstance();
+            if (mc.screen instanceof dev.tcgshop.client.screen.PtcgDuelScreen ds) ds.notice(p.text(), p.bad());
+            else if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(p.text()), false);
+        }));
+        ClientPlatform.INSTANCE.receive(dev.tcgshop.network.OpenDuelistPayload.ID, p -> Minecraft.getInstance().execute(() ->
+                Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.DuelistMatchScreen(p.entityId()))));
+        ClientPlatform.INSTANCE.receive(dev.tcgshop.network.RulesPayload.ID, p -> Minecraft.getInstance().execute(() ->
+                Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.RulesScreen(p.token(), p.lines()))));
+        ClientPlatform.INSTANCE.receive(dev.tcgshop.network.AgreePayload.ID, p -> Minecraft.getInstance().execute(() ->
+                Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.AgreeScreen(p.table(), p.opponent()))));
+        ClientPlatform.INSTANCE.receive(dev.tcgshop.network.GrabOfferPayload.ID, p -> Minecraft.getInstance().execute(() ->
+                Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.GrabScreen(p.libs(), p.costs()))));
+        ClientPlatform.INSTANCE.receive(dev.tcgshop.network.PrizePickPayload.ID, p -> Minecraft.getInstance().execute(() ->
+                Minecraft.getInstance().setScreen(new dev.tcgshop.client.screen.PrizePickScreen(p.libs()))));
+        ClientPlatform.INSTANCE.receive(dev.tcgshop.network.OpenBinderPickPayload.ID, p -> Minecraft.getInstance().execute(() ->
+                Minecraft.getInstance().setScreen(new dev.tcgshop.client.binder.GeneralBinderScreen(p.pos(), p.slot()))));
 
         ClientEvents.TICK_END.register(client -> {
             while (OPEN_BINDER.consumeClick()) {
@@ -175,8 +191,6 @@ public class TcgShopClient {
         ClientPlatform.INSTANCE.receive(dev.tcgshop.network.PackWatchPayloads.State.ID, p -> Minecraft.getInstance().execute(() ->
                 dev.tcgshop.client.screen.PackSpectateScreen.handle(p)));
 
-        ClientPlatform.INSTANCE.receive(TitlesPayload.ID, p -> Minecraft.getInstance().execute(() ->
-                ClientCollection.playerTitles = new java.util.HashMap<>(p.titles())));
         ClientPlatform.INSTANCE.receive(CollectionSyncPayload.ID, p -> Minecraft.getInstance().execute(() -> ClientCollection.apply(p)));
         // 1.2: copies kept in the player's own binders (owned badges); forgotten when leaving the server
         ClientPlatform.INSTANCE.receive(OwnedCountsPayload.ID, p -> Minecraft.getInstance().execute(() -> ClientCollection.applyOwned(p)));

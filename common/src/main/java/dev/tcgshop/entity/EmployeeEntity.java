@@ -51,8 +51,6 @@ public class EmployeeEntity extends PathfinderMob implements TcgNpc {
     private static final EntityDataAccessor<Boolean> GUARD = SynchedEntityData.defineId(EmployeeEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> EMOTE = SynchedEntityData.defineId(EmployeeEntity.class, EntityDataSerializers.INT);
 
-    private static final String[] GUARD_POOL = {"growlithe", "arcanine", "lucario", "riolu", "machoke", "herdier", "rockruff", "boldore"};
-    private static final String[] THIEF_DUEL_POOL = {"purrloin", "nickit", "sneasel", "murkrow", "zorua", "meowth", "poochyena"};
 
     private UUID zoneId;
     private BlockPos home = BlockPos.ZERO;
@@ -197,10 +195,6 @@ public class EmployeeEntity extends PathfinderMob implements TcgNpc {
     public void tick() {
         super.tick();
         if (level().isClientSide || tickCount % 10 != 0) return;
-        // 1.1 fix: a Pokémon duel / battle freezes the NPC with NoAI; when the world was saved mid-duel that flag stayed on
-        // forever (it is saved with the entity) and the employee stood still for good while its logic kept "chasing".
-        if (isNoAi() && !dev.tcgshop.compat.NpcPokemonDuel.busy(this) && !dev.tcgshop.compat.CobblemonBattles.isFighting(this)) setNoAi(false);
-        if (dev.tcgshop.compat.NpcPokemonDuel.busy(this)) return;
         ServerLevel world = (ServerLevel) level();
         ShopZones.Zone z = zoneId == null ? null : ShopZones.get(world).byId(zoneId);
         if (z == null || (isGuard() ? slot >= z.guardCount() : !z.hasCashier(slot))) { discard(); return; }
@@ -383,14 +377,6 @@ public class EmployeeEntity extends PathfinderMob implements TcgNpc {
                     * dev.tcgshop.shop.StaffRaises.workFactor(z, dev.tcgshop.shop.StaffRaises.ROLE_GUARD, getName().getString()));
             setEmote(EMOTE_ANGRY);
             if (grabCd <= 0 && distanceToSqr(thief) < 2.6 * 2.6) {
-                // sometimes the thief resists and they send out their Pokémon (the guard almost always wins)
-                CustomerEntity t = thief;
-                if (!t.duelled && random.nextFloat() < 0.4f) {
-                    t.duelled = true;
-                    if (dev.tcgshop.compat.NpcPokemonDuel.start(this, t, GUARD_POOL, THIEF_DUEL_POOL, 35, 0.4, (winner, loser) -> {
-                        if (winner == this && t.isAlive()) t.detain(world, z, this);
-                    })) return;
-                }
                 // 1.0 beta 3: a skilled thief may wriggle free (then the guard needs a moment to grab it again)
                 if (thief.tryDetain(world, z, this)) setEmote(EMOTE_NONE);
                 else grabCd = 30;
@@ -507,8 +493,7 @@ public class EmployeeEntity extends PathfinderMob implements TcgNpc {
     /**
      * 1.2: may a guard attack this entity as a hostile mob? Vanilla {@link net.minecraft.world.entity.monster.Enemy}s and any
      * entity whose type is in the MONSTER spawn category (other mods' hostile mobs), alive and not peaceful-only. Never: the
-     * mod's own NPCs (TcgNpc: customers, staff, visitors; thieves are handled by the thief logic), Cobblemon Pokemon or any
-     * other "cobblemon" entity, tamed / owned animals (pets), villagers and traders, named or leashed mobs someone keeps,
+     * mod's own NPCs (TcgNpc: customers, staff, visitors; thieves are handled by the thief logic), tamed / owned animals (pets), villagers and traders, named or leashed mobs someone keeps,
      * passengers / vehicles of players, or event actors.
      */
     public static boolean isHostileMob(Mob m) {
@@ -562,7 +547,7 @@ public class EmployeeEntity extends PathfinderMob implements TcgNpc {
                     GuardUpgrades.showMenu(sp, z);
                     return InteractionResult.SUCCESS;
                 }
-                sp.displayClientMessage(Component.translatable("tcgshop.guardup.hint").withStyle(ChatFormatting.GRAY), true);
+                dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.guardup.hint").withStyle(ChatFormatting.GRAY));
             }
         }
         if (player instanceof ServerPlayer sp && talkCooldown <= 0) {
@@ -606,7 +591,7 @@ public class EmployeeEntity extends PathfinderMob implements TcgNpc {
         dev.tcgshop.phone.PhoneMessages.send(world.getServer(), z.owner, "tcgshop.msg.sender.security",
                 Component.translatable("tcgshop.guard.fallen_msg", name, source.getEntity().getDisplayName()), true);
         ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
-        if (owner != null) owner.displayClientMessage(Component.translatable("tcgshop.guard.fallen", name, source.getEntity().getDisplayName()).withStyle(ChatFormatting.DARK_RED), false);
+        if (owner != null) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.guard.fallen", name, source.getEntity().getDisplayName()).withStyle(ChatFormatting.DARK_RED));
         dev.tcgshop.shop.ShopServer.syncZones(world.getServer());
     }
 

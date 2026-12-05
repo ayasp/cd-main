@@ -247,6 +247,43 @@ public class PtcgDuelScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 
+    /** 1.5: leaving an AI match mid-game asks: resume, or quit (a loss). */
+    private boolean confirmQuit;
+
+    /** 1.5: tells the server the player gives up (a loss if the match is still running), then closes the screen. */
+    private void quitMatch() {
+        confirmQuit = false;
+        JsonObject q = new JsonObject();
+        q.addProperty("a", "quit");
+        ClientPtcg.leagueAction(q);
+        super.onClose();
+    }
+
+    @Override
+    public void onClose() {
+        if (b(v, "ai") && over()) { quitMatch(); return; } // the match is finished: leaving counts as giving up
+        if (b(v, "ai") && !over()) { confirmQuit = true; return; } // mid-match: ask first
+        super.onClose();
+    }
+
+    /** 1.5: the mid-match question: resume, or quit (which is a loss). */
+    private void quitConfirm(GuiGraphics ctx, int mx, int my) {
+        ctx.fill(0, 0, W, H, 0xB0000000);
+        boolean test = b(v, "debugWin"); // 1.5 (TEST ONLY): shown only when the server runs with -Dtcgshop.debugWin=true
+        int pw = 250, ph = test ? 116 : 84, px = W / 2 - pw / 2, py = H / 2 - ph / 2;
+        Ui.rounded(ctx, px, py, pw, ph, 10, 0xF0202434);
+        textC(ctx, ui("quit_confirm"), W / 2f, py + 14, 0xFFFFFFFF, 1f);
+        textC(ctx, ui("quit_note"), W / 2f, py + 34, 0xFFFFC233, 0.8f);
+        if (test) bigButton(ctx, px + 14, py + 50, pw - 28, 20, "TEST: win this match", mx, my, GREEN, () -> {
+            JsonObject dw = new JsonObject();
+            dw.addProperty("a", "debug_win");
+            ClientPtcg.leagueAction(dw);
+            confirmQuit = false;
+        });
+        bigButton(ctx, px + 14, py + ph - 28, 100, 20, ui("resume"), mx, my, BLUE, () -> confirmQuit = false);
+        bigButton(ctx, px + pw - 114, py + ph - 28, 100, 20, ui("quit"), mx, my, RED, this::quitMatch);
+    }
+
     // ================================================================== data
 
     public void update(String json) {
@@ -513,6 +550,12 @@ public class PtcgDuelScreen extends Screen {
         sound(SoundEvents.VILLAGER_NO, 1.1f, 0.6f);
         sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f, 0.6f);
     }
+
+    private record Note(String s, boolean bad) {}
+    private final java.util.ArrayDeque<Note> notes = new java.util.ArrayDeque<>();
+
+    /** 1.5: a result message of the match (rewards, limits, double-up) waits its turn in the toast line. */
+    public void notice(String s, boolean bad) { notes.add(new Note(s, bad)); }
 
     private void toast(String s, int color) {
         toast = s;
@@ -1346,8 +1389,10 @@ public class PtcgDuelScreen extends Screen {
         bigCoinDraw(ctx, t);
         introDraw(ctx, t);
         if (dragging) dragged(ctx, t);
+        if (!notes.isEmpty() && t - toastAt >= 3.4) { Note n = notes.poll(); toast(n.s(), n.bad() ? RED : SOFT); }
         if (!toast.isEmpty() && t - toastAt < 3.4) toastDraw(ctx, t);
         if (over()) result(ctx, mouseX, mouseY, t);
+        if (confirmQuit && !over()) quitConfirm(ctx, mouseX, mouseY);
         m.popPose();
         if (tooltip != null) {
             m.pushPose();
@@ -3843,6 +3888,21 @@ public class PtcgDuelScreen extends Screen {
         int a0 = areas.size();
         mx = Math.round(W / 2f + (mx - W / 2f) / psc);
         my = Math.round(H / 2f + (my - H / 2f) / psc);
+        if (b(v, "doubleUp")) { // 1.5: hard and champion wins: keep the reward, or double it on a coin toss
+            int dy = by - 24;
+            bigButton(ctx, W / 2 - bw2 - 5, dy, bw2, 20, ui("keep_reward"), mx, my, GREEN, () -> {
+                JsonObject dub = new JsonObject();
+                dub.addProperty("a", "keep_reward");
+                ClientPtcg.leagueAction(dub);
+                click();
+            });
+            bigButton(ctx, W / 2 + 5, dy, bw2, 20, ui("double_up"), mx, my, RED, () -> {
+                JsonObject dub = new JsonObject();
+                dub.addProperty("a", "double_up");
+                ClientPtcg.leagueAction(dub);
+                click();
+            });
+        }
         if (b(v, "ai")) {
             bigButton(ctx, W / 2 - bw2 - 5, by, bw2, 20, ui("rematch"), mx, my, BLUE, () -> {
                 JsonObject a = new JsonObject();
@@ -3852,7 +3912,8 @@ public class PtcgDuelScreen extends Screen {
                 ClientPtcg.leagueAction(a);
                 click();
             });
-            bigButton(ctx, W / 2 + 5, by, bw2, 20, ui("close"), mx, my, GREEN, this::onClose);
+            boolean lost = !win && !draw; // 1.5: after a loss the second choice is "quit" (same as giving up)
+            bigButton(ctx, W / 2 + 5, by, bw2, 20, ui(lost ? "quit" : "close"), mx, my, GREEN, this::quitMatch);
         } else bigButton(ctx, W / 2 - bw2 / 2, by, bw2, 20, ui("close"), mx, my, GREEN, this::onClose);
         for (int k = a0; k < areas.size(); k++) {
             Area a = areas.get(k);
@@ -4009,8 +4070,23 @@ public class PtcgDuelScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
+    /** 1.5 (TEST ONLY): Ctrl+Shift+Z, then A, wins the running match (needs -Dtcgshop.debugWin=true on the server). */
+    private boolean debugArmed;
+
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (v != null && b(v, "debugWin") && !over()) {
+            boolean ctrlShiftZ = keyCode == GLFW.GLFW_KEY_Z && hasControlDown() && hasShiftDown();
+            if (ctrlShiftZ) { debugArmed = true; return true; }
+            if (debugArmed && keyCode == GLFW.GLFW_KEY_A) {
+                debugArmed = false;
+                JsonObject dw = new JsonObject();
+                dw.addProperty("a", "debug_win");
+                ClientPtcg.leagueAction(dw);
+                return true;
+            }
+            debugArmed = false;
+        }
         if (v != null) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE && zoomKey == null && discardSide != null) {
                 discardSide = null;

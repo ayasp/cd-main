@@ -5,7 +5,6 @@ import dev.tcgshop.advancement.CardAdvancements;
 import dev.masterball.api.card.CardInfo;
 import dev.masterball.api.card.Rarity;
 import dev.tcgshop.collection.CollectionService;
-import dev.tcgshop.compat.CobblemonBattles;
 import dev.tcgshop.economy.CobbleDollarsBridge;
 import dev.tcgshop.network.DealOpenPayload;
 import dev.tcgshop.network.DealAnswerPayload;
@@ -75,19 +74,18 @@ import java.util.UUID;
  *  · PICKY     fussy: only buys below market and complains if it's expensive.
  *  · WHALE     wealthy collector: pays up to almost double for rare things.
  *  · THIEF     thief: steals a product and runs. With a guard, always caught; without a guard flees like a
- *              Scalper (you can chase it, hit it or challenge it to a Pokémon battle to recover the stolen item).
+ *              Scalper (you can chase it or hit it to recover the stolen item).
  *  · HAGGLER   haggler: offers to buy something above or below your price.
  *  · SELLER    seller: wants to sell you a card, a pack or a box, and tells you why.
  *  · TRADER    collector who wants to trade one of their cards for one from your displays.
  * Those who want a deal show a "!" above their head: right-click to see it.
  */
-public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBattles.Fighter {
+public class CustomerEntity extends PathfinderMob implements TcgNpc {
     public enum Type { REGULAR, PICKY, WHALE, THIEF, HAGGLER, SELLER, TRADER }
 
     /** 0.9.5: SIT_GO (goes to a free chair), SIT (sitting for a while) and LOOK (stops to look at furniture or a plush). */
     private enum State { ENTER, GO, BROWSE, CHECKOUT, WAIT_DEAL, LEAVE, FLEE, SIT_GO, SIT, LOOK }
 
-    private static final String[] THIEF_POOL = {"purrloin", "nickit", "sneasel", "murkrow", "zorua", "meowth", "sableye", "impidimp", "poochyena"};
 
     private static final EntityDataAccessor<String> TITLE = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.INT);
@@ -96,6 +94,8 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
     private static final EntityDataAccessor<Boolean> WANTS = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> WAIT = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.INT);
     /** 0.9 events: role shown above an event visitor's head (language key; empty = the one for its type). */
+    /** 1.5: a card duelist waiting for a match (its shirt is the duelist's, on the client too). */
+    private static final EntityDataAccessor<Boolean> DUELIST_LOOK = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<String> EV_ROLE = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.STRING);
     /** 1.0 beta 3: unique customer id (FixedCustomers, 0-9; -1 = an ordinary customer). Synced for the rainbow name. */
     private static final EntityDataAccessor<Integer> FIXED = SynchedEntityData.defineId(CustomerEntity.class, EntityDataSerializers.INT);
@@ -125,8 +125,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
     private BlockPos target;
     private int targetSlot = -1, timer, browsesLeft;
     private boolean detected, entered, reviewed, returning;
-    /** Has already had a Pokémon duel with the guard (only one per escape). */
-    public boolean duelled;
     private ItemStack loot = ItemStack.EMPTY;
     private ItemStack dealItem = ItemStack.EMPTY, dealWant = ItemStack.EMPTY;
     private int dealMode;
@@ -264,6 +262,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         builder.define(WANTS, false);
         builder.define(WAIT, -1);
         builder.define(EV_ROLE, "");
+        builder.define(DUELIST_LOOK, false);
         builder.define(FIXED, -1);
         builder.define(TIER, 0);
     }
@@ -588,15 +587,45 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
 
     // ------------------------------------------------------------------ behavior
 
+    /** 1.5 (card duelist): rolled once; ticks left to wait for a match at {@link #duelTable} (-1 = not a duelist). */
+    private boolean duelistRolled;
+    private boolean thiefSlowed; // 1.5: thieves move 30 % slower
+    private int duelistTicks = -1;
+    private BlockPos duelTable;
+
+    public int duelistTicks() { return duelistTicks; }
+
+    public BlockPos duelTable() { return duelTable; }
+
+    public void becomeDuelist(BlockPos table) {
+        duelTable = table;
+        duelistTicks = dev.tcgshop.duelist.DuelistMatches.WAIT_TICKS;
+        entityData.set(DUELIST_LOOK, true);
+    }
+
+    /** 1.5: shown as a card duelist (white and red), for the renderer. */
+    public boolean duelistLook() { return entityData.get(DUELIST_LOOK); }
+
+    public void duelistTicksDown() { if (duelistTicks > 0) duelistTicks--; }
+
     @Override
     public void tick() {
         super.tick();
         if (level().isClientSide) return;
+        if (!thiefSlowed && type() == Type.THIEF) {
+            thiefSlowed = true;
+            var spd = getAttribute(Attributes.MOVEMENT_SPEED);
+            if (spd != null) spd.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(dev.tcgshop.TcgShop.MOD_ID, "thief_slow"), -0.3,
+                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
+        if (!duelistRolled) { duelistRolled = true; dev.tcgshop.duelist.DuelistMatches.roll(this); } // 1.5: 3 % become card duelists
+        if (duelistTicks >= 0) { dev.tcgshop.duelist.DuelistMatches.tickWaiting(this); return; }
         if (getVehicle() instanceof ShopSeatEntity seat) { // 0.9.5: seated, facing the way the chair faces
             setYRot(seat.getYRot());
             setYBodyRot(seat.getYRot());
         }
-        if (tickCount % 5 != 0 || CobblemonBattles.isFighting(this) || dev.tcgshop.compat.NpcPokemonDuel.busy(this)) return;
+        if (tickCount % 5 != 0) return;
         ServerLevel world = (ServerLevel) level();
         ShopZones.Zone z = zoneId == null ? null : ShopZones.get(world).byId(zoneId);
         if (z == null) { discard(); return; }
@@ -1150,8 +1179,8 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         NpcLines.speak(this, buyLine("accept"));
         ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
         if (owner != null) {
-            owner.displayClientMessage(Component.translatable("tcgshop.cashup.haggle_closed", cashier.getDisplayName(), getDisplayName(), sold.getDisplayName(),
-                    Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN), false);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.cashup.haggle_closed", cashier.getDisplayName(), getDisplayName(), sold.getDisplayName(),
+                    Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN));
         }
         if (!dealNotified) closeDeal(owner, Component.translatable("tcgshop.cashup.haggle_closed_window", cashier.getDisplayName()), OUT_DEAL, price); // 1.2: every manager
         dealNotified = true;
@@ -1420,10 +1449,10 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         notifyOwner(world, z, Component.translatable(detected ? "tcgshop.thief.alarm" : "tcgshop.thief.stole", getDisplayName(), what)
                 .withStyle(ChatFormatting.RED));
         for (ServerPlayer owner : ShopZones.onlineManagers(world.getServer(), z)) { // 1.2: partners too
-            if (!guard) owner.displayClientMessage(Component.translatable(CobblemonBattles.available() ? "tcgshop.thief.chase_hint_battle" : "tcgshop.thief.chase_hint")
-                    .withStyle(ChatFormatting.YELLOW), false);
+            if (!guard) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.thief.chase_hint")
+                    .withStyle(ChatFormatting.YELLOW));
             else if (!detected && tier > 0) // a skilled thief the guard didn't notice
-                owner.displayClientMessage(Component.translatable("tcgshop.thief.unseen", z.guardName).withStyle(ChatFormatting.GOLD), false);
+                dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.thief.unseen", z.guardName).withStyle(ChatFormatting.GOLD));
         }
     }
 
@@ -1534,7 +1563,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
                 if (!foe.isAlive()) {
                     NpcLines.speak(this, Component.translatable("tcgshop.robbery.kill." + random.nextInt(ROBBERY_LINES)));
                     if (foe instanceof ServerPlayer p && owner != null && p == owner)
-                        owner.displayClientMessage(Component.translatable("tcgshop.robbery.owner_down", getDisplayName()).withStyle(ChatFormatting.DARK_RED), false);
+                        dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.robbery.owner_down", getDisplayName()).withStyle(ChatFormatting.DARK_RED));
                 }
             }
         } else if (getNavigation().isDone() || tickCount % 20 == 0) {
@@ -1623,7 +1652,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
             outcomeSent = true;
         } else if (owner != null && items > 0) {
             Component what = haul.isEmpty() ? loot.getDisplayName() : Component.translatable("tcgshop.thief.loot_more", loot.getDisplayName(), haul.size());
-            owner.displayClientMessage(Component.translatable("tcgshop.thief.escaped", getDisplayName(), what).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.thief.escaped", getDisplayName(), what).withStyle(ChatFormatting.RED));
         }
         loot = ItemStack.EMPTY;
         haul.clear();
@@ -1716,8 +1745,8 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         m.lastDay = world.getDayTime() / 24000;
         SecurityLedger.dirty(server);
         if (owner != null) {
-            owner.displayClientMessage(Component.translatable(known ? "tcgshop.fixed.arrived_back" : "tcgshop.fixed.arrived", FixedCustomers.rainbow(getName().getString()), m.visits)
-                    .withStyle(ChatFormatting.LIGHT_PURPLE), false);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable(known ? "tcgshop.fixed.arrived_back" : "tcgshop.fixed.arrived", FixedCustomers.rainbow(getName().getString()), m.visits)
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
             CardAdvancements.grant(owner, "meet_fixed");
             boolean all = true;
             for (int i = 0; i < FixedCustomers.COUNT && all; i++) all = SecurityLedger.met(server, i, z.owner);
@@ -1730,7 +1759,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
                 g.announce(Component.translatable("tcgshop.fixed.guard_spot." + random.nextInt(FixedCustomers.GUARD_SPOT_LINES), getDisplayName()));
                 NpcLines.speak(this, FixedCustomers.line(random, id, "spotted"));
                 emote(EMOTE_ANGRY);
-                if (owner != null) owner.displayClientMessage(Component.translatable("tcgshop.fixed.thief_spotted", z.guardName, getDisplayName()).withStyle(ChatFormatting.GREEN), false);
+                if (owner != null) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.fixed.thief_spotted", z.guardName, getDisplayName()).withStyle(ChatFormatting.GREEN));
                 leave(world, z, null);
             }
         }
@@ -1754,7 +1783,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         else NpcLines.sayNear(this, line);
         for (ServerPlayer owner : ShopZones.onlineManagers(world.getServer(), z)) // 1.2: partners too
             if (owner.level() == world && owner.distanceToSqr(this) < 64 * 64)
-                owner.displayClientMessage(Component.translatable("tcgshop.deal.waiting", getDisplayName()).withStyle(ChatFormatting.YELLOW), true);
+                dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.deal.waiting", getDisplayName()).withStyle(ChatFormatting.YELLOW));
     }
 
     private void leave(ServerLevel world, ShopZones.Zone z, String line) {
@@ -1834,13 +1863,15 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         ShopZones.get(world).setDirty();
         ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
         if (owner != null && owner.distanceToSqr(this) < 96 * 96)
-            owner.displayClientMessage(Component.translatable("tcgshop.review.left", getDisplayName(), "★".repeat(stars) + "☆".repeat(5 - stars),
-                    Component.translatable(new ShopZones.Review(getName().getString(), stars, reviewKey, day).textKey())).withStyle(stars >= 4 ? ChatFormatting.GREEN : stars <= 2 ? ChatFormatting.RED : ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.review.left", getDisplayName(), "★".repeat(stars) + "☆".repeat(5 - stars),
+                    Component.translatable(new ShopZones.Review(getName().getString(), stars, reviewKey, day).textKey())).withStyle(stars >= 4 ? ChatFormatting.GREEN : stars <= 2 ? ChatFormatting.RED : ChatFormatting.GRAY));
     }
 
     private void notifyOwner(ServerLevel world, ShopZones.Zone z, Component msg) {
+        // 1.4: shop notices go to the phone's message app (sender = 株式会社ポケモン, the system sender)
         for (ServerPlayer owner : ShopZones.onlineManagers(world.getServer(), z)) // 1.2: partners too
-            if (owner.level() == world && owner.distanceToSqr(this) < 96 * 96) owner.displayClientMessage(msg, true);
+            if (owner.level() == world && owner.distanceToSqr(this) < 96 * 96)
+                dev.tcgshop.phone.PhoneMessages.send(world.getServer(), owner.getUUID(), null, msg, false);
     }
 
     // ------------------------------------------------------------------ interaction, deals and battle
@@ -1849,17 +1880,15 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (!(player instanceof ServerPlayer sp) || level().isClientSide) return InteractionResult.sidedSuccess(level().isClientSide);
+        if (duelistTicks >= 0) { dev.tcgshop.duelist.DuelistMatches.open(sp, this); return InteractionResult.SUCCESS; } // 1.5: the match screen
         ShopZones.Zone z = ShopZones.get(sp.serverLevel()).byId(zoneId);
         if (visitor != null && z != null && dev.tcgshop.events.EventManager.onVisitorInteract(sp, z, this, visitor)) return InteractionResult.SUCCESS;
-        if (isArmedThief()) { // 1.0 beta 3: no talking (nor Pokémon battles) with an armed robber
+        if (isArmedThief()) { // 1.0 beta 3: no talking with an armed robber
             NpcLines.speak(this, Component.translatable("tcgshop.robbery.threat." + random.nextInt(ROBBERY_LINES)));
             return InteractionResult.SUCCESS;
         }
         if (type() == Type.THIEF && state == State.FLEE && !loot.isEmpty()) {
-            if (CobblemonBattles.available() && CobblemonBattles.challenge(sp, this)) {
-                NpcLines.sayNear(this, "thief_battle");
-                CardAdvancements.grant(sp, "battle_thief");
-            } else NpcLines.say(this, sp, "thief_talk");
+            NpcLines.say(this, sp, "thief_talk");
             return InteractionResult.SUCCESS;
         }
         if (state == State.CHECKOUT && z != null && z.canManage(sp.getUUID()) && serveByOwner(sp)) return InteractionResult.SUCCESS;
@@ -2352,7 +2381,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
                     return;
                 }
                 if (!CobbleDollarsBridge.tryCharge(owner, dealPrice)) {
-                    owner.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(dealPrice)).withStyle(ChatFormatting.RED), true);
+                    dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.shop.no_money", PriceService.format(dealPrice)).withStyle(ChatFormatting.RED));
                     updateDeal(owner, NpcLines.random(random, "neg_no_money"));
                     return;
                 }
@@ -2366,7 +2395,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
             case DealOpenPayload.TRADE -> { // you trade your displayed card for theirs
                 ShopDisplayBlockEntity be = targetDisplay(world);
                 if (be == null || !ItemStack.isSameItemSameComponents(be.getItem(targetSlot), dealWant)) {
-                    owner.displayClientMessage(Component.translatable("tcgshop.deal.gone").withStyle(ChatFormatting.GRAY), true);
+                    dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.deal.gone").withStyle(ChatFormatting.GRAY));
                     closeDeal(owner, Component.translatable("tcgshop.deal.gone"), OUT_UNKNOWN, 0);
                     leave(world, z, null);
                     return;
@@ -2380,7 +2409,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
             default -> { // you sell your product at the price it offers
                 ShopDisplayBlockEntity be = targetDisplay(world);
                 if (be == null || !ItemStack.isSameItemSameComponents(be.getItem(targetSlot), dealItem)) {
-                    owner.displayClientMessage(Component.translatable("tcgshop.deal.gone").withStyle(ChatFormatting.GRAY), true);
+                    dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.deal.gone").withStyle(ChatFormatting.GRAY));
                     closeDeal(owner, Component.translatable("tcgshop.deal.gone"), OUT_UNKNOWN, 0);
                     leave(world, z, null);
                     return;
@@ -2402,8 +2431,8 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
                 if (tip > 0) { // the tip is already inside dealPrice (paid into the till): only recorded and announced
                     dealTipped = true; // no second, voluntary tip at checkout for this purchase
                     dev.tcgshop.shop.TipLedger.record(world.getServer(), owner.getUUID(), tip, world.getDayTime() / 24000);
-                    owner.displayClientMessage(Component.translatable("tcgshop.tip.received", getDisplayName(),
-                            Component.literal(PriceService.format(tip)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.YELLOW), false);
+                    dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.tip.received", getDisplayName(),
+                            Component.literal(PriceService.format(tip)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.YELLOW));
                 }
             }
         }
@@ -2436,30 +2465,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         dev.tcgshop.advancement.CardAdvancements.noteObtained(owner, st); // 1.1: an NPC gift counts for the set reward
         if (CardInfo.isCard(st) && CollectionService.store(owner, List.of(st.copy()))) return;
         owner.getInventory().placeItemBackInInventory(st);
-    }
-
-    @Override
-    public String[] battlePool() { return THIEF_POOL; }
-
-    @Override
-    public void onBattleEnd(ServerPlayer player, boolean playerWon) {
-        if (!(level() instanceof ServerLevel world)) return;
-        if (playerWon) {
-            CardAdvancements.grant(player, "battle_win");
-            hurt(world.damageSources().playerAttack(player), 1000f);
-        } else {
-            ShopZones.Zone z = ShopZones.get(world).byId(zoneId);
-            if (z != null) { // 1.0 beta 3: same path as any escape (lines, extra items, reports)
-                ShopZones.get(world).setDirty();
-                if (!z.canManage(player.getUUID()) && !loot.isEmpty())
-                    player.displayClientMessage(Component.translatable("tcgshop.thief.escaped", getDisplayName(), loot.getDisplayName()).withStyle(ChatFormatting.RED), false);
-                escapeWithLoot(world, z);
-                return;
-            }
-            NpcLines.sayNear(this, "thief_escape");
-            player.displayClientMessage(Component.translatable("tcgshop.thief.escaped", getDisplayName(), loot.getDisplayName()).withStyle(ChatFormatting.RED), false);
-            discard();
-        }
     }
 
     /** Normal customers can't be hit (they complain); thieves can. */
@@ -2504,7 +2509,7 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
             z.detained++;
             ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
             if (owner != null) {
-                if (!armed) owner.displayClientMessage(Component.translatable("tcgshop.thief.recovered", getDisplayName()).withStyle(ChatFormatting.GREEN), false);
+                if (!armed) dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.thief.recovered", getDisplayName()).withStyle(ChatFormatting.GREEN));
                 CardAdvancements.grant(owner, "catch_thief");
                 if (z.detained >= 10) CardAdvancements.grant(owner, "catch_thief_10");
                 if (fixedId() == FixedCustomers.THIEF) CardAdvancements.grant(owner, "catch_vinnie");
@@ -2766,7 +2771,6 @@ public class CustomerEntity extends PathfinderMob implements TcgNpc, CobblemonBa
         fleePhaseTicks = 60;
         entered = true;
         detected = true;
-        duelled = true;
         slipsLeft = 0;
         setPersistenceRequired();
     }

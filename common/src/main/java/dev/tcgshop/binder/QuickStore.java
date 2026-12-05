@@ -67,11 +67,11 @@ public final class QuickStore {
         InteractionHand hand = handIndex == 1 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         ItemStack held = player.getItemInHand(hand);
         if (!CardInfo.isCard(held) || (expectedId != null && !expectedId.isEmpty() && !CardInfo.id(held).toString().equals(expectedId))) {
-            player.displayClientMessage(Component.translatable("tcgshop.quickstore.changed").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.quickstore.changed").withStyle(ChatFormatting.GRAY));
             return;
         }
         if (!CollectionService.hasCardStorage(player)) {
-            player.displayClientMessage(Component.translatable("tcgshop.quickstore.no_binder").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.quickstore.no_binder").withStyle(ChatFormatting.RED));
             return;
         }
         boolean general = CollectionService.ownedBinderId(player) != null; // Personal Binder filings print their own message
@@ -80,10 +80,10 @@ public final class QuickStore {
         player.setItemInHand(hand, ItemStack.EMPTY);
         if (!CollectionService.store(player, List.of(cards))) { // can't happen (checked above): never lose the cards
             player.setItemInHand(hand, cards);
-            player.displayClientMessage(Component.translatable("tcgshop.quickstore.no_binder").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.quickstore.no_binder").withStyle(ChatFormatting.RED));
             return;
         }
-        if (general) player.displayClientMessage(Component.translatable("tcgshop.quickstore.stored", n).withStyle(ChatFormatting.GREEN), true);
+        if (general) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.quickstore.stored", n).withStyle(ChatFormatting.GREEN));
         sound(player);
     }
 
@@ -117,7 +117,7 @@ public final class QuickStore {
             if (d == null) return false;
             CollectionService.storeInto(sp, d, List.of(cards));
             filed = n;
-            sp.displayClientMessage(Component.translatable("tcgshop.quickstore.dropped", n).withStyle(ChatFormatting.GREEN), true);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.quickstore.dropped", n).withStyle(ChatFormatting.GREEN));
         } else {
             BinderServer.storePersonalInto(sp, binder, List.of(cards), back::add); // prints its own "filed / full" message
             int left = 0;

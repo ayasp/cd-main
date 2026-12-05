@@ -1,6 +1,7 @@
 package dev.tcgshop.client.binder;
 
 import dev.masterball.api.card.CardInfo;
+import dev.tcgshop.client.screen.UnplayableMark;
 import dev.masterball.api.card.Rarity;
 import dev.tcgshop.client.screen.Draw;
 import dev.tcgshop.collection.BinderData;
@@ -64,12 +65,19 @@ public class GeneralBinderScreen extends Screen {
     private Rarity.Family selectedRarity;
     /** Empty slots of missing cards: off when the binder opens, so the first thing you see is the cards you own. */
     private boolean showMissing = false;
+    /** Binder filter: only cards the duel engine can play. */
+    private boolean onlyPlayable = false;
+    /** Show or hide the red "!" mark on unplayable cards. */
+    private boolean showUnplayableMark = true;
+    /** 1.5 (placement mode): set when opened from an empty display slot. A click puts one copy on that slot. */
+    private net.minecraft.core.BlockPos pickPos;
+    private int pickSlot;
     private String selectedCard;
     private EditBox search, minField, maxField;
     private double scroll, sideScroll;
     private List<Row> rows = new ArrayList<>();
     private int contentHeight;
-    private boolean dirty = true, titlesOpen;
+    private boolean dirty = true;
     private String lastClickedTab;
     private long lastClickTime;
     /** Cards that have been new while the binder is open: «New» keeps them even after they have been seen. */
@@ -113,6 +121,13 @@ public class GeneralBinderScreen extends Screen {
         super(Component.translatable("tcgshop.binder.general"));
     }
 
+    /** 1.5 (placement mode): the same binder screen, for putting a card on the empty display slot pos/slot. */
+    public GeneralBinderScreen(net.minecraft.core.BlockPos pos, int slot) {
+        this();
+        this.pickPos = pos;
+        this.pickSlot = slot;
+    }
+
     @Override
     protected void init() {
         pw = Math.min(width - 10, 700);
@@ -129,12 +144,13 @@ public class GeneralBinderScreen extends Screen {
         detX = px + pw - detW - 8;
         gridX = sideX + sideW + 8;
         priceY = py + 58;
-        gridY = py + 77;
+        crowded = rarityNatural() + toggleWidth() + 6 > gridW;
+        gridY = crowded ? py + 96 : py + 77;
         gridW = detX - 8 - gridX;
         gridH = py + ph - 8 - gridY;
         String prev = search == null ? "" : search.getValue();
         int sw = Math.min(160, pw / 4);
-        search = new EditBox(font, px + pw / 2 - sw / 2, py + 10, sw, 14, Component.translatable("tcgshop.binder.search"));
+        search = new EditBox(font, searchX(sw), py + 10, sw, 14, Component.translatable("tcgshop.binder.search"));
         search.setHint(Component.translatable("tcgshop.binder.search").withStyle(ChatFormatting.DARK_GRAY));
         search.setValue(prev);
         search.setResponder(s -> { dirty = true; scroll = 0; });
@@ -159,6 +175,35 @@ public class GeneralBinderScreen extends Screen {
 
     private int presetW() { return Math.max(56, gridW * 34 / 100); }
 
+    /** True when the rarity tabs and the toggles do not fit one row: the toggles then get a row of their own. */
+    private boolean crowded;
+
+    /** Search box x: centred if it fits clear of the header pills (right side), otherwise pushed left of them. */
+    private int searchX(int sw) {
+        int pillsLeft = px + pw - 10 - (font.width("9999999999/99999") + 70);
+        int x = Math.min(px + pw / 2 - sw / 2, pillsLeft - sw - 6);
+        return Math.max(px + sideW + 16, x);
+    }
+
+    private List<Component> rarityLabels() {
+        List<Component> labels = new ArrayList<>();
+        labels.add(Component.translatable("tcgshop.binder.all_rarities"));
+        for (Rarity.Family r : RARITY_TABS) labels.add(r.shortName());
+        return labels;
+    }
+
+    private int rarityNatural() {
+        int n = 0;
+        for (Component l : rarityLabels()) n += Ui.chipWidth(l) + 3;
+        return n;
+    }
+
+    private int toggleWidth() {
+        return Ui.chipWidth(Component.translatable(showMissing ? "tcgshop.binder.missing_on" : "tcgshop.binder.missing_off"))
+                + Ui.chipWidth(Component.translatable(onlyPlayable ? "tcgshop.binder.playable_on" : "tcgshop.binder.playable_off"))
+                + Ui.chipWidth(Component.translatable(showUnplayableMark ? "tcgshop.binder.marks_on" : "tcgshop.binder.marks_off")) + 9;
+    }
+
     @Override
     public boolean isPauseScreen() {
         return false;
@@ -176,6 +221,7 @@ public class GeneralBinderScreen extends Screen {
         if (mode == Mode.WISH && !ClientCollection.wishlist.contains(c.key())) return false;
         if (mode == Mode.NEW && !sessionNew.contains(c.key())) return false;
         if (mode == Mode.SET && !owned && !showMissing) return false;
+        if (onlyPlayable && UnplayableMark.applies(c.stack())) return false;
         if (pFiltered) {
             long p = price(c);
             if (p < pMin || p > pMax) return false;
@@ -298,13 +344,11 @@ public class GeneralBinderScreen extends Screen {
         renderSidebar(ctx, mouseX, mouseY, freshBySet);
         renderRarityTabs(ctx, mouseX, mouseY, freshByRarity);
         renderPriceRow(ctx, mouseX, mouseY);
-        Catalog.Card hovered = titlesOpen ? null : renderGrid(ctx, mouseX, mouseY, t);
-        if (titlesOpen) { renderGridFrameOnly(ctx); trackHover(null); }
+        Catalog.Card hovered = renderGrid(ctx, mouseX, mouseY, t);
         renderDetail(ctx, mouseX, mouseY, hovered, t);
         search.render(ctx, mouseX, mouseY, delta);
         minField.render(ctx, mouseX, mouseY, delta);
         maxField.render(ctx, mouseX, mouseY, delta);
-        if (titlesOpen) renderTitles(ctx, mouseX, mouseY);
         if (zoom.isOpen()) zoom.render(ctx, width, height, realX, realY);
     }
 
@@ -407,16 +451,9 @@ public class GeneralBinderScreen extends Screen {
         }
         int owned = headerOwned;
         long value = headerValue;
-        // title button
-        Component tb = Component.translatable("tcgshop.binder.title_button");
-        int tbw = Ui.chipWidth(tb) + 4, tbx = px + pw - tbw - 10;
-        Ui.button(ctx, tbx, py + 8, tbw, 16, tb, mouseX, mouseY, true, 0xFF8E44AD);
-        areas.add(new Area(tbx, py + 8, tbw, 16, () -> titlesOpen = !titlesOpen));
         // stat pills
-        String pct = String.format(Locale.ROOT, "%.1f%%", total == 0 ? 0 : owned * 100.0 / total);
-        int x = tbx - 6;
-        x = pill(ctx, x, py + 8, Component.literal("₽ " + PriceService.format(value)), 0xFF8A6A1C);
-        x = pill(ctx, x, py + 8, Component.literal(pct), 0xFF2F6FB0);
+        int x = px + pw - 10; // right edge of the header (the title button that used to sit here is gone)
+        x = pill(ctx, x, py + 8, Component.literal(PriceService.format(value)), 0xFF8A6A1C);
         pill(ctx, x, py + 8, Component.literal(owned + "/" + total), 0xFF2E7D3A);
     }
 
@@ -533,14 +570,16 @@ public class GeneralBinderScreen extends Screen {
 
     private void renderRarityTabs(GuiGraphics ctx, int mouseX, int mouseY, Map<Rarity.Family, Integer> freshByRarity) {
         int y = py + 38, h = 16;
-        List<Component> labels = new ArrayList<>();
-        labels.add(Component.translatable("tcgshop.binder.all_rarities"));
-        for (Rarity.Family r : RARITY_TABS) labels.add(r.shortName());
+        int ty = crowded ? py + 77 : y;                // toggles row (own row when crowded)
+        List<Component> labels = rarityLabels();
         Component missing = Component.translatable(showMissing ? "tcgshop.binder.missing_on" : "tcgshop.binder.missing_off");
-        int natural = 0;
-        for (Component l : labels) natural += Ui.chipWidth(l) + 3;
+        Component playOnly = Component.translatable(onlyPlayable ? "tcgshop.binder.playable_on" : "tcgshop.binder.playable_off");
+        Component marks = Component.translatable(showUnplayableMark ? "tcgshop.binder.marks_on" : "tcgshop.binder.marks_off");
+        int natural = rarityNatural();
         int missW = Ui.chipWidth(missing);
-        float k = Math.min(1f, (gridW - missW - 6f) / natural);
+        int playW = Ui.chipWidth(playOnly), marksW = Ui.chipWidth(marks);
+        int extra = crowded ? 0 : missW + playW + marksW + 9;
+        float k = Math.min(1f, (gridW - extra - 6f) / natural);
         int x = gridX;
         int totalFresh = 0;
         for (int v : freshByRarity.values()) totalFresh += v;
@@ -560,9 +599,16 @@ public class GeneralBinderScreen extends Screen {
         }
         if (mode == Mode.SET) {
             int tx = gridX + gridW - missW;
-            Ui.chip(ctx, tx, y, missW, h, missing, false, Ui.in(mouseX, mouseY, tx, y, missW, h), 0xFF7A7A90, 0);
-            areas.add(new Area(tx, y, missW, h, () -> { showMissing = !showMissing; dirty = true; }));
+            Ui.chip(ctx, tx, ty, missW, h, missing, false, Ui.in(mouseX, mouseY, tx, ty, missW, h), 0xFF7A7A90, 0);
+            areas.add(new Area(tx, ty, missW, h, () -> { showMissing = !showMissing; dirty = true; }));
         }
+        // playable-only filter and the mark toggle: right end of the tab row, or the start of their own row
+        int rx = crowded ? gridX : gridX + gridW - (missW + playW + marksW + 9) + 3;
+        Ui.chip(ctx, rx, ty, playW, h, playOnly, onlyPlayable, Ui.in(mouseX, mouseY, rx, ty, playW, h), 0xFF3A7BD5, 0);
+        areas.add(new Area(rx, ty, playW, h, () -> { onlyPlayable = !onlyPlayable; dirty = true; scroll = 0; }));
+        int mx0 = rx + playW + 3;
+        Ui.chip(ctx, mx0, ty, marksW, h, marks, !showUnplayableMark, Ui.in(mouseX, mouseY, mx0, ty, marksW, h), 0xFFD9342B, 0);
+        areas.add(new Area(mx0, ty, marksW, h, () -> { showUnplayableMark = !showUnplayableMark; dirty = true; }));
     }
 
     /** Price row (1.0): preset range, min / max fields (drawn by the widgets) and sort. */
@@ -713,6 +759,7 @@ public class GeneralBinderScreen extends Screen {
         for (Cell k : batch) drawUnder(ctx, k, t);
         ctx.flush();
         for (Cell k : batch) if (k.count > 0) Draw.cardFaceNoFlush(ctx, k.c.texture(), k.c.stack(), k.x, k.y, CELL_W, CELL_H, 1f);
+        if (showUnplayableMark) for (Cell k : batch) if (k.count > 0) UnplayableMark.draw(ctx, k.c.stack(), k.x, k.y, CELL_W);
         for (Cell k : batch) drawOver(ctx, k, false, t);
         batch.clear();
     }
@@ -721,6 +768,7 @@ public class GeneralBinderScreen extends Screen {
         Cell k = cell(c, x, y);
         drawUnder(ctx, k, t);
         if (k.count > 0) Draw.cardFace(ctx, c.texture(), c.stack(), x, y, CELL_W, CELL_H, 1f);
+        if (k.count > 0 && showUnplayableMark) UnplayableMark.draw(ctx, c.stack(), x, y, CELL_W);
         drawOver(ctx, k, hover, t);
     }
 
@@ -856,7 +904,7 @@ public class GeneralBinderScreen extends Screen {
                 Ui.text(ctx, Component.translatable("tcgshop.binder.not_owned"), cx, cy + ch / 2 - 6, cw, 12, 0xFFDDDDDD, true);
             }
             // click on the large card = view it zoomed in
-            boolean overCard = !titlesOpen && Ui.in(mouseX, mouseY, cx, cy, cw, ch);
+            boolean overCard = Ui.in(mouseX, mouseY, cx, cy, cw, ch);
             if (overCard) Ui.outline(ctx, cx - 1, cy - 1, cw + 2, ch + 2, 0xFFFFFFFF);
             final Catalog.Card zc = c;
             final boolean zOwned = count > 0;
@@ -871,6 +919,14 @@ public class GeneralBinderScreen extends Screen {
             y += 10;
             ctx.drawString(font, c.rarity().displayName(), x, y, c.rarity().color);
             y += 10;
+            if (UnplayableMark.applies(c.stack())) {
+                ctx.drawString(font, Component.translatable("tcgshop.unplayable.banner"), x, y, 0xFFFF5A4E);
+                y += 10;
+                for (var line : font.split(Component.translatable("tcgshop.unplayable.meaning"), w)) {
+                    ctx.drawString(font, line, x, y, Ui.MUTED);
+                    y += 10;
+                }
+            }
             if (special) for (Component line : SpecialCards.lines(c.stack())) {
                 ctx.drawString(font, line, x, y, 0xFFFFFFFF);
                 y += 10;
@@ -935,37 +991,17 @@ public class GeneralBinderScreen extends Screen {
         Draw.scaledCentered(ctx, info, x + w / 2f, y - 10, Math.min(1f, (w - 2f) / Math.max(1, font.width(info))), Ui.GOLD);
     }
 
-    private void renderTitles(GuiGraphics ctx, int mouseX, int mouseY) {
-        int w = Math.min(260, gridW - 20), h = Math.min(230, gridH - 10);
-        int x = gridX + (gridW - w) / 2, y = gridY + 5;
-        Ui.leather(ctx, x, y, w, h, 0xFF3A2650, 0xFF22162F);
-        Ui.text(ctx, Component.translatable("tcgshop.binder.titles").withStyle(ChatFormatting.BOLD), x, y + 4, w, 12, Ui.GOLD, true);
-        int ry = y + 22;
-        List<String> options = new ArrayList<>();
-        options.add("");
-        options.addAll(ClientCollection.titles);
-        if (ClientCollection.titles.isEmpty()) {
-            for (var line : font.split(Component.translatable("tcgshop.binder.no_titles"), w - 16)) {
-                ctx.drawString(font, line, x + 8, ry + 22, Ui.MUTED);
-                ry += 10;
-            }
-        }
-        for (String opt : options) {
-            if (ry > y + h - 18) break;
-            boolean sel = opt.equals(ClientCollection.title);
-            Component label = opt.isEmpty() ? Component.translatable("tcgshop.binder.no_title") : Component.literal(opt);
-            Ui.chip(ctx, x + 8, ry, w - 16, 15, label, sel, Ui.in(mouseX, mouseY, x + 8, ry, w - 16, 15), 0xFFB983FF, 0);
-            areas.add(new Area(x + 8, ry, w - 16, 15, () -> ClientCollection.action(BinderActionPayload.TITLE_SET, opt, 0)));
-            ry += 17;
-        }
-        Ui.button(ctx, x + w - 58, y + h - 20, 50, 15, Component.translatable("gui.done"), mouseX, mouseY, true, 0xFF3C8A4A);
-        areas.add(new Area(x + w - 58, y + h - 20, 50, 15, () -> titlesOpen = false));
-    }
-
     // ------------------------------------------------------------------ multi-select
 
     /** Click on a cell: Shift = select the range from the last clicked card; otherwise show it in the detail panel. */
     private void clickCell(String key) {
+        if (pickPos != null) { // 1.5: placement mode: one click puts one copy of this card on the slot, then closes
+            if (ClientCollection.count(key) > 0) {
+                dev.masterball.api.platform.ClientPlatform.INSTANCE.send(new dev.tcgshop.network.PlaceFromBinderPayload(pickPos, pickSlot, key));
+                onClose();
+            }
+            return;
+        }
         if (hasShiftDown() && anchorKey != null && !anchorKey.equals(key)) {
             selectRange(anchorKey, key);
             return;
@@ -1023,7 +1059,7 @@ public class GeneralBinderScreen extends Screen {
 
     /** Card cell under the mouse, or null. */
     private String cellAt(double mx, double my) {
-        if (titlesOpen || !Ui.in(mx, my, gridX, gridY, gridW, gridH)) return null;
+        if (!Ui.in(mx, my, gridX, gridY, gridW, gridH)) return null;
         int baseY = gridY + 5 - (int) scroll;
         for (Row row : rows) {
             if (row.cards == null) continue;
@@ -1202,7 +1238,6 @@ public class GeneralBinderScreen extends Screen {
         if (zoom.isOpen()) return zoom.keyPressed(keyCode, scanCode);
         EditBox f = focusedField();
         if (f != null && keyCode != GLFW.GLFW_KEY_ESCAPE) return f.keyPressed(keyCode, scanCode, modifiers) || true;
-        if (titlesOpen && keyCode == GLFW.GLFW_KEY_ESCAPE) { titlesOpen = false; return true; }
         if (keyCode == GLFW.GLFW_KEY_A && hasControlDown()) { selectAllVisible(); return true; }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && !selection.isEmpty()) { selection.clear(); return true; }
         if (dev.tcgshop.client.TcgShopClient.OPEN_BINDER.matches(keyCode, scanCode)) {

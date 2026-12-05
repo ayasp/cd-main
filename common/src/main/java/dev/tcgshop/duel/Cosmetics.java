@@ -177,7 +177,7 @@ public final class Cosmetics {
         }
         if (!got.isEmpty()) {
             lg.setDirty();
-            for (Component t : got) p.displayClientMessage(Component.literal("✦ ").withStyle(ChatFormatting.YELLOW).append(t), false);
+            for (Component t : got) dev.tcgshop.phone.PhoneMessages.notice(p, Component.literal("✦ ").withStyle(ChatFormatting.YELLOW).append(t));
             p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.7f, 1.3f);
         }
     }
@@ -195,8 +195,8 @@ public final class Cosmetics {
         Coin c = left.get(p.getRandom().nextInt(left.size()));
         e.unlocked.add("coin:" + c.id);
         lg.setDirty();
-        p.displayClientMessage(Component.literal("✦ ").withStyle(ChatFormatting.LIGHT_PURPLE)
-                .append(Component.translatable("tcgshop.cos.loot_coin", Component.translatable("tcgshop.coin." + c.id).withStyle(ChatFormatting.GOLD))), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.literal("✦ ").withStyle(ChatFormatting.LIGHT_PURPLE)
+                .append(Component.translatable("tcgshop.cos.loot_coin", Component.translatable("tcgshop.coin." + c.id).withStyle(ChatFormatting.GOLD))));
         p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.6f);
     }
 

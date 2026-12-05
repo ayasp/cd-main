@@ -63,7 +63,7 @@ public final class CardSales {
             rate = WHOLESALER_RATE;
         } else return;
         if (!CobbleDollarsBridge.isAvailable()) {
-            player.displayClientMessage(Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED));
             return;
         }
         if (p.mode() == MarketPayloads.SELL_EMERALDS) {
@@ -74,7 +74,7 @@ public final class CardSales {
         if (sale.count() == 0) return;
         long total = (sale.total()); // 1.3 (C6): VIP membership bonus
         CobbleDollarsBridge.add(player, total);
-        player.displayClientMessage(Component.translatable("tcgshop.sell.done", sale.count(), Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.done", sale.count(), Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)));
         if (sale.cores() > 0) dev.tcgshop.TcgShop.LOGGER.info("[shop] {} sold {} old shop core(s) ({} in the sale)", player.getGameProfile().getName(), sale.cores(), PriceService.format(total));
         player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.3f);
         ShopServer.syncZones(player);
@@ -147,7 +147,7 @@ public final class CardSales {
         if (slot < 0 || slot >= player.getInventory().getContainerSize()) return;
         ItemStack st = player.getInventory().getItem(slot);
         if (CoreResale.linkedZone(st) == null) { // plain (or already unlinked) core, or the slot changed
-            if (CoreResale.isCore(st)) player.displayClientMessage(Component.translatable("tcgshop.core_sell.free").withStyle(ChatFormatting.GREEN), false);
+            if (CoreResale.isCore(st)) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.core_sell.free").withStyle(ChatFormatting.GREEN));
             ShopServer.syncZones(player);
             return;
         }
@@ -155,7 +155,7 @@ public final class CardSales {
         java.util.UUID keyOf = CoreResale.dormantOwner(player.getServer(), st);
         if (keyOf == null) { // stale: free it now (the whole inventory, like the 2 s sweep)
             CoreResale.unlinkStale(player.getServer(), player);
-            player.displayClientMessage(Component.translatable("tcgshop.core_sell.unlinked").withStyle(ChatFormatting.GREEN), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.core_sell.unlinked").withStyle(ChatFormatting.GREEN));
         } else if (keyOf.equals(player.getUUID())) sayLockedKey(player, zone);
         else sayOthersKey(player, zone);
         ShopServer.syncZones(player);
@@ -169,11 +169,11 @@ public final class CardSales {
         ShopOpenClose.Found f = ShopOpenClose.find(player.getServer(), zone);
         if (f != null && f.zone().dormant && f.zone().canManage(player.getUUID())) {
             ShopZones.Zone z = f.zone();
-            player.displayClientMessage(Component.translatable("tcgshop.core_sell.partner_key", z.ownerName,
-                    Component.translatable("tcgshop.shop.tier." + z.tierInfo().key), z.size(), z.size()).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.core_sell.partner_key", z.ownerName,
+                    Component.translatable("tcgshop.shop.tier." + z.tierInfo().key), z.size(), z.size()).withStyle(ChatFormatting.RED));
             return;
         }
-        player.displayClientMessage(Component.translatable("tcgshop.sell.core_linked_other").withStyle(ChatFormatting.RED), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.core_linked_other").withStyle(ChatFormatting.RED));
     }
 
     /**
@@ -184,14 +184,14 @@ public final class CardSales {
     static void sayLockedKey(ServerPlayer player, @org.jetbrains.annotations.Nullable java.util.UUID zone) {
         ShopOpenClose.Found f = zone == null ? null : ShopOpenClose.find(player.getServer(), zone);
         if (f == null || !f.zone().dormant) {
-            player.displayClientMessage(Component.translatable("tcgshop.sell.core_linked").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.core_linked").withStyle(ChatFormatting.RED));
             return;
         }
         ShopZones.Zone z = f.zone();
-        player.displayClientMessage(Component.translatable("tcgshop.core_sell.locked", Component.translatable("tcgshop.shop.tier." + z.tierInfo().key),
-                z.size(), z.size(), PriceService.format(z.balance)).withStyle(ChatFormatting.RED), false);
-        player.displayClientMessage(Component.translatable("tcgshop.core_sell.locked_how").withStyle(ChatFormatting.GRAY).append(" ")
-                .append(ShopOpenClose.abandonButton(z)), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.core_sell.locked", Component.translatable("tcgshop.shop.tier." + z.tierInfo().key),
+                z.size(), z.size(), PriceService.format(z.balance)).withStyle(ChatFormatting.RED));
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.core_sell.locked_how").withStyle(ChatFormatting.GRAY).append(" ")
+                .append(ShopOpenClose.abandonButton(z)));
     }
 
     private static void sellEmeralds(ServerPlayer player) {
@@ -203,12 +203,12 @@ public final class CardSales {
             else if (st.is(Items.EMERALD_BLOCK)) { n += st.getCount() * 9; inv.setItem(i, ItemStack.EMPTY); }
         }
         if (n == 0) {
-            player.displayClientMessage(Component.translatable("tcgshop.sell.no_emeralds").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.no_emeralds").withStyle(ChatFormatting.GRAY));
             return;
         }
         long total = (long) Math.floor(n * VanillaPrices.price(new ItemStack(Items.EMERALD)));
         CobbleDollarsBridge.add(player, total);
-        player.displayClientMessage(Component.translatable("tcgshop.sell.emeralds", n, Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.emeralds", n, Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)));
         player.level().playSound(null, player.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.PLAYERS, 0.8f, 1.1f);
     }
 
@@ -224,7 +224,7 @@ public final class CardSales {
         player.addTag(STARTER_TAG);
         int n = Math.max(0, TcgShopConfig.INSTANCE.starterPackCount);
         for (int i = 0; i < n; i++) player.getInventory().placeItemBackInInventory(new ItemStack(sealed.get(player.getRandom().nextInt(sealed.size()))));
-        player.displayClientMessage(Component.translatable("tcgshop.starter.packs", n).withStyle(ChatFormatting.GOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.starter.packs", n).withStyle(ChatFormatting.GOLD));
         player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.4f);
     }
 }

@@ -175,7 +175,7 @@ public final class Charisma extends SavedData {
         int pct = (int) Math.round(bonusForLevel(after) * 100);
         ServerPlayer p = server.getPlayerList().getPlayer(player);
         if (p != null) {
-            p.displayClientMessage(Component.translatable("tcgshop.charisma.level_up", after, MAX_LEVEL, pct + "%").withStyle(ChatFormatting.LIGHT_PURPLE), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.charisma.level_up", after, MAX_LEVEL, pct + "%").withStyle(ChatFormatting.LIGHT_PURPLE));
             p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.7f);
         }
         if (after % 5 == 0 || after == MAX_LEVEL)

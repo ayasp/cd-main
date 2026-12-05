@@ -248,7 +248,7 @@ public final class FurnitureShop {
         own.addAll(BlackShelves.ITEMS); // 1.2: the Noir shelves
         own.addAll(LightingBlocks.ITEMS); // 1.4.0 (F7): the Lighting collection
         if (!CobbleFurniesCompat.available() && statues.isEmpty() && own.isEmpty()) {
-            player.displayClientMessage(Component.translatable("tcgshop.furn.unavailable").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.furn.unavailable").withStyle(ChatFormatting.GRAY));
             send(player, FurniturePayloads.Open.denied(source, balance(player), "tcgshop.furn.unavailable"));
             return;
         }
@@ -291,7 +291,7 @@ public final class FurnitureShop {
         int kind = kindOf(player, p.source());
         if (kind == KIND_NONE) {
             // a click must never do nothing silently: explain why (without clearing the catalog already shown)
-            player.displayClientMessage(Component.translatable(deniedReason(p.source())).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable(deniedReason(p.source())).withStyle(ChatFormatting.RED));
             return;
         }
         if (TraderGoods.MEGA_TRADE_ID.equals(p.item())) { // 1.0: any trader buys Mega Stones (not the phone: it isn't a trader)
@@ -307,7 +307,7 @@ public final class FurnitureShop {
         boolean statue = (false); // statues and the mansion key
         if (id == null || (!statue && !ownCatalog(id) && !CobbleFurniesCompat.tradeable(id))) return;
         if (!CobbleDollarsBridge.isAvailable()) {
-            player.displayClientMessage(Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED));
             return;
         }
         if (!p.sell()) {
@@ -315,7 +315,7 @@ public final class FurnitureShop {
             // open), reject it and send them the catalog with the new prices
             long unit = statue ? (0L) : buyPrice(id, kind);
             if (p.price() != unit) {
-                player.displayClientMessage(Component.translatable("tcgshop.furn.price_changed").withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.furn.price_changed").withStyle(ChatFormatting.RED));
                 open(player, p.source(), false);
                 return;
             }
@@ -340,7 +340,7 @@ public final class FurnitureShop {
         int qty = Math.max(1, Math.min(64, qtyIn));
         long total = buyPrice(id, kind) * qty;
         if (!CobbleDollarsBridge.tryCharge(player, total)) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(total)).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.no_money", PriceService.format(total)).withStyle(ChatFormatting.RED));
             if (npc instanceof FurnitureSellerEntity s) NpcLines.say(s, player, "furn_no_money");
             return;
         }
@@ -354,8 +354,8 @@ public final class FurnitureShop {
         ShopZones.get(player.serverLevel()).addCost(player.getUUID(), total);
         ; // 1.3 (C6): VIP membership cashback
         ItemStack shown = new ItemStack(item);
-        player.displayClientMessage(Component.translatable("tcgshop.furn.bought", qty, shown.getHoverName(),
-                Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.furn.bought", qty, shown.getHoverName(),
+                Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)));
         player.level().playSound(null, player.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.PLAYERS, 0.6f, 1.2f);
         if (npc instanceof FurnitureSellerEntity s) {
             NpcLines.say(s, player, "furn_buy");
@@ -381,15 +381,15 @@ public final class FurnitureShop {
             removed += n;
         }
         if (removed == 0) {
-            player.displayClientMessage(Component.translatable(unmarked ? "tcgshop.furn.not_from_shop" : "tcgshop.furn.none_to_sell")
-                    .withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable(unmarked ? "tcgshop.furn.not_from_shop" : "tcgshop.furn.none_to_sell")
+                    .withStyle(ChatFormatting.GRAY));
             return;
         }
         inv.setChanged();
         long total = sellPrice(id, kind) * removed;
         CobbleDollarsBridge.add(player, total);
-        player.displayClientMessage(Component.translatable("tcgshop.furn.sold", removed, new ItemStack(item).getHoverName(),
-                Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.furn.sold", removed, new ItemStack(item).getHoverName(),
+                Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)));
         player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.3f);
         if (npc instanceof FurnitureSellerEntity s) {
             NpcLines.say(s, player, "furn_sell");

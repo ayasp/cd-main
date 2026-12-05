@@ -126,10 +126,9 @@ public final class EventSelfTest {
             EventState.Perk pk = new EventState.Perk();
             pk.kind = "tip"; pk.factor = 0.1; pk.uses = 1; pk.until = 9999; pk.uid = 77;
             od.perks.add(pk);
-            st.registerActor(UUID.randomUUID(), 77);
             EventState sb = st.roundTrip(w.registryAccess());
             EventState.OwnerData ob = sb.owner(z.owner);
-            ok &= ob.rollHit && ob.fireTod == 4321 && ob.hist.size() == 1 && ob.money[0] == 99 && ob.perks.size() == 1 && sb.actorsOf(77).size() == 1
+            ok &= ob.rollHit && ob.fireTod == 4321 && ob.hist.size() == 1 && ob.money[0] == 99 && ob.perks.size() == 1
                     && "tpl".equals(ob.lastTemplate());
             log("NBT round trip (zone, old world, global state): {}", ok ? "OK" : "FAIL");
             if (!ok) fails++;

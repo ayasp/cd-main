@@ -59,7 +59,7 @@ public final class BinderStyles {
         background("snowy_peaks", "tcgshop:unique_1000");
         background("berry_grove", "tcgshop:value_10k");
         background("volcano", "tcgshop:god_pack");
-        background("aurora_tundra", "tcgshop:scalper_defeat");
+        background("aurora_tundra", "tcgshop:pull_special_illustration");
         background("ancient_ruins", "tcgshop:set_complete");
     }
 

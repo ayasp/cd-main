@@ -52,21 +52,28 @@ public final class Achievements extends SavedData {
         if (!a.done.computeIfAbsent(p.getUUID(), k -> new HashSet<>()).add(id)) return;
         a.setDirty();
         sendReward(server, p.getUUID(), "advancement.tcgshop." + id + ".title", "advancement.tcgshop." + id + ".desc",
-                EconomyConfig.INSTANCE.achievementReward, true);
+                EconomyConfig.INSTANCE.achievementReward, true, !quietAchievement(id));
     }
 
     /**
      * 機能: 報酬つきのメッセージを送る（件名 = subjectKey、内容 = bodyKey、開くと reward 円が付与される）。
      * 実績と、ショップのミッションの両方で使う。
      */
+    /** 1.5: the pack-opening achievements (pulls, god / semi-god / ruined packs) add their mail without the phone pop-up. */
+    static boolean quietAchievement(String id) { return id.startsWith("pull_") || id.endsWith("_pack"); }
+
     public static void sendReward(MinecraftServer server, UUID to, String subjectKey, String bodyKey, long reward, boolean gold) {
+        sendReward(server, to, subjectKey, bodyKey, reward, gold, true);
+    }
+
+    public static void sendReward(MinecraftServer server, UUID to, String subjectKey, String bodyKey, long reward, boolean gold, boolean notify) {
         if (server == null || to == null) return;
         CompoundTag extra = new CompoundTag();
         extra.putString("subject", subjectKey);
         extra.putLong("reward", Math.max(0, reward));
         extra.putBoolean("claimed", false);
         PhoneMessages.sendFull(server, to, PhoneMessages.SENDER_SYSTEM, "", null, "",
-                Component.translatable(bodyKey), gold, KIND, extra);
+                Component.translatable(bodyKey), gold, KIND, extra, notify);
     }
 
     /**

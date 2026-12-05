@@ -612,7 +612,7 @@ public final class StaffRaises {
     }
 
     private static void tell(MinecraftServer server, ShopZones.Zone z, Component c, boolean bad) {
-        for (ServerPlayer p : ShopZones.onlineManagers(server, z)) p.displayClientMessage(c.copy().withStyle(bad ? ChatFormatting.RED : ChatFormatting.YELLOW), false);
+        for (ServerPlayer p : ShopZones.onlineManagers(server, z)) dev.tcgshop.phone.PhoneMessages.notice(p, c.copy().withStyle(bad ? ChatFormatting.RED : ChatFormatting.YELLOW));
     }
 
     @Nullable

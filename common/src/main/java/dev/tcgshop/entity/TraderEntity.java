@@ -318,7 +318,7 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
             return;
         }
         if (tradesLeft(player) <= 0) {
-            player.displayClientMessage(Component.translatable("tcgshop.trader.no_more").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.no_more").withStyle(ChatFormatting.GRAY));
             return;
         }
         if (a.slot() < 0 || (a.slot() >= 36 && !dev.tcgshop.collection.BinderSlots.isBinder(a.slot()))) return;
@@ -328,7 +328,7 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
         if (a.action() == MarketPayloads.SELL_WISH) {
             if (a.slot() != wishSlot(player, view)) return;
             if (!CobbleDollarsBridge.isAvailable()) {
-                player.displayClientMessage(Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED));
                 return;
             }
             long price = Math.round(CardSales.unitValue(mine) * WISH_BONUS);
@@ -338,7 +338,7 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
             CobbleDollarsBridge.add(player, price);
             wishes.put(player.getUUID(), "");
             useTrade(player);
-            player.displayClientMessage(Component.translatable("tcgshop.trader.sold", name, Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.sold", name, Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)));
             playSound(SoundEvents.VILLAGER_CELEBRATE, 1f, 1.1f);
         } else if (a.action() == MarketPayloads.TRADE) {
             offer(player, List.of(a.index()), List.of(a.slot()), -1); // 1.0: one card is just an offer of one (same rules)
@@ -361,21 +361,21 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
     public void offer(ServerPlayer player, List<Integer> rawIndices, List<Integer> rawSlots, int talk) {
         if (distanceToSqr(player) > 10 * 10 || rawSlots == null || rawIndices == null || isRobbed()) return;
         if (tradesLeft(player) <= 0) {
-            player.displayClientMessage(Component.translatable("tcgshop.trader.no_more").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.no_more").withStyle(ChatFormatting.GRAY));
             return;
         }
         int tier = tier(player);
         List<Integer> his = new ArrayList<>(new java.util.LinkedHashSet<>(rawIndices));
         if (his.isEmpty()) return;
         if (his.size() > takeMax(tier)) {
-            player.displayClientMessage(Component.translatable("tcgshop.trader.too_many_his", takeMax(tier)).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.too_many_his", takeMax(tier)).withStyle(ChatFormatting.RED));
             return;
         }
         for (int index : his) if (index < 0 || index >= stock.size() || stock.get(index).isEmpty()) return;
         List<Integer> slots = new ArrayList<>(new java.util.LinkedHashSet<>(rawSlots)); // one unit per slot, no repeats
         if (slots.isEmpty()) return;
         if (slots.size() > giveMax(tier)) {
-            player.displayClientMessage(Component.translatable("tcgshop.trader.too_many", giveMax(tier)).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.too_many", giveMax(tier)).withStyle(ChatFormatting.RED));
             return;
         }
         long total = 0;
@@ -393,26 +393,26 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
             double ratio = hv <= 0 ? 1 : total / (double) hv;
             int cha = dev.tcgshop.shop.Charisma.level(player.getServer(), player.getUUID());
             if (talk < 0 || talk >= TALKS) {
-                player.displayClientMessage((slots.size() == 1 && his.size() == 1 ? Component.translatable("tcgshop.trader.too_low")
+                dev.tcgshop.phone.PhoneMessages.notice(player, (slots.size() == 1 && his.size() == 1 ? Component.translatable("tcgshop.trader.too_low")
                         : Component.translatable("tcgshop.trader.too_low_multi", PriceService.format(total), PriceService.format((long) Math.ceil(hv * MIN_RATIO))))
-                        .withStyle(ChatFormatting.RED), true);
+                        .withStyle(ChatFormatting.RED));
                 playSound(SoundEvents.VILLAGER_NO, 1f, 1f);
                 return;
             }
             if (talksLeft(player) <= 0) {
-                player.displayClientMessage(Component.translatable("tcgshop.trader.talk.none_left").withStyle(ChatFormatting.GRAY), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.talk.none_left").withStyle(ChatFormatting.GRAY));
                 return;
             }
             double chance = talkChance(talk, cha, ratio);
             if (chance <= 0) {
-                player.displayClientMessage(Component.translatable("tcgshop.trader.talk.too_far").withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.talk.too_far").withStyle(ChatFormatting.RED));
                 playSound(SoundEvents.VILLAGER_NO, 1f, 1f);
                 return;
             }
             talksUsed.merge(player.getUUID(), 1, Integer::sum);
             if (random.nextDouble() >= chance) {
                 NpcLines.speak(this, Component.translatable("tcgshop.trader.talk.fail." + TALK_KEYS[talk] + "." + random.nextInt(3)));
-                player.displayClientMessage(Component.translatable("tcgshop.trader.talk.failed", Math.round(chance * 100)).withStyle(ChatFormatting.RED), false);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.talk.failed", Math.round(chance * 100)).withStyle(ChatFormatting.RED));
                 playSound(SoundEvents.VILLAGER_NO, 1f, 0.9f);
                 open(player);
                 return;
@@ -448,11 +448,11 @@ public class TraderEntity extends PathfinderMob implements TcgNpc {
         useTrade(player);
         Component hisName = got.size() == 1 ? got.get(0).getHoverName() : Component.translatable("tcgshop.trader.n_cards", got.size());
         if (given.size() == 1 && got.size() == 1)
-            player.displayClientMessage(Component.translatable("tcgshop.trader.traded", given.get(0).getHoverName(), hisName).withStyle(ChatFormatting.GREEN), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.traded", given.get(0).getHoverName(), hisName).withStyle(ChatFormatting.GREEN));
         else
-            player.displayClientMessage(Component.translatable("tcgshop.trader.traded_multi", given.size(), hisName,
-                    Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN), false);
-        if (talked) player.displayClientMessage(Component.translatable("tcgshop.trader.talk.worked").withStyle(ChatFormatting.LIGHT_PURPLE), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.traded_multi", given.size(), hisName,
+                    Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN));
+        if (talked) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.trader.talk.worked").withStyle(ChatFormatting.LIGHT_PURPLE));
         playSound(SoundEvents.VILLAGER_TRADE, 1f, 1f);
         open(player);
     }

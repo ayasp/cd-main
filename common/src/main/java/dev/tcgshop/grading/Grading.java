@@ -375,7 +375,7 @@ public final class Grading {
     }
 
     public static Component tooltip(int g) {
-        return Component.literal("CobbleGrade " + format(g) + " · ").withStyle(ChatFormatting.BOLD).withColor(color(g) & 0xFFFFFF)
+        return Component.literal("グレード " + format(g) + " · ").withStyle(ChatFormatting.BOLD).withColor(color(g) & 0xFFFFFF)
                 .append(Component.translatable(labelKey(g)).withColor(color(g) & 0xFFFFFF));
     }
 }

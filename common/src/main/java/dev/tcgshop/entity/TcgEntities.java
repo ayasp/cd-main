@@ -41,12 +41,6 @@ public final class TcgEntities {
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "unique_collector"),
             EntityType.Builder.of(UniqueCollectorEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
                     .build("unique_collector"));
-    // 1.0 Wandering Duelist (world/duelist/WanderingDuelists)
-    public static final EntityType<WanderingDuelistEntity> WANDERING_DUELIST = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "wandering_duelist"),
-            EntityType.Builder.of(WanderingDuelistEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10)
-                    .build("wandering_duelist"));
-
     // 1.1 NPC update: the CREATive Engineer (only with Create)
     public static final EntityType<EngineerEntity> ENGINEER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(TcgShop.MOD_ID, "engineer"),
@@ -62,7 +56,6 @@ public final class TcgEntities {
         Platform.INSTANCE.entityAttributes(EMPLOYEE, EmployeeEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(FURNITURE_SELLER, FurnitureSellerEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(UNIQUE_COLLECTOR, UniqueCollectorEntity.createAttributes());
-        Platform.INSTANCE.entityAttributes(WANDERING_DUELIST, WanderingDuelistEntity.createAttributes());
         Platform.INSTANCE.entityAttributes(ENGINEER, EngineerEntity.createAttributes());
         ServerEvents.LEVEL_TICK_END.register(EngineerEntity::spawner); // 1.1: CREATive Engineer visits (Create installed only)
 
@@ -74,7 +67,7 @@ public final class TcgEntities {
     }
 
     /**
-     * Every half Minecraft day, 35% chance that a mysterious Wholesaler arrives near a random player; halfway
+     * Every half Minecraft day, 8.75% chance that a mysterious Wholesaler arrives near a random player; halfway
      * through, 40% chance that a wandering Collector arrives (trades cards and buys the one it likes).
      */
     private static void wholesalerSpawner(net.minecraft.server.level.ServerLevel world) {
@@ -83,7 +76,7 @@ public final class TcgEntities {
         boolean trader = phase == 0;
         if (phase != 6000 && !trader) return;
         var players = world.players();
-        if (players.isEmpty() || world.random.nextFloat() > (trader ? 0.40f : 0.35f)) return;
+        if (players.isEmpty() || world.random.nextFloat() > (trader ? 0.40f : 0.0875f)) return;
         var p = players.get(world.random.nextInt(players.size()));
         Class<? extends net.minecraft.world.entity.Entity> cls = trader ? TraderEntity.class : WholesalerEntity.class;
         if (!world.getEntitiesOfClass(cls, p.getBoundingBox().inflate(96), e -> true).isEmpty()) return;
@@ -99,8 +92,8 @@ public final class TcgEntities {
             if (w == null) return;
             w.moveTo(x + 0.5, y, z + 0.5, world.random.nextFloat() * 360f, 0f);
             world.addFreshEntity(w);
-            p.displayClientMessage(net.minecraft.network.chat.Component.translatable(trader ? "tcgshop.trader.arrived" : "tcgshop.wholesaler.arrived")
-                    .withStyle(net.minecraft.ChatFormatting.GOLD), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, net.minecraft.network.chat.Component.translatable(trader ? "tcgshop.trader.arrived" : "tcgshop.wholesaler.arrived")
+                    .withStyle(net.minecraft.ChatFormatting.GOLD));
             return;
         }
     }
@@ -159,8 +152,8 @@ public final class TcgEntities {
         world.addFreshEntity(tr);
         tr.visitShop(z);
         LAST_SHOP_VISIT.put(z.id, t);
-        owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.trader.arrived_shop")
-                .withStyle(net.minecraft.ChatFormatting.GOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(owner, net.minecraft.network.chat.Component.translatable("tcgshop.trader.arrived_shop")
+                .withStyle(net.minecraft.ChatFormatting.GOLD));
         TcgShop.LOGGER.info("[shop] a Wandering Collector visits {}'s shop at {}", z.ownerName, z.core.toShortString());
         return tr;
     }

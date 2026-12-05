@@ -115,8 +115,8 @@ public final class CoreUpgrade {
             sw.setBlock(z.core, block.defaultBlockState(), Block.UPDATE_ALL);
         sw.playSound(null, z.core, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.8f, 1.1f);
         if (by != null) {
-            by.displayClientMessage(Component.translatable("tcgshop.shop.upgraded", Component.translatable("tcgshop.shop.tier." + to.key), size, size)
-                    .withStyle(ChatFormatting.GREEN), false);
+            dev.tcgshop.phone.PhoneMessages.notice(by, Component.translatable("tcgshop.shop.upgraded", Component.translatable("tcgshop.shop.tier." + to.key), size, size)
+                    .withStyle(ChatFormatting.GREEN));
             if (to == ShopTier.NETHERITE) dev.tcgshop.advancement.CardAdvancements.grant(by, "shop_netherite");
         }
         ShopZones.notifyMultiShop(sw.getServer(), z.owner, to); // the owner's limits (a partner may do the upgrade)
@@ -159,41 +159,41 @@ public final class CoreUpgrade {
         ShopTier to = next(z);
         String why = refusal(f, sp.getUUID(), fromKey);
         if (STALE.equals(why)) { // already upgraded (or changed) since the button was drawn: nothing charged
-            sp.displayClientMessage(Component.translatable("tcgshop.core_upgrade.stale", Component.translatable("tcgshop.shop.tier." + z.tierInfo().key))
-                    .withStyle(ChatFormatting.YELLOW), false);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.core_upgrade.stale", Component.translatable("tcgshop.shop.tier." + z.tierInfo().key))
+                    .withStyle(ChatFormatting.YELLOW));
             ShopServer.syncZones(sp);
             return false;
         }
         if (NO_BLOCK.equals(why)) {
-            sp.displayClientMessage(Component.translatable("tcgshop.core_upgrade.no_block", z.core.getX(), z.core.getY(), z.core.getZ())
-                    .withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.core_upgrade.no_block", z.core.getX(), z.core.getY(), z.core.getZ())
+                    .withStyle(ChatFormatting.RED));
             return false;
         }
         if (why != null) {
-            sp.displayClientMessage(reasonText(why, z, to).copy().withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, reasonText(why, z, to).copy().withStyle(ChatFormatting.RED));
             return false;
         }
         long price = price(z);
         if (price != seenPrice) { // changed since the button was drawn: show the new one, charge nothing
-            sp.displayClientMessage(Component.translatable("tcgshop.core_upgrade.price_changed",
-                    Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.YELLOW), false);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.core_upgrade.price_changed",
+                    Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.YELLOW));
             ShopServer.syncZones(sp);
             return false;
         }
         if (price > 0) {
             if (!CobbleDollarsBridge.isAvailable()) {
-                sp.displayClientMessage(Component.translatable("tcgshop.shop.no_cobbledollars").withStyle(ChatFormatting.RED), false);
+                dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.shop.no_cobbledollars").withStyle(ChatFormatting.RED));
                 return false;
             }
             if (!CobbleDollarsBridge.tryCharge(sp, price)) {
-                sp.displayClientMessage(Component.translatable("tcgshop.core_upgrade.no_money", PriceService.format(price),
-                        PriceService.format(CobbleDollarsBridge.getBalance(sp))).withStyle(ChatFormatting.RED), false);
+                dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.core_upgrade.no_money", PriceService.format(price),
+                        PriceService.format(CobbleDollarsBridge.getBalance(sp))).withStyle(ChatFormatting.RED));
                 return false;
             }
         }
         apply(f.world(), f.zones(), z, to, sp);
-        if (price > 0) sp.displayClientMessage(Component.translatable("tcgshop.core_upgrade.paid",
-                Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GRAY), false);
+        if (price > 0) dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.core_upgrade.paid",
+                Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GRAY));
         dev.tcgshop.TcgShop.LOGGER.info("[shop] {} upgraded shop {} to {} directly ({})", sp.getGameProfile().getName(), z.id, to.key, PriceService.format(price));
         return true;
     }

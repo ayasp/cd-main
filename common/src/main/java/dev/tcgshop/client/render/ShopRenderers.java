@@ -777,7 +777,7 @@ public final class ShopRenderers {
 
         // ---------------------------------------------------------- 1.4.0 (O, A2-03): slab label cache
 
-        private static final Component BRAND = Component.literal("COBBLEGRADE").withStyle(ChatFormatting.BOLD);
+        private static final Component BRAND = Component.literal("グレード").withStyle(ChatFormatting.BOLD);
 
         /** What the label texts depend on: the item, grade, certificate and the two name components (by identity). */
         private static final class SlabKey {
@@ -1282,7 +1282,7 @@ public final class ShopRenderers {
             m.translate(0.5, 0.56, 0.585);
             m.mulPose(Axis.XP.rotationDegrees(-15));
             int pulse = since < 40 ? 0xFFFFD34D : 0xFF6BE07B;
-            text(m, vcp, Component.literal(since < 40 ? "₽ ₽ ₽" : "TCG"), 0.008f, pulse, 0, FULL);
+            text(m, vcp, Component.literal(since < 40 ? "円 円 円" : "TCG"), 0.008f, pulse, 0, FULL);
             m.popPose();
         }
 

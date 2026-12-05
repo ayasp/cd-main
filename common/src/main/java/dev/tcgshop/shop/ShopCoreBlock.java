@@ -53,37 +53,36 @@ public class ShopCoreBlock extends Block {
         }
         // 1.0: one shop per player until one of theirs is Amethyst or higher (players who already had several keep them)
         if (!mayOpenAnother(player)) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.one_per_player",
-                    Component.translatable("tcgshop.shop.tier." + ShopTier.MULTI_SHOP_TIER.key)).withStyle(ChatFormatting.RED), false);
-            if (!dormantHint(player)) player.displayClientMessage(upgradeHint("tcgshop.shop.one_per_player.hint").withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.one_per_player",
+                    Component.translatable("tcgshop.shop.tier." + ShopTier.MULTI_SHOP_TIER.key)).withStyle(ChatFormatting.RED));
+            if (!dormantHint(player)) dev.tcgshop.phone.PhoneMessages.notice(player, upgradeHint("tcgshop.shop.one_per_player.hint").withStyle(ChatFormatting.GRAY));
             refund(world, pos, player, stack);
             return;
         }
         // 1.0: and never more than maxShopsPerPlayer shops in total, even from Amethyst on (owners already above it keep theirs)
         if (!belowShopCap(player)) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.max_shops", dev.tcgshop.EconomyConfig.INSTANCE.maxShopsPerPlayer)
-                    .withStyle(ChatFormatting.RED), false);
-            if (!dormantHint(player)) player.displayClientMessage(upgradeHint("tcgshop.shop.max_shops.hint").withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.max_shops", dev.tcgshop.EconomyConfig.INSTANCE.maxShopsPerPlayer)
+                    .withStyle(ChatFormatting.RED));
+            if (!dormantHint(player)) dev.tcgshop.phone.PhoneMessages.notice(player, upgradeHint("tcgshop.shop.max_shops.hint").withStyle(ChatFormatting.GRAY));
             refund(world, pos, player, stack);
             return;
         }
         // 1.3 (C1): from Iron up the side is chosen (ShopSizes): the largest one that fits next to other shops, then the selector
         int size = tier.size;
         if (size < 0) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.overlap").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.overlap").withStyle(ChatFormatting.RED));
             refund(world, pos, player, stack);
             return;
         }
         ShopZones.Zone created = new ShopZones.Zone(UUID.randomUUID(), player.getUUID(), player.getName().getString(), pos, tier.rank());
         created.size = size;
         zones.add(created);
-        player.displayClientMessage(Component.translatable("tcgshop.shop.created", Component.translatable("tcgshop.shop.tier." + tier.key), size, size)
-                .withStyle(ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.created", Component.translatable("tcgshop.shop.tier." + tier.key), size, size)
+                .withStyle(ChatFormatting.GREEN));
         if (tier.maxDisplays > 0)
-            player.displayClientMessage(Component.translatable("tcgshop.shop.stall_hint", tier.maxDisplays, tier.maxCustomers).withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.stall_hint", tier.maxDisplays, tier.maxCustomers).withStyle(ChatFormatting.GRAY));
         dev.tcgshop.advancement.CardAdvancements.grant(player, "open_shop");
         if (tier == ShopTier.NETHERITE) dev.tcgshop.advancement.CardAdvancements.grant(player, "shop_netherite");
-        dev.tcgshop.onboarding.Onboarding.onShopCreated(player);
         ShopZones.notifyMultiShop(sw.getServer(), player.getUUID(), tier);
         ShopServer.syncZones(sw.getServer());
     }
@@ -102,8 +101,8 @@ public class ShopCoreBlock extends Block {
         java.util.List<ShopZones.Zone> dormant = ShopOpenClose.dormantOf(player.getServer(), player.getUUID());
         if (dormant.isEmpty()) return false;
         for (ShopZones.Zone d : dormant)
-            player.displayClientMessage(Component.translatable("tcgshop.core_sell.dormant_in_way", Component.translatable("tcgshop.shop.tier." + d.tierInfo().key),
-                    d.size(), d.size(), dev.tcgshop.pricing.PriceService.format(d.balance)).withStyle(ChatFormatting.GRAY).append(" ").append(ShopOpenClose.abandonButton(d)), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.core_sell.dormant_in_way", Component.translatable("tcgshop.shop.tier." + d.tierInfo().key),
+                    d.size(), d.size(), dev.tcgshop.pricing.PriceService.format(d.balance)).withStyle(ChatFormatting.GRAY).append(" ").append(ShopOpenClose.abandonButton(d)));
         return true;
     }
 
@@ -169,25 +168,25 @@ public class ShopCoreBlock extends Block {
         ShopZones.Zone z = zones.byCore(pos);
         if (z == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (!z.canManage(sp.getUUID())) { // 1.2: a partner may upgrade the shop in place too
-            sp.displayClientMessage(Component.translatable("tcgshop.shop.protected", z.ownerName).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.shop.protected", z.ownerName).withStyle(ChatFormatting.RED));
             return ItemInteractionResult.FAIL;
         }
         // 1.1: a core that is still the key of a dormant shop is never used up as an upgrade (it would strand that shop)
         if (CoreResale.lockedByDormantShop(sw.getServer(), stack)) {
-            sp.displayClientMessage(Component.translatable("tcgshop.shop.upgrade_linked").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.shop.upgrade_linked").withStyle(ChatFormatting.RED));
             return ItemInteractionResult.FAIL;
         }
         ShopTier from = z.tierInfo(), to = target.tier;
         String why = CoreUpgrade.check(zones, z, to); // 1.2: the same rules as the direct (paid) upgrade
         if (CoreUpgrade.NOT_HIGHER.equals(why)) { // any higher tier works (Paper → Wood → ... → Netherite, or skipping tiers)
-            sp.displayClientMessage(Component.translatable("tcgshop.shop.upgrade_not_higher", Component.translatable("tcgshop.shop.tier." + from.key))
-                    .withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.shop.upgrade_not_higher", Component.translatable("tcgshop.shop.tier." + from.key))
+                    .withStyle(ChatFormatting.RED));
             return ItemInteractionResult.FAIL;
         }
         if (why != null) {
             int newSize = CoreUpgrade.newSize(z, to);
-            sp.displayClientMessage((CoreUpgrade.OVERLAP.equals(why) ? Component.translatable("tcgshop.shop.upgrade_overlap", newSize, newSize)
-                    : CoreUpgrade.reasonText(why, z, to)).copy().withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, (CoreUpgrade.OVERLAP.equals(why) ? Component.translatable("tcgshop.shop.upgrade_overlap", newSize, newSize)
+                    : CoreUpgrade.reasonText(why, z, to)).copy().withStyle(ChatFormatting.RED));
             return ItemInteractionResult.FAIL;
         }
         if (!sp.isCreative()) {
@@ -276,14 +275,14 @@ public class ShopCoreBlock extends Block {
         }
         ShopServer.describe(sp, z);
         Component offer = CoreUpgrade.offerLine(ShopZones.get(sw), z); // 1.2 (D5): direct upgrade, clickable
-        if (offer != null) sp.displayClientMessage(offer, false);
-        sp.displayClientMessage(Component.translatable("tcgshop.status.chat_line", ShopLife.insideCount(sw, z), ShopMissions.effectiveCapacity(z),
-                ShopMissions.completedCount(z), ShopMissions.COUNT, (int) Math.round(ShopMissions.flow(z) * 100) + "%").withStyle(ChatFormatting.AQUA), false);
+        if (offer != null) dev.tcgshop.phone.PhoneMessages.notice(sp, offer);
+        dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.status.chat_line", ShopLife.insideCount(sw, z), ShopMissions.effectiveCapacity(z),
+                ShopMissions.completedCount(z), ShopMissions.COUNT, (int) Math.round(ShopMissions.flow(z) * 100) + "%").withStyle(ChatFormatting.AQUA));
         int next = ShopMissions.nextStep(z);
         if (next >= 0) {
             ShopMissions.Mission m = ShopMissions.Mission.values()[next];
-            sp.displayClientMessage(Component.translatable("tcgshop.status.chat_next", Component.translatable("tcgshop.mission." + m.key),
-                    Component.translatable("tcgshop.mission." + m.key + ".hint")).withStyle(ChatFormatting.YELLOW), false);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.status.chat_next", Component.translatable("tcgshop.mission." + m.key),
+                    Component.translatable("tcgshop.mission." + m.key + ".hint")).withStyle(ChatFormatting.YELLOW));
         }
     }
 }

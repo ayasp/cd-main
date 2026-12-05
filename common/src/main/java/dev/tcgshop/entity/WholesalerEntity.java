@@ -93,9 +93,9 @@ public class WholesalerEntity extends PathfinderMob implements TcgNpc {
             playSound(SoundEvents.WANDERING_TRADER_YES, 1f, 0.8f);
             ShopServer.openStore(sp, getId(), goods(), ShopServer.WHOLESALE_FACTOR);
             // tip (once per player): emeralds are exchanged here for CobbleDollars
-            if (tipped.add(sp.getUUID())) sp.displayClientMessage(net.minecraft.network.chat.Component.literal("[" + getName().getString() + "] ").withStyle(net.minecraft.ChatFormatting.GOLD)
+            if (tipped.add(sp.getUUID())) dev.tcgshop.phone.PhoneMessages.notice(sp, net.minecraft.network.chat.Component.literal("[" + getName().getString() + "] ").withStyle(net.minecraft.ChatFormatting.GOLD)
                     .append(net.minecraft.network.chat.Component.translatable("tcgshop.wholesaler.tip_emeralds",
-                            dev.tcgshop.pricing.PriceService.format(dev.tcgshop.shop.CardSales.emeraldPrice())).withStyle(net.minecraft.ChatFormatting.YELLOW)), false);
+                            dev.tcgshop.pricing.PriceService.format(dev.tcgshop.shop.CardSales.emeraldPrice())).withStyle(net.minecraft.ChatFormatting.YELLOW)));
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
@@ -147,8 +147,8 @@ public class WholesalerEntity extends PathfinderMob implements TcgNpc {
                 if (w == null) break;
                 w.moveTo(x + 0.5, y, z + 0.5, world.random.nextFloat() * 360f, 0f);
                 world.addFreshEntity(w);
-                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.wholesaler.arrived").withStyle(net.minecraft.ChatFormatting.GOLD), false);
-                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.onb.wholesaler_newcomer").withStyle(net.minecraft.ChatFormatting.GRAY), false);
+                dev.tcgshop.phone.PhoneMessages.notice(p, net.minecraft.network.chat.Component.translatable("tcgshop.wholesaler.arrived").withStyle(net.minecraft.ChatFormatting.GOLD));
+                dev.tcgshop.phone.PhoneMessages.notice(p, net.minecraft.network.chat.Component.translatable("tcgshop.onb.wholesaler_newcomer").withStyle(net.minecraft.ChatFormatting.GRAY));
                 break;
             }
         }

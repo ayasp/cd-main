@@ -72,6 +72,9 @@ public abstract class CasinoScreen extends Screen {
         return now() - waitSince < 2.0;
     }
 
+    /** The money of a round moved after its reveal: only the balance changes. */
+    public void balanceSettled(long b) { balance = b; }
+
     protected void answered(CompoundTag d) {
         waitSince = -10;
         if (d.contains("Balance")) balance = d.getLong("Balance");

@@ -20,6 +20,13 @@ import net.minecraft.sounds.SoundEvents;
  * uncovers it. Drag the mouse over the foil (a cell uncovers itself at 60%) or press "Reveal all".
  */
 public class ScratchScreen extends Screen {
+    /** Closing the card (it is scratched out): the server pays its prize now. */
+    @Override
+    public void onClose() {
+        dev.masterball.api.platform.ClientPlatform.INSTANCE.send(new dev.tcgshop.casino.CasinoPayloads.Act("scratch_done", net.minecraft.core.BlockPos.ZERO, new net.minecraft.nbt.CompoundTag()));
+        super.onClose();
+    }
+
     private static final int FX = 14, FY = 9;
     private final ScratchMath.Tier tier;
     private final int[] grid;

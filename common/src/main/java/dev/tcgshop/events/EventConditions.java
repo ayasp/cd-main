@@ -1,6 +1,5 @@
 package dev.tcgshop.events;
 
-import dev.masterball.api.platform.Platform;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -23,25 +22,12 @@ import net.minecraft.world.level.biome.Biome;
  * Conditions of an event (the JSON "conditions" object). All optional. The history ones (cooldownDays,
  * maxPerWeek) and exclusiveGroup are checked by EventManager against the owner's state.
  *
- * nearbyPokemon uses a pluggable predicate ({@link #setNearbyPokemon}) registered by the actor module
- * (it can read the species via reflection). Without the module: with no species, any nearby "cobblemon:" entity counts; with
- * species, the condition fails (better not to fire an event for a Pokémon that cannot be checked).
  */
 public record EventConditions(List<String> biomes, List<String> notBiomes, Set<String> weather, int[] time,
                               int repMin, int repMax, int minTier, int maxTier, Set<String> requires, int minDisplays, int minSales,
                               int minRegulars, double minStars, int minDecor, Set<String> flags, Set<String> notFlags,
-                              double minTemp, double maxTemp, NearbyPokemon nearbyPokemon, String exclusiveGroup,
+                              double minTemp, double maxTemp, String exclusiveGroup,
                               int cooldownDays, int maxPerWeek) {
-
-    public record NearbyPokemon(List<String> species, int radius, int min) {}
-
-    /** Nearby-Pokémon predicate (registered by ActorModule). Empty species = any. */
-    @FunctionalInterface
-    public interface NearbyPokemonPredicate {
-        boolean test(ServerLevel world, ShopZones.Zone zone, List<String> species, int radius, int min);
-    }
-
-    private static NearbyPokemonPredicate nearby = EventConditions::defaultNearby;
 
     /**
      * Time of day (0-24000) used to evaluate "time" instead of the world's; -1 = the real one. Only used by the
@@ -49,23 +35,11 @@ public record EventConditions(List<String> biomes, List<String> notBiomes, Set<S
      */
     static int timeOverride = -1;
 
-    public static void setNearbyPokemon(NearbyPokemonPredicate p) { nearby = p == null ? EventConditions::defaultNearby : p; }
-
     /** Default minimum tier of an event: Wood, so the Paper stall gets no random events unless an event sets "minTier": "paper". */
     public static final String DEFAULT_MIN_TIER = "wood";
 
     /** No conditions at all (variants without their own "conditions": they only narrow the event's, so no tier floor). */
     public static final EventConditions ALWAYS = parseVariant(new JsonObject());
-
-    private static boolean defaultNearby(ServerLevel world, ShopZones.Zone z, List<String> species, int radius, int min) {
-        if (!species.isEmpty()) return false;
-        int n = 0;
-        for (net.minecraft.world.entity.Entity e : world.getEntities(null, z.box().inflate(radius))) {
-            if (e.getTags().contains(EventManager.EVENT_TAG)) continue;
-            if (net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("cobblemon") && ++n >= min) return true;
-        }
-        return false;
-    }
 
     // ------------------------------------------------------------------ parsing
 
@@ -90,17 +64,12 @@ public record EventConditions(List<String> biomes, List<String> notBiomes, Set<S
         }
         int repMin = 0, repMax = 100;
         if (o.has("rep")) { long[] r = EventDef.range(o.get("rep"), 0); repMin = (int) r[0]; repMax = (int) Math.max(r[0], r[1]); }
-        NearbyPokemon np = null;
-        if (o.has("nearbyPokemon")) {
-            JsonObject n = o.getAsJsonObject("nearbyPokemon");
-            np = new NearbyPokemon(strings(n, "species"), Math.max(1, Math.min(64, EventDef.integer(n, "radius", 24))), Math.max(1, EventDef.integer(n, "min", 1)));
-        }
         double minTemp = EventDef.dbl(o, "minTemp", -10), maxTemp = EventDef.dbl(o, "maxTemp", 10);
         return new EventConditions(strings(o, "biomes"), strings(o, "notBiomes"), lower(strings(o, "weather")), time, repMin, repMax,
                 tier(EventDef.str(o, "minTier", defaultMinTier)), tier(EventDef.str(o, "maxTier", "netherite")), lower(strings(o, "requires")),
                 EventDef.integer(o, "minDisplays", 0), EventDef.integer(o, "minSales", 0), EventDef.integer(o, "minRegulars", 0),
                 EventDef.dbl(o, "minStars", 0), EventDef.integer(o, "minDecor", 0), lower(strings(o, "flags")), lower(strings(o, "notFlags")),
-                minTemp, maxTemp, np, EventDef.str(o, "exclusiveGroup", ""), EventDef.integer(o, "cooldownDays", -1), EventDef.integer(o, "maxPerWeek", 0));
+                minTemp, maxTemp, EventDef.str(o, "exclusiveGroup", ""), EventDef.integer(o, "cooldownDays", -1), EventDef.integer(o, "maxPerWeek", 0));
     }
 
     private static int tier(String key) {
@@ -127,7 +96,7 @@ public record EventConditions(List<String> biomes, List<String> notBiomes, Set<S
 
     /**
      * Are they met in this shop right now? why (optional) receives the reason for the first failure (for /tcgshop event and eventtest).
-     * extraRequires: implicit requirements of the effects (e.g. "cobblemon" for actors).
+     * extraRequires: implicit requirements of the effects.
      */
     public boolean test(ServerLevel world, ShopZones.Zone z, Set<String> extraRequires, StringBuilder why) {
         Holder<Biome> biome = world.getBiome(z.core);
@@ -158,8 +127,6 @@ public record EventConditions(List<String> biomes, List<String> notBiomes, Set<S
         Set<String> req = new HashSet<>(requires);
         if (extraRequires != null) req.addAll(extraRequires);
         for (String r : req) if (!has(world, z, r)) return fail(why, "requires " + r);
-        if (nearbyPokemon != null && !nearby.test(world, z, nearbyPokemon.species(), nearbyPokemon.radius(), nearbyPokemon.min()))
-            return fail(why, "nearbyPokemon");
         return true;
     }
 
@@ -174,8 +141,6 @@ public record EventConditions(List<String> biomes, List<String> notBiomes, Set<S
             case "register" -> z.events.hasRegister;
             case "door" -> !z.events.doors.isEmpty();
             case "playtable" -> z.playTables > 0;
-            case "actors" -> dev.tcgshop.events.actor.ActorModule.available();
-            case "cobblemon" -> Platform.INSTANCE.isModLoaded("cobblemon");
             case "grading_order" -> dev.tcgshop.grading.GradingService.hasPending(world.getServer(), z.owner);
             case "no_cashier" -> !z.cashier && !z.cashier2;
             default -> true;

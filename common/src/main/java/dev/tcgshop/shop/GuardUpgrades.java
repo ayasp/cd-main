@@ -169,25 +169,25 @@ public final class GuardUpgrades {
         // "guard_up_menu" from the phone: just shows the upgrade menu in chat
         if ("menu".equalsIgnoreCase(statKey == null ? "" : statKey.trim())) {
             if (z.guard) showMenu(player, z);
-            else player.displayClientMessage(Component.translatable("tcgshop.guardup.no_guard").withStyle(ChatFormatting.RED), false);
+            else dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.guardup.no_guard").withStyle(ChatFormatting.RED));
             return;
         }
         Stat s = parse(statKey);
         if (s == null) return;
         if (!z.guard) {
-            player.displayClientMessage(Component.translatable("tcgshop.guardup.no_guard").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.guardup.no_guard").withStyle(ChatFormatting.RED));
             return;
         }
         int[] lv = levels(world.getServer(), z.id);
         int cur = lv[s.ordinal()];
         if (cur >= MAX_LEVEL) {
-            player.displayClientMessage(Component.translatable("tcgshop.guardup.maxed", statName(s)).withStyle(ChatFormatting.YELLOW), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.guardup.maxed", statName(s)).withStyle(ChatFormatting.YELLOW));
             return;
         }
         // like hiring, no upgrades while a Wholesaler loan is active
         long price = cost(s, cur + 1);
         if (!CobbleDollarsBridge.tryCharge(player, price)) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(price)).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.no_money", PriceService.format(price)).withStyle(ChatFormatting.RED));
             return;
         }
         zones.addCost(player.getUUID(), price);
@@ -199,8 +199,8 @@ public final class GuardUpgrades {
             e.upgradedLine(s);
         }
         world.playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 0.8f, 1.1f);
-        player.displayClientMessage(Component.translatable("tcgshop.guardup.bought", statName(s), cur + 1, MAX_LEVEL, z.guardName,
-                Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.guardup.bought", statName(s), cur + 1, MAX_LEVEL, z.guardName,
+                Component.literal(PriceService.format(price)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN));
         if (total(lv) >= MAX_LEVEL * 4) CardAdvancements.grant(player, "guard_maxed");
         else CardAdvancements.grant(player, "guard_upgrade");
         ShopServer.syncZones(world.getServer());
@@ -213,7 +213,7 @@ public final class GuardUpgrades {
     /** Clickable chat menu with the guard's gear and the next level's price (the owner sneak + right-clicks the guard). */
     public static void showMenu(ServerPlayer player, ShopZones.Zone z) {
         int[] lv = levels(player.getServer(), z.id);
-        player.displayClientMessage(Component.translatable("tcgshop.guardup.menu_title", z.guardName).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.guardup.menu_title", z.guardName).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         for (Stat s : Stat.values()) {
             int l = lv[s.ordinal()];
             MutableComponent line = Component.literal(" ").append(statName(s).copy().withStyle(ChatFormatting.WHITE)).append(" ")
@@ -231,11 +231,11 @@ public final class GuardUpgrades {
                                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                                         Component.translatable("tcgshop.guardup.effect." + s.name().toLowerCase(Locale.ROOT) + "." + (l + 1))))));
             } else line.append(Component.literal("  ")).append(Component.translatable("tcgshop.guardup.max").withStyle(ChatFormatting.AQUA));
-            player.displayClientMessage(line, false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, line);
         }
         SecurityLedger.ZoneSec sec = SecurityLedger.zone(player.getServer(), z.id);
-        player.displayClientMessage(Component.translatable("tcgshop.guardup.record", z.detained, sec.robberiesFoiled + sec.heistsFoiled,
-                sec.robberiesLost + sec.heistsLost).withStyle(ChatFormatting.DARK_GRAY), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.guardup.record", z.detained, sec.robberiesFoiled + sec.heistsFoiled,
+                sec.robberiesLost + sec.heistsLost).withStyle(ChatFormatting.DARK_GRAY));
     }
 
     // ------------------------------------------------------------------ applying to the entity

@@ -102,7 +102,7 @@ public class EngineerEntity extends PathfinderMob implements TcgNpc {
     public void open(ServerPlayer p) {
         List<EngineerGoods.Offer> cat = EngineerGoods.catalog();
         if (cat.isEmpty()) {
-            p.displayClientMessage(Component.translatable("tcgshop.engineer.no_create").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.engineer.no_create").withStyle(ChatFormatting.GRAY));
             return;
         }
         shown.put(p.getUUID(), catalogStamp(cat));
@@ -127,7 +127,7 @@ public class EngineerEntity extends PathfinderMob implements TcgNpc {
         List<EngineerGoods.Offer> cat = EngineerGoods.catalog();
         Integer seen = shown.get(p.getUUID());
         if (seen == null || seen != catalogStamp(cat)) { // /tcgshop reload changed goods or prices since the window opened
-            p.displayClientMessage(Component.translatable("tcgshop.engineer.catalog_changed").withStyle(ChatFormatting.YELLOW), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.engineer.catalog_changed").withStyle(ChatFormatting.YELLOW));
             if (!cat.isEmpty()) open(p); // fresh prices
             return;
         }
@@ -137,18 +137,18 @@ public class EngineerEntity extends PathfinderMob implements TcgNpc {
         long total;
         try { total = Math.multiplyExact(o.price(), qty); } catch (ArithmeticException e) { return; }
         if (!CobbleDollarsBridge.isAvailable()) {
-            p.displayClientMessage(Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED));
             return;
         }
         if (!CobbleDollarsBridge.tryCharge(p, total)) {
-            p.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(total)).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.shop.no_money", PriceService.format(total)).withStyle(ChatFormatting.RED));
             dev.tcgshop.phone.PhoneStore.sendResult(p, dev.tcgshop.phone.PhoneStore.NO_MONEY, getId(), o.stack(), qty, total, 0);
             return;
         }
         for (int i = 0; i < qty; i++) p.getInventory().placeItemBackInInventory(o.stack().copy());
         ShopZones.get(p.serverLevel()).addCost(p.getUUID(), total);
-        p.displayClientMessage(Component.translatable("tcgshop.engineer.bought", qty, o.stack().getCount(), o.stack().getHoverName(),
-                Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.engineer.bought", qty, o.stack().getCount(), o.stack().getHoverName(),
+                Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)));
         p.level().playSound(null, p.blockPosition(), SoundEvents.VILLAGER_WORK_TOOLSMITH, SoundSource.NEUTRAL, 0.8f, 1.1f);
         dev.tcgshop.phone.PhoneStore.sendResult(p, dev.tcgshop.phone.PhoneStore.BOUGHT, getId(), o.stack(), qty, total, 0);
         if (random.nextInt(3) == 0) NpcLines.speak(this, Component.translatable("tcgshop.engineer.line.sold." + random.nextInt(LINES_SOLD)));
@@ -237,7 +237,7 @@ public class EngineerEntity extends PathfinderMob implements TcgNpc {
         e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, world.random.nextFloat() * 360f, 0f);
         world.addFreshEntity(e);
         world.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 12, 0.4, 0.4, 0.4, 0.02);
-        p.displayClientMessage(Component.translatable("tcgshop.engineer.arrived").withStyle(ChatFormatting.GOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.engineer.arrived").withStyle(ChatFormatting.GOLD));
         return null;
     }
 

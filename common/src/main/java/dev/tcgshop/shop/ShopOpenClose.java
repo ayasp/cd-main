@@ -53,13 +53,13 @@ public final class ShopOpenClose {
         Found f = find(player.getServer(), zoneId);
         if (f == null || !f.zone.canManage(player.getUUID())) return; // 1.2: owner or partner
         if (f.zone.dormant) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.dormant_cant_open").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.dormant_cant_open").withStyle(ChatFormatting.RED));
             return;
         }
         boolean close = !f.zone.closed;
         setClosed(f.world, f.zone, close);
-        player.displayClientMessage(Component.translatable(close ? "tcgshop.shop.now_closed" : "tcgshop.shop.now_open")
-                .withStyle(close ? ChatFormatting.GOLD : ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable(close ? "tcgshop.shop.now_closed" : "tcgshop.shop.now_open")
+                .withStyle(close ? ChatFormatting.GOLD : ChatFormatting.GREEN));
         player.level().playSound(null, player.blockPosition(), close ? SoundEvents.IRON_DOOR_CLOSE : SoundEvents.IRON_DOOR_OPEN,
                 SoundSource.BLOCKS, 0.7f, 1.1f);
     }
@@ -102,8 +102,8 @@ public final class ShopOpenClose {
         TcgShop.LOGGER.info("[shop] {}'s shop {} is dormant (core removed at {})", z.ownerName, z.id, z.core.toShortString());
         ServerPlayer owner = w.getServer().getPlayerList().getPlayer(z.owner);
         if (owner != null) {
-            owner.displayClientMessage(Component.translatable("tcgshop.shop.dormant_now").withStyle(ChatFormatting.GOLD), false);
-            owner.displayClientMessage(Component.translatable("tcgshop.shop.dormant_now.hint").withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.shop.dormant_now").withStyle(ChatFormatting.GOLD));
+            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.shop.dormant_now.hint").withStyle(ChatFormatting.GRAY));
         }
         ShopServer.syncZones(w.getServer());
     }
@@ -187,17 +187,17 @@ public final class ShopOpenClose {
         if (f == null || !f.zone.dormant) return Restore.NOT_LINKED;
         ShopZones.Zone z = f.zone;
         if (!z.owner.equals(player.getUUID())) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.restore_not_owner", z.ownerName).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.restore_not_owner", z.ownerName).withStyle(ChatFormatting.RED));
             return Restore.REFUSED;
         }
         if (!ShopCoreBlock.belowShopCap(player, z.id)) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.max_shops", dev.tcgshop.EconomyConfig.INSTANCE.maxShopsPerPlayer)
-                    .withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.max_shops", dev.tcgshop.EconomyConfig.INSTANCE.maxShopsPerPlayer)
+                    .withStyle(ChatFormatting.RED));
             return Restore.REFUSED;
         }
         ShopZones here = ShopZones.get(sw);
         if (here.overlaps(ShopZones.boxFor(pos, z.size(), z.up()))) { // the zone itself is dormant, so never in the way
-            player.displayClientMessage(Component.translatable("tcgshop.shop.overlap").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.overlap").withStyle(ChatFormatting.RED));
             return Restore.REFUSED;
         }
         boolean moved = f.world != sw || !z.core.equals(pos);
@@ -222,9 +222,9 @@ public final class ShopOpenClose {
         if (want != null && want != placed) sw.setBlock(pos, want.defaultBlockState(), Block.UPDATE_ALL);
         // the guard was discarded while the shop was dormant: he is back on duty (wages are paid for him)
         if (z.guard) dev.tcgshop.entity.EmployeeEntity.spawnMissingGuards(sw, z); // 1.1: every hired guard
-        player.displayClientMessage(Component.translatable("tcgshop.shop.restored", Component.translatable("tcgshop.shop.tier." + z.tierInfo().key), z.size(), z.size())
-                .withStyle(ChatFormatting.GREEN), false);
-        player.displayClientMessage(Component.translatable("tcgshop.shop.restored.hint").withStyle(ChatFormatting.GRAY), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.restored", Component.translatable("tcgshop.shop.tier." + z.tierInfo().key), z.size(), z.size())
+                .withStyle(ChatFormatting.GREEN));
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.restored.hint").withStyle(ChatFormatting.GRAY));
         sw.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.8f, 1.2f);
         TcgShop.LOGGER.info("[shop] {}'s shop {} restored at {}", z.ownerName, z.id, pos.toShortString());
         ShopServer.syncZones(sw.getServer());
@@ -250,14 +250,14 @@ public final class ShopOpenClose {
         if (f == null) return;
         if (!f.zone.owner.equals(player.getUUID())) { ownerOnly(player, f.zone); return; }
         if (!f.zone.dormant) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.abandon_not_dormant").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.abandon_not_dormant").withStyle(ChatFormatting.RED));
             return;
         }
-        player.displayClientMessage(Component.translatable("tcgshop.core_sell.abandon_ask", Component.translatable("tcgshop.shop.tier." + f.zone.tierInfo().key),
-                PriceService.format(f.zone.balance)).withStyle(ChatFormatting.GOLD), false);
-        player.displayClientMessage(Component.translatable("tcgshop.core_sell.confirm").withStyle(st -> st.withColor(ChatFormatting.RED).withBold(true)
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.core_sell.abandon_ask", Component.translatable("tcgshop.shop.tier." + f.zone.tierInfo().key),
+                PriceService.format(f.zone.balance)).withStyle(ChatFormatting.GOLD));
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.core_sell.confirm").withStyle(st -> st.withColor(ChatFormatting.RED).withBold(true)
                 .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,
-                        "/tcgshop shopcore abandon " + zoneId + " confirm"))), false);
+                        "/tcgshop shopcore abandon " + zoneId + " confirm"))));
     }
 
     /**
@@ -265,7 +265,7 @@ public final class ShopOpenClose {
      * Partners manage a shop like the owner, but deleting it for good stays the owner's call.
      */
     private static void ownerOnly(ServerPlayer player, ShopZones.Zone z) {
-        player.displayClientMessage(Component.translatable("tcgshop.partner.abandon_owner_only", z.ownerName).withStyle(ChatFormatting.RED), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.partner.abandon_owner_only", z.ownerName).withStyle(ChatFormatting.RED));
     }
 
     /** 1.2 (D5): "[Abandon it]" chat button for one of the player's dormant shops (asks for a confirmation first). */
@@ -291,23 +291,23 @@ public final class ShopOpenClose {
         if (!f.zone.owner.equals(player.getUUID())) { ownerOnly(player, f.zone); return; }
         ShopZones.Zone z = f.zone;
         if (!z.dormant) {
-            player.displayClientMessage(Component.translatable("tcgshop.shop.abandon_not_dormant").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.abandon_not_dormant").withStyle(ChatFormatting.RED));
             return;
         }
         if (z.balance > 0) {
             if (!CobbleDollarsBridge.add(player, z.balance)) {
-                player.displayClientMessage(Component.translatable("tcgshop.shop.no_cobbledollars").withStyle(ChatFormatting.RED), false);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.no_cobbledollars").withStyle(ChatFormatting.RED));
                 return; // nothing is deleted while its money cannot be paid out
             }
-            player.displayClientMessage(Component.translatable("tcgshop.shop.collected",
-                    Component.literal(PriceService.format(z.balance)).withStyle(ChatFormatting.GOLD)), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.collected",
+                    Component.literal(PriceService.format(z.balance)).withStyle(ChatFormatting.GOLD)));
             z.balance = 0;
         }
         deleteDormant(player.getServer(), f);
-        player.displayClientMessage(Component.translatable("tcgshop.shop.abandoned").withStyle(ChatFormatting.YELLOW), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.abandoned").withStyle(ChatFormatting.YELLOW));
         // 1.2 (D5): its key in the owner's inventory becomes a plain core right away (sellable, placeable as a new shop)
         if (CoreResale.unlinkStale(player.getServer(), player) > 0)
-            player.displayClientMessage(Component.translatable("tcgshop.core_sell.unlinked").withStyle(ChatFormatting.GREEN), false);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.core_sell.unlinked").withStyle(ChatFormatting.GREEN));
         TcgShop.LOGGER.info("[shop] {} abandoned dormant shop {}", player.getName().getString(), z.id);
     }
 

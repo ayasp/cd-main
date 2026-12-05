@@ -209,8 +209,8 @@ public final class SocialServer {
                 d.setDirty();
             }
             case "sell" -> {
-                if (b == null) { p.displayClientMessage(Component.translatable("tcgshop.binder.need").withStyle(ChatFormatting.RED), true); break; }
-                if (!CobbleDollarsBridge.isAvailable()) { p.displayClientMessage(Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED), true); break; }
+                if (b == null) { dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.binder.need").withStyle(ChatFormatting.RED)); break; }
+                if (!CobbleDollarsBridge.isAvailable()) { dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED)); break; }
                 long total = 0;
                 int n = 0, skipped = 0;
                 for (Tag e : a.getList("items", Tag.TAG_COMPOUND)) {
@@ -231,10 +231,10 @@ public final class SocialServer {
                 if (n > 0) {
                     CobbleDollarsBridge.add(p, total);
                     CollectionService.dirty(p);
-                    p.displayClientMessage(Component.translatable("tcgshop.bm2.sold", n, Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)), false);
+                    dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.bm2.sold", n, Component.literal(PriceService.format(total)).withStyle(ChatFormatting.GOLD)));
                     p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.3f);
                 }
-                if (skipped > 0) p.displayClientMessage(Component.translatable("tcgshop.bm2.fav_skipped", skipped).withStyle(ChatFormatting.YELLOW), false);
+                if (skipped > 0) dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.bm2.fav_skipped", skipped).withStyle(ChatFormatting.YELLOW));
             }
             case "offer" -> offer(p, a);
             default -> {}
@@ -253,10 +253,10 @@ public final class SocialServer {
         String id = a.getString("id");
         int qty = Math.max(1, Math.min(64, a.getInt("q")));
         long price = Math.max(1, Math.min(1_000_000_000L, a.getLong("price")));
-        if (b == null || b.count(id) < qty) { p.displayClientMessage(Component.translatable("tcgshop.bm2.not_enough").withStyle(ChatFormatting.RED), false); return; }
+        if (b == null || b.count(id) < qty) { dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.bm2.not_enough").withStyle(ChatFormatting.RED)); return; }
         if (!a.hasUUID("to")) return;
         ServerPlayer to = p.getServer().getPlayerList().getPlayer(a.getUUID("to"));
-        if (to == null || to == p) { p.displayClientMessage(Component.translatable("tcgshop.bm2.offline").withStyle(ChatFormatting.RED), false); return; }
+        if (to == null || to == p) { dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.bm2.offline").withStyle(ChatFormatting.RED)); return; }
         ResourceLocation ident = ResourceLocation.tryParse(id);
         Item item = ident == null ? null : CardInfo.item(ident);
         if (item == null) return;
@@ -264,17 +264,17 @@ public final class SocialServer {
         Offer o = new Offer(nextOffer++, p.getUUID(), p.getName().getString(), to.getUUID(), id, qty, price, System.currentTimeMillis() + 120_000);
         OFFERS.put(o.id, o);
         Component cardName = new ItemStack(item).getDisplayName();
-        p.displayClientMessage(Component.translatable("tcgshop.bm2.offer_sent", to.getDisplayName(), qty, cardName, PriceService.format(price)).withStyle(ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.bm2.offer_sent", to.getDisplayName(), qty, cardName, PriceService.format(price)).withStyle(ChatFormatting.GREEN));
         Component accept = Component.translatable("tcgshop.bm2.accept").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).withStyle(s -> s
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tcgshop offer accept " + o.id))
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("tcgshop.bm2.accept_tip", PriceService.format(price)))));
         Component deny = Component.translatable("tcgshop.bm2.deny").withStyle(ChatFormatting.RED).withStyle(s -> s
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tcgshop offer deny " + o.id)));
-        to.displayClientMessage(Component.translatable("tcgshop.bm2.offer_got", p.getDisplayName(), qty, cardName, PriceService.format(price)).withStyle(ChatFormatting.GOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(to, Component.translatable("tcgshop.bm2.offer_got", p.getDisplayName(), qty, cardName, PriceService.format(price)).withStyle(ChatFormatting.GOLD));
         int have = CollectionService.ownedCopies(to, id); // 1.2: do you already own the card you are offered?
-        to.displayClientMessage(Component.literal("   ").append(have > 0 ? Component.translatable("tcgshop.owned.line_have", have).withStyle(ChatFormatting.GREEN)
-                : Component.translatable("tcgshop.owned.line_missing").withStyle(ChatFormatting.RED)), false);
-        to.displayClientMessage(Component.literal("   ").append(accept).append("   ").append(deny), false);
+        dev.tcgshop.phone.PhoneMessages.notice(to, Component.literal("   ").append(have > 0 ? Component.translatable("tcgshop.owned.line_have", have).withStyle(ChatFormatting.GREEN)
+                : Component.translatable("tcgshop.owned.line_missing").withStyle(ChatFormatting.RED)));
+        dev.tcgshop.phone.PhoneMessages.notice(to, Component.literal("   ").append(accept).append("   ").append(deny));
         to.playNotifySound(SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.8f, 1.4f);
     }
 
@@ -283,34 +283,34 @@ public final class SocialServer {
         Offer o = OFFERS.get(id);
         if (o == null || !o.buyer.equals(buyer.getUUID()) || o.expires < System.currentTimeMillis()) {
             OFFERS.remove(id);
-            buyer.displayClientMessage(Component.translatable("tcgshop.bm2.expired").withStyle(ChatFormatting.GRAY), false);
+            dev.tcgshop.phone.PhoneMessages.notice(buyer, Component.translatable("tcgshop.bm2.expired").withStyle(ChatFormatting.GRAY));
             return;
         }
         // 1.0: no buying from other players while a Wholesaler loan is active (the offer stays open until it expires)
         OFFERS.remove(id);
         ServerPlayer seller = buyer.getServer().getPlayerList().getPlayer(o.seller);
         if (!accept) {
-            buyer.displayClientMessage(Component.translatable("tcgshop.bm2.denied_you").withStyle(ChatFormatting.GRAY), false);
-            if (seller != null) seller.displayClientMessage(Component.translatable("tcgshop.bm2.denied", buyer.getDisplayName()).withStyle(ChatFormatting.YELLOW), false);
+            dev.tcgshop.phone.PhoneMessages.notice(buyer, Component.translatable("tcgshop.bm2.denied_you").withStyle(ChatFormatting.GRAY));
+            if (seller != null) dev.tcgshop.phone.PhoneMessages.notice(seller, Component.translatable("tcgshop.bm2.denied", buyer.getDisplayName()).withStyle(ChatFormatting.YELLOW));
             return;
         }
-        if (seller == null) { buyer.displayClientMessage(Component.translatable("tcgshop.bm2.offline").withStyle(ChatFormatting.RED), false); return; }
+        if (seller == null) { dev.tcgshop.phone.PhoneMessages.notice(buyer, Component.translatable("tcgshop.bm2.offline").withStyle(ChatFormatting.RED)); return; }
         BinderData b = CollectionService.ownedBinder(seller);
         ResourceLocation ident = ResourceLocation.tryParse(o.card);
         Item item = ident == null ? null : CardInfo.item(ident);
         if (b == null || item == null || b.count(o.card) < o.qty) {
-            buyer.displayClientMessage(Component.translatable("tcgshop.bm2.gone").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(buyer, Component.translatable("tcgshop.bm2.gone").withStyle(ChatFormatting.RED));
             return;
         }
         if (!CobbleDollarsBridge.tryCharge(buyer, o.price)) {
-            buyer.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(o.price)).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(buyer, Component.translatable("tcgshop.shop.no_money", PriceService.format(o.price)).withStyle(ChatFormatting.RED));
             return;
         }
         int got = b.remove(o.card, o.qty);
         if (got < o.qty) { // very unlikely race: refund everything
             if (got > 0) b.add(o.card, got);
             CobbleDollarsBridge.add(buyer, o.price);
-            buyer.displayClientMessage(Component.translatable("tcgshop.bm2.gone").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(buyer, Component.translatable("tcgshop.bm2.gone").withStyle(ChatFormatting.RED));
             return;
         }
         CobbleDollarsBridge.add(seller, o.price);
@@ -323,8 +323,8 @@ public final class SocialServer {
         d.log(seller.getUUID(), "offer_sold", o.card, got, o.price, buyer.getName().getString());
         d.log(buyer.getUUID(), "offer_bought", o.card, got, o.price, seller.getName().getString());
         Component cardName = new ItemStack(item).getDisplayName();
-        buyer.displayClientMessage(Component.translatable("tcgshop.bm2.bought", got, cardName, PriceService.format(o.price)).withStyle(ChatFormatting.GREEN), false);
-        seller.displayClientMessage(Component.translatable("tcgshop.bm2.sold_to", buyer.getDisplayName(), got, cardName, PriceService.format(o.price)).withStyle(ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(buyer, Component.translatable("tcgshop.bm2.bought", got, cardName, PriceService.format(o.price)).withStyle(ChatFormatting.GREEN));
+        dev.tcgshop.phone.PhoneMessages.notice(seller, Component.translatable("tcgshop.bm2.sold_to", buyer.getDisplayName(), got, cardName, PriceService.format(o.price)).withStyle(ChatFormatting.GREEN));
         seller.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.2f);
     }
 
@@ -384,8 +384,8 @@ public final class SocialServer {
                 if (d.req(me).remove(other)) { befriend(d, me, other); notifyFriend(p, other, "tcgshop.friends.accepted_you"); break; } // they had already asked you
                 d.req(other).add(me);
                 ServerPlayer o = p.getServer().getPlayerList().getPlayer(other);
-                if (o != null) o.displayClientMessage(Component.translatable("tcgshop.friends.request_got", p.getDisplayName()).withStyle(ChatFormatting.AQUA), false);
-                p.displayClientMessage(Component.translatable("tcgshop.friends.request_sent").withStyle(ChatFormatting.GREEN), true);
+                if (o != null) dev.tcgshop.phone.PhoneMessages.notice(o, Component.translatable("tcgshop.friends.request_got", p.getDisplayName()).withStyle(ChatFormatting.AQUA));
+                dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.friends.request_sent").withStyle(ChatFormatting.GREEN));
             }
             case "accept" -> {
                 if (other != null && d.req(me).remove(other)) { befriend(d, me, other); notifyFriend(p, other, "tcgshop.friends.accepted_you"); }
@@ -408,7 +408,7 @@ public final class SocialServer {
 
     private static void notifyFriend(ServerPlayer p, UUID other, String key) {
         ServerPlayer o = p.getServer().getPlayerList().getPlayer(other);
-        if (o != null) o.displayClientMessage(Component.translatable(key, p.getDisplayName()).withStyle(ChatFormatting.GREEN), false);
+        if (o != null) dev.tcgshop.phone.PhoneMessages.notice(o, Component.translatable(key, p.getDisplayName()).withStyle(ChatFormatting.GREEN));
     }
 
     public static void sendFriends(ServerPlayer p) {
@@ -521,7 +521,7 @@ public final class SocialServer {
                                         if (!d.getItem(i).isEmpty()) d.setPrice(i, Math.round(ShopServer.priceOf(d.getItem(i).copyWithCount(1), 1.0) * f));
                         }
                 }
-                p.displayClientMessage(Component.translatable("tcgshop.displays.all_set", Math.round(f * 100)).withStyle(ChatFormatting.GREEN), true);
+                dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.displays.all_set", Math.round(f * 100)).withStyle(ChatFormatting.GREEN));
             }
             default -> {}
         }

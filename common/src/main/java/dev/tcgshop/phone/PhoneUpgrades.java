@@ -94,7 +94,7 @@ public final class PhoneUpgrades {
      */
     public static boolean requireApp(ServerPlayer p, String app) {
         if (appUnlocked(p, app)) return true;
-        p.displayClientMessage(Component.translatable("tcgshop.phoneup.requires", tierName(PhoneTier.appTier(app))).withStyle(ChatFormatting.RED), true);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.requires", tierName(PhoneTier.appTier(app))).withStyle(ChatFormatting.RED));
         return false;
     }
 
@@ -201,8 +201,8 @@ public final class PhoneUpgrades {
     // ------------------------------------------------------------------ catalogs (phone Market and Wholesaler)
 
     private static int tierForPackUsd(double usd) {
-        double[] lim = PhoneConfig.INSTANCE.packUsdLimits;
-        for (int i = 0; i < lim.length; i++) if (usd <= lim[i]) return i;
+        double[] lim = PhoneConfig.INSTANCE.packYenLimits;
+        for (int i = 0; i < lim.length; i++) if (usd * PriceService.YEN_PER_USD <= lim[i]) return i;
         return PhoneTier.MAX_LEVEL;
     }
 
@@ -331,14 +331,14 @@ public final class PhoneUpgrades {
         PhoneState.Entry e = entry(p);
         if (target != e.tier + 1 || target > PhoneTier.MAX_LEVEL) { sync(p, null, null); return; }
         if (!CobbleDollarsBridge.isAvailable()) {
-            p.displayClientMessage(Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.sell.no_bank").withStyle(ChatFormatting.RED));
             PhoneStore.sendResult(p, PhoneStore.NO_BANK, -1, ItemStack.EMPTY, 0, 0, target);
             return;
         }
         long cost = c.cost(target);
         long balance = CobbleDollarsBridge.getBalance(p);
         if (!CobbleDollarsBridge.tryCharge(p, cost)) {
-            p.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(cost)).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.shop.no_money", PriceService.format(cost)).withStyle(ChatFormatting.RED));
             p.level().playSound(null, p.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6f, 1f);
             PhoneStore.sendResult(p, PhoneStore.NO_MONEY, -1, ItemStack.EMPTY, 0, cost, target, balance);
             return;
@@ -346,8 +346,8 @@ public final class PhoneUpgrades {
         e.tier = target;
         PhoneState.get(p.getServer()).setDirty();
         PhoneStore.sendResult(p, PhoneStore.UPGRADED, -1, ItemStack.EMPTY, 0, cost, target);
-        p.displayClientMessage(Component.translatable("tcgshop.phoneup.bought", tierName(target).copy().withStyle(ChatFormatting.BOLD),
-                Component.literal(PriceService.format(cost)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.bought", tierName(target).copy().withStyle(ChatFormatting.BOLD),
+                Component.literal(PriceService.format(cost)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.GREEN));
         p.level().playSound(null, p.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.7f, 1.2f);
         // resend the Market (new products and prices); the open phone updates without closing and,
         // if the player already closed it, it is not reopened
@@ -360,7 +360,7 @@ public final class PhoneUpgrades {
         if (level(p) < PhoneTier.CALL_TIER) return;
         PhoneState.Entry e = entry(p);
         if (callUsed(p.getServer(), e)) {
-            p.displayClientMessage(Component.translatable("tcgshop.phoneup.call.used").withStyle(ChatFormatting.YELLOW), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.call.used").withStyle(ChatFormatting.YELLOW));
             sync(p, null, null);
             return;
         }
@@ -384,32 +384,32 @@ public final class PhoneUpgrades {
         PhoneConfig c = PhoneConfig.INSTANCE;
         if (!hasPhone(p)) return;
         if (c.enabled && level(p) < c.furnitureCallMinTier || c.furnitureCallMinTier > PhoneTier.MAX_LEVEL) {
-            p.displayClientMessage(Component.translatable("tcgshop.phoneup.furn_call.locked", tierName(Math.min(PhoneTier.MAX_LEVEL, c.furnitureCallMinTier)))
-                    .withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.furn_call.locked", tierName(Math.min(PhoneTier.MAX_LEVEL, c.furnitureCallMinTier)))
+                    .withStyle(ChatFormatting.RED));
             sync(p, null, null); // answers the phone (it waits for the result before showing a notice)
             return;
         }
         PhoneState.Entry e = entry(p);
         if (used(p.getServer(), e.lastFurnCallTick)) {
-            p.displayClientMessage(Component.translatable("tcgshop.phoneup.furn_call.used").withStyle(ChatFormatting.YELLOW), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.furn_call.used").withStyle(ChatFormatting.YELLOW));
             sync(p, null, null);
             return;
         }
         ServerLevel w = p.serverLevel();
         if (!w.getEntitiesOfClass(dev.tcgshop.entity.FurnitureSellerEntity.class, p.getBoundingBox().inflate(96), t -> true).isEmpty()) {
-            p.displayClientMessage(Component.translatable("tcgshop.phoneup.furn_call.already_near").withStyle(ChatFormatting.YELLOW), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.furn_call.already_near").withStyle(ChatFormatting.YELLOW));
             sync(p, null, null);
             return;
         }
         String why = dev.tcgshop.entity.FurnitureSellerEntity.spawnFor(w, p);
         if (why != null) { // the real reason: a seller already at the shop, or no free ground there
-            p.displayClientMessage(Component.translatable(why).withStyle(why.endsWith("no_room") ? ChatFormatting.RED : ChatFormatting.YELLOW), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable(why).withStyle(why.endsWith("no_room") ? ChatFormatting.RED : ChatFormatting.YELLOW));
             sync(p, null, null);
             return;
         }
         e.lastFurnCallTick = p.getServer().overworld().getGameTime();
         PhoneState.get(p.getServer()).setDirty();
-        p.displayClientMessage(Component.translatable("tcgshop.phoneup.furn_call.ok").withStyle(ChatFormatting.GOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.furn_call.ok").withStyle(ChatFormatting.GOLD));
         p.level().playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.8f, 1.2f);
         sync(p, null, null);
     }
@@ -427,36 +427,36 @@ public final class PhoneUpgrades {
         // via the normal customer path: walks up to an open door and respects capacity and queue; if the
         // shop isn't loaded, is full with a full queue, or all its doors are closed, the wanderer comes instead
         if (best != null && best.closed) { // 1.1: a closed shop receives nobody
-            p.displayClientMessage(Component.translatable("tcgshop.shop.closed_no_customers").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.shop.closed_no_customers").withStyle(ChatFormatting.RED));
             return false;
         }
         if (best != null && dev.tcgshop.shop.ShopLife.forceSpawnCustomer(w, best, "WHALE")) {
-            p.displayClientMessage(Component.translatable("tcgshop.phoneup.call.collector_shop").withStyle(ChatFormatting.GOLD), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.call.collector_shop").withStyle(ChatFormatting.GOLD));
             return true;
         }
         if (!w.getEntitiesOfClass(TraderEntity.class, p.getBoundingBox().inflate(48), t -> true).isEmpty()) {
-            p.displayClientMessage(Component.translatable("tcgshop.phoneup.call.already_near").withStyle(ChatFormatting.YELLOW), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.call.already_near").withStyle(ChatFormatting.YELLOW));
             return false;
         }
         if (spawnNear(w, p, TcgEntities.TRADER.create(w))) {
-            p.displayClientMessage(Component.translatable("tcgshop.phoneup.call.collector_near").withStyle(ChatFormatting.GOLD), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.call.collector_near").withStyle(ChatFormatting.GOLD));
             return true;
         }
-        p.displayClientMessage(Component.translatable("tcgshop.phoneup.call.no_room").withStyle(ChatFormatting.RED), true);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.call.no_room").withStyle(ChatFormatting.RED));
         return false;
     }
 
     private static boolean callWholesaler(ServerPlayer p) {
         ServerLevel w = p.serverLevel();
         if (!w.getEntitiesOfClass(WholesalerEntity.class, p.getBoundingBox().inflate(48), t -> true).isEmpty()) {
-            p.displayClientMessage(Component.translatable("tcgshop.phoneup.call.already_near").withStyle(ChatFormatting.YELLOW), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.call.already_near").withStyle(ChatFormatting.YELLOW));
             return false;
         }
         if (spawnNear(w, p, TcgEntities.WHOLESALER.create(w))) {
-            p.displayClientMessage(Component.translatable("tcgshop.phoneup.call.wholesaler").withStyle(ChatFormatting.GOLD), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.call.wholesaler").withStyle(ChatFormatting.GOLD));
             return true;
         }
-        p.displayClientMessage(Component.translatable("tcgshop.phoneup.call.no_room").withStyle(ChatFormatting.RED), true);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.phoneup.call.no_room").withStyle(ChatFormatting.RED));
         return false;
     }
 

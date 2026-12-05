@@ -114,7 +114,7 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
             if (c.equals(clicked)) { clickedPart = p; continue; }
             if (c.getY() < world.getMinBuildHeight() || c.getY() >= world.getMaxBuildHeight() || !world.getBlockState(c).canBeReplaced()) {
                 if (ctx.getPlayer() != null && !world.isClientSide)
-                    ctx.getPlayer().displayClientMessage(Component.translatable("tcgshop.shop.no_room", kind.w, kind.h, kind.d).withStyle(ChatFormatting.RED), true);
+                    dev.tcgshop.phone.PhoneMessages.notice(ctx.getPlayer(), Component.translatable("tcgshop.shop.no_room", kind.w, kind.h, kind.d).withStyle(ChatFormatting.RED));
                 return null;
             }
         }
@@ -123,7 +123,7 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
         if (world instanceof ServerLevel sw && ctx.getPlayer() != null) {
             Component why = zoneProblem(sw, ctx.getPlayer(), master, facing, clicked);
             if (why != null) {
-                ctx.getPlayer().displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(ctx.getPlayer(), why.copy().withStyle(ChatFormatting.RED));
                 return null;
             }
         }
@@ -209,7 +209,7 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
             TcgShop.LOGGER.warn("[display] {} at {} had no inventory: recreated it", BuiltInRegistries.BLOCK.getKey(this), master.toShortString());
             if (world.getBlockEntity(master) instanceof ShopDisplayBlockEntity fixed) return fixed;
         }
-        if (player != null) player.displayClientMessage(Component.translatable("tcgshop.display.broken").withStyle(ChatFormatting.RED), true);
+        if (player != null) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.display.broken").withStyle(ChatFormatting.RED));
         return null;
     }
 
@@ -228,7 +228,7 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
             boolean mine = be.mayEdit(player);
             if (slot >= 0 && !be.getItem(slot).isEmpty() && !(mine && ShopServer.canMerge(be.getItem(slot), stack))) return Put.PASS;
             if (!mine) {
-                player.displayClientMessage(Component.translatable("tcgshop.home.not_yours").withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.home.not_yours").withStyle(ChatFormatting.RED));
                 return Put.FAIL;
             }
             if (slot >= 0 && ShopServer.canMerge(be.getItem(slot), stack)) {
@@ -243,7 +243,7 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
             int target = slot;
             if (target < 0) for (int i = 0; i < be.getContainerSize(); i++) if (be.getItem(i).isEmpty()) { target = i; break; }
             if (target < 0) {
-                player.displayClientMessage(Component.translatable("tcgshop.shop.full").withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.full").withStyle(ChatFormatting.RED));
                 return Put.FAIL;
             }
             be.setItem(target, stack.split(1));
@@ -255,15 +255,11 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
             // the shop is keyed by the master block: tell the owner why their own display takes nothing
             Component why = outsideReason(world, state, master, player, be);
             if (why == null) return Put.PASS;
-            player.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, why.copy().withStyle(ChatFormatting.RED));
             return Put.FAIL;
         }
         if (!z.canManage(player.getUUID())) return Put.PASS;
         if (slot >= 0 && !be.getItem(slot).isEmpty() && !ShopServer.canMerge(be.getItem(slot), stack)) return Put.PASS; // buy / edit what's there
-        if ((false)) { // 1.3 (C7) park items are never sold in shops
-            ;
-            return Put.FAIL;
-        }
         ShopServer.stock(player, be, stack, slot);
         return Put.DONE;
     }
@@ -329,19 +325,25 @@ public class ShopDisplayBlock extends BaseEntityBlock implements ShopFurniture {
                     sp.getInventory().placeItemBackInInventory(be.removeItemNoUpdate(slot));
                     world.playSound(null, pos, net.minecraft.sounds.SoundEvents.ITEM_FRAME_REMOVE_ITEM, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 1f);
                 } else if (be.mayEdit(sp)) ShopServer.openSlot(sp, be, slot); // menu: take or edit
-                else sp.displayClientMessage(be.getItem(slot).getHoverName().copy().withStyle(ChatFormatting.YELLOW), true);
-            } else sp.displayClientMessage(Component.translatable("tcgshop.home.hint").withStyle(ChatFormatting.GRAY), true);
+                else dev.tcgshop.phone.PhoneMessages.notice(sp, be.getItem(slot).getHoverName().copy().withStyle(ChatFormatting.YELLOW));
+            } else dev.tcgshop.phone.PhoneMessages.notice(sp, Component.translatable("tcgshop.home.hint").withStyle(ChatFormatting.GRAY));
             return InteractionResult.CONSUME;
         }
         ShopZones.Zone z = ShopZones.get(sw).at(master);
         boolean owner = ShopZones.canManage(sp, z); // 1.2: owner or partner
+        // 1.5 (binder -> display): an empty slot and a General Binder in your inventory: pick a card from it
+        if (owner && slot >= 0 && be.getItem(slot).isEmpty() && !sp.isShiftKeyDown()
+                && dev.tcgshop.collection.CollectionService.ownedBinder(sp) != null) {
+            ShopServer.openBinderPick(sp, be, slot);
+            return InteractionResult.CONSUME;
+        }
         if (owner && sp.isShiftKeyDown()) ShopServer.openDisplay(sp, be);
         else if (owner && slot >= 0 && !be.getItem(slot).isEmpty()) ShopServer.openSlot(sp, be, slot); // take or edit that card
         else if (slot >= 0 && !be.getItem(slot).isEmpty()) ShopServer.buyDirect(sp, be, slot);
         else if (owner) ShopServer.openDisplay(sp, be);
         else {
             Component why = z == null ? outsideReason(sw, state, master, sp, be) : null; // the owner learns why it takes nothing
-            sp.displayClientMessage(why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("tcgshop.shop.empty_slot").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(sp, why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("tcgshop.shop.empty_slot").withStyle(ChatFormatting.GRAY));
         }
         return InteractionResult.CONSUME;
     }

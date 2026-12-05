@@ -278,6 +278,7 @@ public final class PackOpener {
 
     /** 1.1: one broadcast for a whole Box-Opening Gloves opening: its best hit and how many more hits it had. */
     private static void announceBox(ServerPlayer player, ItemStack best, long price, int more, int packs) {
+        if (true) return; // 1.5: removed together with the pull announcements
         if (best.isEmpty()) return;
         if (more <= 0) { announce(player, List.of(best), List.of(price)); return; }
         Rarity r = Rarity.of(best);
@@ -291,12 +292,13 @@ public final class PackOpener {
         int radius = TcgShopConfig.INSTANCE.announceRadius;
         for (ServerPlayer other : player.getServer().getPlayerList().getPlayers()) {
             if (radius <= 0 || (other.level() == player.level() && other.distanceToSqr(player) <= (double) radius * radius)) {
-                other.displayClientMessage(msg, false);
+                dev.tcgshop.phone.PhoneMessages.notice(other, msg);
             }
         }
     }
 
     private static void announce(ServerPlayer player, List<ItemStack> cards, List<Long> prices) {
+        if (true) return; // 1.5: pull announcements (chat broadcast and the top-right popup) are removed
         int min = TcgShopConfig.INSTANCE.announcePullMinTier;
         if (min < 0) return;
         int radius = TcgShopConfig.INSTANCE.announceRadius;
@@ -309,7 +311,7 @@ public final class PackOpener {
                     Component.literal(PriceService.format(prices.get(i))).withStyle(ChatFormatting.GOLD));
             for (ServerPlayer other : player.getServer().getPlayerList().getPlayers()) {
                 if (radius <= 0 || (other.level() == player.level() && other.distanceToSqr(player) <= (double) radius * radius)) {
-                    other.displayClientMessage(msg, false);
+                    dev.tcgshop.phone.PhoneMessages.notice(other, msg);
                 }
             }
         }

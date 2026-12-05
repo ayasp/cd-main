@@ -131,7 +131,7 @@ public final class BoosterBox {
             if (world instanceof net.minecraft.server.level.ServerLevel sw && world.getBlockEntity(pos) instanceof BoxEntity be && be.openStart < 0) {
                 ShopZones.Zone z = ShopZones.get(sw).at(pos);
                 if (z != null && !z.canManage(player.getUUID())) {
-                    player.displayClientMessage(Component.translatable("tcgshop.box.not_yours").withStyle(ChatFormatting.RED), true);
+                    dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.box.not_yours").withStyle(ChatFormatting.RED));
                     return net.minecraft.world.InteractionResult.FAIL;
                 }
                 be.openStart = world.getGameTime();
@@ -192,7 +192,7 @@ public final class BoosterBox {
                     if (p != null && p.distanceToSqr(worldPosition.getCenter()) < 24 * 24) p.getInventory().placeItemBackInInventory(st);
                     else Block.popResource(world, worldPosition, st);
                 }
-                if (p != null) p.displayClientMessage(Component.translatable("tcgshop.box.opened", PACKS, sealed.getDescription()).withStyle(ChatFormatting.GOLD), true);
+                if (p != null) dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.box.opened", PACKS, sealed.getDescription()).withStyle(ChatFormatting.GOLD));
             }
             if (sealed == null) {
                 // set without packs: the box isn't consumed, it stays closed
@@ -270,7 +270,7 @@ public final class BoosterBox {
             for (int i = 0; i < PACKS; i += 16) user.getInventory().placeItemBackInInventory(new ItemStack(sealed, Math.min(16, PACKS - i)));
             stack.consume(1, user);
             world.playSound(null, user.blockPosition(), TcgSounds.PACK_OPEN, SoundSource.PLAYERS, 1f, 0.8f);
-            user.displayClientMessage(Component.translatable("tcgshop.box.opened", PACKS, sealed.getDescription()).withStyle(ChatFormatting.GOLD), true);
+            dev.tcgshop.phone.PhoneMessages.notice(user, Component.translatable("tcgshop.box.opened", PACKS, sealed.getDescription()).withStyle(ChatFormatting.GOLD));
             if (user instanceof net.minecraft.server.level.ServerPlayer sp
                     && Net.INSTANCE.canSend(sp, dev.tcgshop.network.BoxOpenPayload.ID))
                 Net.INSTANCE.send(sp,

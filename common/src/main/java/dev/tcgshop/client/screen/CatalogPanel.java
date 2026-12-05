@@ -66,7 +66,7 @@ public class CatalogPanel {
             clicks.add(() -> { category = c; scroll = 0; selected = -1; });
             cx += cw + 3;
         }
-        Component sl = Component.literal(sort == 0 ? "⇅" : sort == 1 ? "₽↑" : "₽↓");
+        Component sl = Component.literal(sort == 0 ? "⇅" : sort == 1 ? "円↑" : "円↓");
         Ui.chip(ctx, x + w - 34, y, 34, 13, sl, sort != 0, Ui.in(mouseX, mouseY, x + w - 34, y, 34, 13), 0xFF6BC5FF, 0);
         rects.add(new int[]{x + w - 34, y, 34, 13});
         clicks.add(() -> sort = (sort + 1) % 3);

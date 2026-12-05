@@ -26,10 +26,6 @@ public final class ClientCollection {
     public static long rewardMoney, rewardBalls;
     public static List<String> unlockedStyles = new ArrayList<>();
     public static Set<String> wishlist = new HashSet<>();
-    public static List<String> titles = new ArrayList<>();
-    public static String title = "";
-    /** player uuid -> chosen title ("species|tier"), to show it above their name. */
-    public static Map<String, String> playerTitles = new HashMap<>();
 
     private static final Set<String> pendingSeen = new HashSet<>();
     private static long lastSeenFlush;
@@ -54,8 +50,6 @@ public final class ClientCollection {
         fresh.removeAll(pendingSeen);
         applyStats(p.stats());
         wishlist = new HashSet<>(p.wishlist());
-        titles = p.titles();
-        title = p.title();
         setSpecials(p.specials(), p.specialCounts());
         synced = true;
         hasGeneral = p.hasGeneral();
@@ -76,8 +70,6 @@ public final class ClientCollection {
         fresh.removeAll(pendingSeen);
         applyStats(p.stats());
         wishlist = p.wishlist() != null ? new HashSet<>(p.wishlist()) : new HashSet<>(wishlist);
-        titles = p.titles() != null ? p.titles() : new ArrayList<>(titles);
-        title = p.title();
         if (p.specials() != null && p.specialCounts() != null) setSpecials(p.specials(), p.specialCounts());
         else {
             specials = new ArrayList<>(specials);

@@ -27,7 +27,7 @@ public class GradeRevealScreen extends Screen {
     private boolean sounded;
 
     public GradeRevealScreen(List<ItemStack> cards, long before, long after) {
-        super(Component.literal("CobbleGrade"));
+        super(Component.literal("グレード"));
         this.cards = cards;
         this.before = before;
         this.after = after;
@@ -42,7 +42,7 @@ public class GradeRevealScreen extends Screen {
     public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         double t = now(), e = t - shown;
         ctx.fillGradient(0, 0, width, height, 0xD0060812, 0xF0020306);
-        Draw.scaledCentered(ctx, Component.literal("COBBLEGRADE").withStyle(ChatFormatting.BOLD), width / 2f, 12, 1.6f, 0xFFE8ECFF);
+        Draw.scaledCentered(ctx, Component.literal("グレード").withStyle(ChatFormatting.BOLD), width / 2f, 12, 1.6f, 0xFFE8ECFF);
         if (index >= cards.size()) { summary(ctx, t); return; }
         ItemStack st = cards.get(index);
         int g = Grading.grade(st);
@@ -62,7 +62,7 @@ public class GradeRevealScreen extends Screen {
         if (drop > 0) {
             Ui.roundGradient(ctx, sx + 5, ly, sw - 10, lh, 0xFFF6F6F6, 0xFFE2E2E2);
             ctx.fill(sx + 5, ly, sx + 9, ly + lh, col);
-            ctx.drawString(font, Component.literal("COBBLEGRADE").withStyle(ChatFormatting.BOLD), sx + 13, ly + 4, 0xFF1E2A44, false);
+            ctx.drawString(font, Component.literal("グレード").withStyle(ChatFormatting.BOLD), sx + 13, ly + 4, 0xFF1E2A44, false);
             ctx.drawString(font, Component.literal(Ui.ellipsis(Component.translatable(st.getItem().getDescriptionId()).getString(), sw - 70)), sx + 13, ly + 14, 0xFF444A5A, false);
             ctx.drawString(font, Component.translatable("tcgshop.grade.cert", String.format("%06d", Grading.cert(st))), sx + 13, ly + 24, 0xFF8A8FA0, false);
             // the score counts up

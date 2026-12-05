@@ -42,7 +42,6 @@ public class TcgShop {
         dev.tcgshop.shop.LightingBlocks.init(); // 1.4.0 (F7): the 40 Lighting pieces (registered on class load) and their decoration points
         ;
         ; // 1.3 (C1): shop sizes, Customer's Hall, late game + Empire app (config/tcgshop-lategame.json)
-        dev.tcgshop.world.WorldLoot.register(); // 1.0 beta 3: trash cans + Bankrupt Card Shop (config/tcgshop-worldloot.json)
         dev.tcgshop.casino.CasinoBlocks.init(); // 1.0 beta 3 casino machines + scratch tickets (before ShopServer.init: fixed prices)
         dev.tcgshop.shop.ShopServer.init();
         dev.tcgshop.shop.VanillaPrices.load();
@@ -62,18 +61,29 @@ public class TcgShop {
         Net.INSTANCE.s2c(dev.tcgshop.network.OwnedCountsDeltaPayload.ID, dev.tcgshop.network.OwnedCountsDeltaPayload.CODEC);
         Net.INSTANCE.s2c(OpenBinderPayload.ID, OpenBinderPayload.CODEC);
         Net.INSTANCE.s2c(FactPayload.ID, FactPayload.CODEC);
-        Net.INSTANCE.s2c(TitlesPayload.ID, TitlesPayload.CODEC);
         Net.INSTANCE.s2c(ShopViewPayload.ID, ShopViewPayload.CODEC);
         Net.INSTANCE.s2c(ShopZonesPayload.ID, ShopZonesPayload.CODEC);
         Net.INSTANCE.s2c(StoreOpenPayload.ID, StoreOpenPayload.CODEC);
         Net.INSTANCE.c2s(ShopActionPayload.ID, ShopActionPayload.CODEC);
+        Net.INSTANCE.s2c(dev.tcgshop.network.OpenBinderPickPayload.ID, dev.tcgshop.network.OpenBinderPickPayload.CODEC); // 1.5: binder card picker
+        Net.INSTANCE.c2s(dev.tcgshop.network.PlaceFromBinderPayload.ID, dev.tcgshop.network.PlaceFromBinderPayload.CODEC);
+        Net.INSTANCE.s2c(dev.tcgshop.network.OpenDuelistPayload.ID, dev.tcgshop.network.OpenDuelistPayload.CODEC); // 1.5: duelist match screen
+        Net.INSTANCE.s2c(dev.tcgshop.network.DuelNoticePayload.ID, dev.tcgshop.network.DuelNoticePayload.CODEC); // 1.5: card match notices
+        Net.INSTANCE.c2s(dev.tcgshop.network.AcceptDuelistPayload.ID, dev.tcgshop.network.AcceptDuelistPayload.CODEC);
+        Net.INSTANCE.s2c(dev.tcgshop.network.PrizePickPayload.ID, dev.tcgshop.network.PrizePickPayload.CODEC); // 1.5: duelist win, pick a side card
+        Net.INSTANCE.c2s(dev.tcgshop.network.PrizePickChoicePayload.ID, dev.tcgshop.network.PrizePickChoicePayload.CODEC);
+        Net.INSTANCE.s2c(dev.tcgshop.network.RulesPayload.ID, dev.tcgshop.network.RulesPayload.CODEC); // 1.5: the rules before a match
+        Net.INSTANCE.c2s(dev.tcgshop.network.RulesAnswerPayload.ID, dev.tcgshop.network.RulesAnswerPayload.CODEC);
+        Net.INSTANCE.s2c(dev.tcgshop.network.AgreePayload.ID, dev.tcgshop.network.AgreePayload.CODEC); // 1.5: table PvP ante agreement
+        Net.INSTANCE.c2s(dev.tcgshop.network.AgreeAnswerPayload.ID, dev.tcgshop.network.AgreeAnswerPayload.CODEC);
+        Net.INSTANCE.s2c(dev.tcgshop.network.GrabOfferPayload.ID, dev.tcgshop.network.GrabOfferPayload.CODEC); // 1.5: the winner's card grab
+        Net.INSTANCE.c2s(dev.tcgshop.network.GrabAnswerPayload.ID, dev.tcgshop.network.GrabAnswerPayload.CODEC);
         Net.INSTANCE.s2c(RouletteOpenPayload.ID, RouletteOpenPayload.CODEC);
         Net.INSTANCE.s2c(RouletteResultPayload.ID, RouletteResultPayload.CODEC);
         Net.INSTANCE.s2c(DealOpenPayload.ID, DealOpenPayload.CODEC);
         Net.INSTANCE.s2c(BoxOpenPayload.ID, BoxOpenPayload.CODEC);
         Net.INSTANCE.s2c(NpcSpeechPayload.ID, NpcSpeechPayload.CODEC);
         Net.INSTANCE.s2c(dev.tcgshop.network.TutorialPayload.ID, dev.tcgshop.network.TutorialPayload.CODEC);
-        dev.tcgshop.onboarding.MeowthTalk.register();
         dev.tcgshop.onboarding.Onboarding.register(); // 1.0: starter config migration, one-time visitors, first-pack money fallback
         // CobbleGrade
         dev.tcgshop.grading.Grading.init();
@@ -139,9 +149,6 @@ public class TcgShop {
                 case "unique_collector" -> {
                     if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.UniqueCollectorEntity u) u.answer(pl, p.data().getString("action"));
                 }
-                case "duelist" -> { // 1.0 Wandering Duelist: stakes window answer
-                    if (pl.level().getEntity(p.data().getInt("id")) instanceof dev.tcgshop.entity.WanderingDuelistEntity d) d.answer(pl, p.data().getString("action"));
-                }
                 default -> { }
             }
         }));
@@ -156,13 +163,9 @@ public class TcgShop {
         dev.tcgshop.shop.ShopLife.register();
         dev.tcgshop.shop.GuardUpgrades.register(); // 1.0 beta 3: /tcgguard (clickable guard upgrade menu)
         dev.tcgshop.entity.CollectorTheft.register(); // 1.0 beta 3: stealing from the Wandering Collector
-        dev.tcgshop.compat.CobblemonBattles.register();
         dev.tcgshop.shop.PackLock.register();
-        dev.tcgshop.compat.NpcPokemonDuel.register();
         // TCG competitive mode
         dev.tcgshop.ptcg.PtcgDuels.register();
-        dev.tcgshop.ptcg.PlayTables.register(); // 1.0: chairs requirement, customer challenges and exhibitions
-        dev.tcgshop.world.duelist.WanderingDuelists.register(); // 1.0: Wandering Duelist encounters (high-stakes Hard match)
         ; // 1.0: customers drop packs near tier 3+ statues
         dev.tcgshop.shop.Discounts.register(); // 1.0: store sale event (+ its sync payload)
         dev.tcgshop.shop.ShopOpenClose.register(); // 1.1: a removed core always drops its one linked core
@@ -223,6 +226,12 @@ public class TcgShop {
             if (player.level().getEntity(p.entity()) instanceof dev.tcgshop.entity.TraderEntity tr) tr.offer(player, p.indices(), p.slots(), p.talk());
         }));
         Net.INSTANCE.receive(ShopActionPayload.ID, (p, player) -> player.server.execute(() -> dev.tcgshop.shop.ShopServer.handleAction(p, player)));
+        Net.INSTANCE.receive(dev.tcgshop.network.PlaceFromBinderPayload.ID, (p, player) -> player.server.execute(() -> dev.tcgshop.shop.ShopServer.placeFromBinder(player, p)));
+        Net.INSTANCE.receive(dev.tcgshop.network.AcceptDuelistPayload.ID, (p, player) -> player.server.execute(() -> dev.tcgshop.duelist.DuelistMatches.accept(player, p.entityId(), p.ante())));
+        Net.INSTANCE.receive(dev.tcgshop.network.PrizePickChoicePayload.ID, (p, player) -> player.server.execute(() -> dev.tcgshop.ptcg.PtcgDuels.pickSide(player, p.index())));
+        Net.INSTANCE.receive(dev.tcgshop.network.RulesAnswerPayload.ID, (p, player) -> player.server.execute(() -> dev.tcgshop.ptcg.PtcgDuels.answerRules(player, p.token(), p.ok())));
+        Net.INSTANCE.receive(dev.tcgshop.network.AgreeAnswerPayload.ID, (p, player) -> player.server.execute(() -> dev.tcgshop.ptcg.PtcgDuels.answerAgreement(player, p.table(), p.choice())));
+        Net.INSTANCE.receive(dev.tcgshop.network.GrabAnswerPayload.ID, (p, player) -> player.server.execute(() -> dev.tcgshop.ptcg.PtcgDuels.resolveGrab(player, p.index())));
         Net.INSTANCE.receive(StoreBuyPayload.ID, (p, player) -> player.server.execute(() -> {
             ServerPlayer pl = player;
             if (p.source() == -1) {
@@ -251,7 +260,6 @@ public class TcgShop {
         // 0.9: random events (core + actor module; the modules register their effect types here)
         dev.tcgshop.events.EventsConfig.load();
         dev.tcgshop.events.EventManager.register();
-        dev.tcgshop.events.actor.ActorModule.init();
 
         Platform.INSTANCE.serverReloadListener(ResourceLocation.fromNamespaceAndPath(MOD_ID, "prices"), new PriceService.ReloadListener());
         Platform.INSTANCE.serverReloadListener(ResourceLocation.fromNamespaceAndPath(MOD_ID, "ptcg_cards"), new dev.tcgshop.ptcg.PtcgCards.ReloadListener());
@@ -269,7 +277,7 @@ public class TcgShop {
                     LOGGER.warn("Set completion reward check failed for {}", player.getName().getString(), e);
                 }
                 if (TcgShopConfig.lastError != null && player.hasPermissions(2))
-                    player.displayClientMessage(Component.literal("[MasterBall Traders Co.] config/tcgshop.json has an error; the default values are being used: " + TcgShopConfig.lastError).withStyle(ChatFormatting.RED), false);
+                    dev.tcgshop.phone.PhoneMessages.notice(player, Component.literal("[ポケモン財団 販売部] config/tcgshop.json has an error; the default values are being used: " + TcgShopConfig.lastError).withStyle(ChatFormatting.RED));
             });
         });
         ServerEvents.DATAPACK_RELOADED.register((server, ok) -> {
@@ -333,7 +341,6 @@ public class TcgShop {
                         .executes(ctx -> { dev.tcgshop.trade.TradeManager.request(ctx.getSource().getPlayerOrException(),
                                 net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "target").getUUID()); return 1; })));
         d.register(Commands.literal("tcgshop")
-                .then(Commands.literal("tutorial").executes(ctx -> dev.tcgshop.onboarding.Onboarding.replay(ctx.getSource().getPlayerOrException())))
                 .then(dev.tcgshop.social.Tournaments.node()) // 1.2: /tcgshop tourney join|leave|play (chat buttons)
                 .then(dev.tcgshop.pack.PackSpectators.node()) // 1.2: /tcgshop watch <player>|stop (chat button)
                 .then(dev.tcgshop.shop.CoreUpgrade.node()) // 1.2 (D5): /tcgshop shopcore upgrade|abandon (chat buttons)
@@ -359,12 +366,10 @@ public class TcgShop {
                     dev.tcgshop.shop.VanillaPrices.load();
                     EconomyConfig.load();
                     ;
-                    dev.tcgshop.world.WorldLootConfig.load(); // 1.0 trash cans / Bankrupt Card Shop
                     syncAll(server);
                     dev.tcgshop.phone.PhoneConfig.load();
                     for (ServerPlayer pl : server.getPlayerList().getPlayers()) dev.tcgshop.phone.PhoneUpgrades.sync(pl, null, null);
                     dev.tcgshop.events.EventsConfig.load(); // 0.9: config/tcgshop-events.json
-                    dev.tcgshop.events.actor.ActorConfig.load();
                     dev.tcgshop.casino.CasinoConfig.load(); // 1.0 beta 3: config/tcgshop-casino.json
                     dev.tcgshop.social.SocialConfig.load(); // 1.2: config/tcgshop-social.json (spectators, tournaments)
                     dev.tcgshop.npc.NpcConfig.load(); // 1.1: config/tcgshop-npcs.json (Mayor, collectors, Engineer)
@@ -687,7 +692,7 @@ public class TcgShop {
                                                 long fixed = PriceService.fixedBoxCd(f6), box = PriceService.sealedCd(f6, PriceService.Sealed.BOX);
                                                 if (fixed > 0 && box != fixed) throw new IllegalStateException(f6 + " box " + box + " != fixed " + fixed);
                                                 long packs36 = 36 * PriceService.sealedCd(f6, PriceService.Sealed.PACK); // a box opens into 36 packs
-                                                if (fixed > 0 && PriceService.fixedPackCd(f6) > 0 && (packs36 > box || PriceService.sealedCd(f6, PriceService.Sealed.PACK) != fixed / 36))
+                                                if (fixed > 0 && PriceService.fixedPackCd(f6) > 0 && !PriceService.packByGeneration(f6) && (packs36 > box || PriceService.sealedCd(f6, PriceService.Sealed.PACK) != fixed / 36))
                                                     throw new IllegalStateException(f6 + " pack " + PriceService.sealedCd(f6, PriceService.Sealed.PACK) + " is not box / 36 (" + fixed / 36 + ")");
                                                 if (fixed > 0 && packs36 > box)
                                                     LOGGER.warn("[selftest] F6: {} box {} is below its 36 packs ({}): buying boxes and selling the packs is profitable", f6, box, packs36);

@@ -77,18 +77,18 @@ public final class RgbLighting {
     /** Applies the held tool to the display (server). `allowed`: the player may change this display's lights. */
     public static void configure(ServerLevel world, ServerPlayer player, ShopDisplayBlockEntity be, ItemStack stack, boolean allowed) {
         if (!allowed) {
-            player.displayClientMessage(Component.translatable("tcgshop.rgb.not_yours").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.rgb.not_yours").withStyle(ChatFormatting.RED));
             return;
         }
         if (stack.getItem() instanceof DyeItem dye) {
             be.setRgb(STATIC, dye.getDyeColor().getFireworkColor());
-            player.displayClientMessage(Component.translatable("tcgshop.rgb.color", stack.getHoverName().copy().withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.AQUA), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.rgb.color", stack.getHoverName().copy().withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.AQUA));
             world.playSound(null, be.getBlockPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8f, 1.4f);
             return;
         }
         int mode = next(be.rgbMode());
         be.setRgb(mode, be.rgbColor());
-        player.displayClientMessage(Component.translatable("tcgshop.rgb.mode", Component.translatable(modeKey(mode)).withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.AQUA), true);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.rgb.mode", Component.translatable(modeKey(mode)).withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.AQUA));
         world.playSound(null, be.getBlockPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8f, mode == OFF ? 0.7f : 1.1f + mode * 0.1f);
     }
 }

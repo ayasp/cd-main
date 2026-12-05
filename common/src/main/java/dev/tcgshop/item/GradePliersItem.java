@@ -41,7 +41,7 @@ public class GradePliersItem extends Item {
         InteractionHand other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         ItemStack slab = player.getItemInHand(other);
         if (!CardInfo.isCard(slab)) {
-            if (!level.isClientSide) player.displayClientMessage(Component.translatable("tcgshop.pliers.how").withStyle(ChatFormatting.GRAY), true);
+            if (!level.isClientSide) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.pliers.how").withStyle(ChatFormatting.GRAY));
             return InteractionResultHolder.pass(pliers);
         }
         if (level.isClientSide) return InteractionResultHolder.success(pliers);
@@ -87,15 +87,15 @@ public class GradePliersItem extends Item {
     private static boolean check(Player player, ItemStack slab) {
         if (Grading.canCrack(slab)) return true;
         String key = Grading.isDamaged(slab) ? "tcgshop.pliers.already" : Grading.isGraded(slab) ? "tcgshop.pliers.too_high" : "tcgshop.pliers.not_graded";
-        player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.RED), true);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable(key).withStyle(ChatFormatting.RED));
         return false;
     }
 
     private static void done(Player player, ItemStack pliers, ItemStack cracked) {
         Player hear = player.level().isClientSide ? player : null; // client (creative screen): play it for the local player
         player.level().playSound(hear, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.5f, 1.6f);
-        player.displayClientMessage(Component.translatable("tcgshop.pliers.cracked", cracked.getHoverName(),
-                Grading.format(Grading.damagedFrom(cracked))).withStyle(ChatFormatting.GOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.pliers.cracked", cracked.getHoverName(),
+                Grading.format(Grading.damagedFrom(cracked))).withStyle(ChatFormatting.GOLD));
         // one use; manual damage so it also works on a stack carried by the cursor (not in an equipment slot)
         if (!player.getAbilities().instabuild) {
             int dmg = pliers.getDamageValue() + 1;

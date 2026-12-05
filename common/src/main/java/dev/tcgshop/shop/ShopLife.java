@@ -57,8 +57,8 @@ public final class ShopLife {
                     any = true;
                 }
         }
-        killer.displayClientMessage(net.minecraft.network.chat.Component.translatable(any ? "tcgshop.infamy.kill" : "tcgshop.infamy.kill_noshop", entity.getDisplayName(), pen)
-                .withStyle(net.minecraft.ChatFormatting.RED), false);
+        dev.tcgshop.phone.PhoneMessages.notice(killer, net.minecraft.network.chat.Component.translatable(any ? "tcgshop.infamy.kill" : "tcgshop.infamy.kill_noshop", entity.getDisplayName(), pen)
+                .withStyle(net.minecraft.ChatFormatting.RED));
         for (CustomerEntity c : w.getEntitiesOfClass(CustomerEntity.class, entity.getBoundingBox().inflate(24), x -> x != entity && x.isAlive()))
             c.witnessMurder();
     }
@@ -685,7 +685,7 @@ public final class ShopLife {
             if (world.random.nextFloat() < 0.45f) say(c, "shop_full_wait");
             ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
             if (owner != null && owner.distanceToSqr(c) < 96 * 96)
-                owner.displayClientMessage(net.minecraft.network.chat.Component.translatable(blocked ? "tcgshop.event.door_blocked_queue" : "tcgshop.shop.full_queue", cap).withStyle(net.minecraft.ChatFormatting.YELLOW), true);
+                dev.tcgshop.phone.PhoneMessages.notice(owner, net.minecraft.network.chat.Component.translatable(blocked ? "tcgshop.event.door_blocked_queue" : "tcgshop.shop.full_queue", cap).withStyle(net.minecraft.ChatFormatting.YELLOW));
         }
         Wait w = QUEUE.get(id);
         long waited = now - w.since();
@@ -695,7 +695,7 @@ public final class ShopLife {
                 // 0.9 events: leaves because the door is blocked, not because of capacity (no overflow and no "full" review)
                 ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
                 if (owner != null && owner.distanceToSqr(c) < 96 * 96)
-                    owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.event.door_blocked_left", c.getDisplayName()).withStyle(net.minecraft.ChatFormatting.GOLD), true);
+                    dev.tcgshop.phone.PhoneMessages.notice(owner, net.minecraft.network.chat.Component.translatable("tcgshop.event.door_blocked_left", c.getDisplayName()).withStyle(net.minecraft.ChatFormatting.GOLD));
                 return GATE_BLOCKED_GIVE_UP;
             }
             ShopMissions.addOverflow(z, world.getDayTime() / 24000);
@@ -703,7 +703,7 @@ public final class ShopLife {
             if (world.random.nextFloat() < 0.6f) say(c, "shop_full_leave");
             ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
             if (owner != null && owner.distanceToSqr(c) < 96 * 96)
-                owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.shop.full_left", c.getDisplayName(), cap).withStyle(net.minecraft.ChatFormatting.GOLD), true);
+                dev.tcgshop.phone.PhoneMessages.notice(owner, net.minecraft.network.chat.Component.translatable("tcgshop.shop.full_left", c.getDisplayName(), cap).withStyle(net.minecraft.ChatFormatting.GOLD));
             return GATE_GIVE_UP;
         }
         // spot in the line: in a straight line outward from the door, in order of arrival
@@ -777,12 +777,12 @@ public final class ShopLife {
             if (shown >= 3) continue; // several at once: the rest go in one summary line
             shown++;
             ShopMissions.Mission m = ShopMissions.Mission.values()[i];
-            owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.mission.completed",
+            dev.tcgshop.phone.PhoneMessages.notice(owner, net.minecraft.network.chat.Component.translatable("tcgshop.mission.completed",
                     net.minecraft.network.chat.Component.translatable("tcgshop.mission." + m.key),
-                    completed, ShopMissions.COUNT, flow).withStyle(net.minecraft.ChatFormatting.GREEN), false);
+                    completed, ShopMissions.COUNT, flow).withStyle(net.minecraft.ChatFormatting.GREEN));
         }
         if (n > shown)
-            owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("tcgshop.mission.completed_more", n - shown).withStyle(net.minecraft.ChatFormatting.GREEN), false);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, net.minecraft.network.chat.Component.translatable("tcgshop.mission.completed_more", n - shown).withStyle(net.minecraft.ChatFormatting.GREEN));
         // every 10 missions ever completed: a phone message with the luck they give
         int everAfter = d.ever.cardinality();
         if (everAfter / 10 > everBefore / 10)
@@ -808,7 +808,7 @@ public final class ShopLife {
         int guards = z.guard ? Math.max(1, z.guardCount()) : 0;
         double p = c.thiefBaseChance + add - c.thiefGuardReduce * guards - c.thiefDetectorReduce * z.detectors;
         p = Math.max(0, p);
-        p *= 1.0;   // 難易度
+        p *= 0.5;   // 1.5: the thief chance is halved
         p *= (1.0);       // 店の強化（ex警官、監視カメラ）
         p *= (1.0);  // 対戦イベントの補正
         return Math.max(0, Math.min(1, p + TierDifficulty.thiefWeightAdd(z))); // 店の段階による上乗せ

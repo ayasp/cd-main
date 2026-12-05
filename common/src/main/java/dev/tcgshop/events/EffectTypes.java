@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Effect type registry: JSON "type" -> factory. The core registers modifier, visitor, supplier, reward,
- * staff, notify and metric; modules register their own in their init() (ActorModule: "actor").
+ * staff, notify and metric; modules register their own in their init().
  * ALWAYS register in onInitialize (before datapacks are loaded).
  */
 public final class EffectTypes {

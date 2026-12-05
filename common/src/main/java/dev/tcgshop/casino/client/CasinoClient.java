@@ -18,7 +18,10 @@ public final class CasinoClient {
         ClientPlatform.INSTANCE.blockRenderType(RenderType.cutout(), CasinoBlocks.MACHINES);
         ClientPlatform.INSTANCE.receive(CasinoPayloads.Open.ID, p -> Minecraft.getInstance().execute(() -> open(Minecraft.getInstance(), p)));
         ClientPlatform.INSTANCE.receive(CasinoPayloads.Update.ID, p -> Minecraft.getInstance().execute(() -> {
-            if (Minecraft.getInstance().screen instanceof CasinoScreen s && s.game().key.equals(p.game())) s.onUpdate(p.data());
+            if (Minecraft.getInstance().screen instanceof CasinoScreen s && s.game().key.equals(p.game())) {
+                if (p.data().getBoolean("Settle")) s.balanceSettled(p.data().getLong("Balance")); // money moved after the reveal
+                else s.onUpdate(p.data());
+            }
         }));
     }
 

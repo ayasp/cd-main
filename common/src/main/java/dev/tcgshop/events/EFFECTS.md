@@ -1,7 +1,7 @@
 # Random events: the contract for effect modules
 
 This is the contract between the events core (`dev.tcgshop.events`) and the modules that plug into it
-(`dev.tcgshop.events.incident.IncidentModule` and `dev.tcgshop.events.actor.ActorModule`).
+(`dev.tcgshop.events.incident.IncidentModule`).
 
 Modules **must not edit core or shared files**: `EventManager`, `ShopLife`, `ShopServer`, `CustomerEntity`,
 `ShopZones` and `PhoneScreen`. Every hook a module needs is already wired. What a module does:
@@ -38,8 +38,6 @@ Definitions live in `data/<ns>/tcgshop_events/<path>.json` and get the id `<ns>:
   "effects": [ {"type": "...", ...}, ... ],
   "variants": [                    // optional; one is picked at start (weighted, among those whose conditions pass)
     {"key": "pipe", "weight": 3},
-    {"key": "squirtle", "weight": 1, "replace": false, "conditions": {"requires": ["cobblemon"]},
-     "effects": [ {"type": "actor", ...} ]}          // added to the base effects (or replacing them when replace=true)
   ],
   "review": {"tag": "flood", "chance": 0.6, "mood": -2, "fixedChance": 0.25},   // section 6
   "notify": {"toast": true, "lines": "flood", "count": 6, "chance": 0.35},    // toast + lines spoken by customers walking in
@@ -76,7 +74,6 @@ Customer lines are `tcgshop.evline.<lines>.<0..count-1>`.
 | `minDisplays`, `minSales`, `minRegulars`, `minStars`, `minDecor` | Minimum values | |
 | `flags` / `notFlags` | Zone flags from the last recompute | `no_roof`, `no_walls`, `dark`, `bright`, `hostile`, `pets`, `pokemon`, `farm_animals`, `cozy`, `cheap`, `pricey`, `empty`, `infamy` |
 | `requires` | Facilities the shop must have (next table) | |
-| `nearbyPokemon` | `{"species": ["psyduck"], "radius": 24, "min": 1}` | |
 | `exclusiveGroup` | Never two active events with the same group in one shop | |
 | `cooldownDays` | Overrides the tier cooldown | |
 | `maxPerWeek` | Per owner | |
@@ -92,24 +89,12 @@ Customer lines are `tcgshop.evline.<lines>.<0..count-1>`.
 | `register` | The shop has a cash register |
 | `door` | The shop has a door |
 | `playtable` | The shop has a play table |
-| `cobblemon` | The Cobblemon mod is loaded |
 | `grading_order` | The owner has a pending CobbleGrade order |
 | `clean` | `smell == 0` and no hostile mobs nearby |
 
-### How `nearbyPokemon` is checked
-
-The check is a pluggable predicate: `EventConditions.setNearbyPokemon(pred)`. **ActorModule registers it**, reading
-species by reflection.
-
-Without the module:
-- an empty `species` list counts any `cobblemon:` entity near the zone (not counting tagged event actors);
-- a non-empty `species` list makes the condition fail.
-
 ### Requirements added automatically by effects
 
-An effect can declare extra `requires` through `EventEffect.implicitRequires()`. Actors should return
-`Set.of("cobblemon")`, so a def with an actor never fires without Cobblemon. Use a variant without the actor as the
-fallback.
+An effect can declare extra `requires` through `EventEffect.implicitRequires()`.
 
 ### What the scheduler checks itself
 
@@ -149,7 +134,7 @@ public interface EventEffect {
 **When `end` runs:** the event was resolved, it expired, `/tcgshop event end` was used, the def was removed, or the
 shop core was broken (`EventManager.onZoneRemoved`).
 
-**What `end` must do:** remove every block and entity the effect created, and clear its actor registrations.
+**What `end` must do:** remove every block and entity the effect created.
 **Never move or destroy player items or blocks.**
 
 **Registering a type:**
@@ -202,29 +187,8 @@ Methods:
 | `effectiveRep(Zone)` | Reputation plus the temporary event `repDelta`. |
 | `grantMoney(world, zone, amount, tell)` | Gives money to the shop register, **capped per owner** (daily: min(abs, 10% of average daily revenue); weekly: 3x that). Returns the amount actually given. Every module reward money must go through this. |
 | `addPerk(server, owner, uid, kind, factor, uses, until)` | Grants a pending perk: `wholesale_discount`, `phone_markup`, `grading_discount`, `hire_discount` or `tip`. It is removed when the event ends. |
-| `state()` | The global `EventState` (actor registry below), or null when no server is running. |
+| `state()` | The global `EventState`, or null when no server is running. |
 | `EVENT_TAG` | `"tcgshop_event"`. |
-
-### `EVENT_TAG`: what it means for actors
-
-Every entity a module spawns **must** carry this command tag, plus `"tcgshop_ev_" + uid`. Tagged entities are left
-out of the shop's Pokémon count in `ShopLife.scanEnvironment`, so herds do not tank safety and cute actors do not
-farm the +3.
-
-### Actor registry (`EventState`, persisted)
-
-- `registerActor(entityUuid, uid)`: call it **before** `world.spawnEntity`, because `ServerEntityEvents.ENTITY_LOAD`
-  fires on spawn.
-- `unregisterActor(uuid)`
-- `isLiveActor(uuid)`: use it in your `ENTITY_LOAD` purge.
-- `actorEvent(uuid)` returns the uid, or -1.
-- `actorsOf(uid)`
-- `clearActorsOf(uid)`: the core also calls this when the event ends, as a safety net.
-- `actorCount()`
-
-Rules:
-- **Never respawn a missing actor.** If its UUID is gone, end the event or skip the actor step.
-- Look entities up by UUID every tick. Never cache `Entity` references.
 
 ### Interaction hooks that already exist
 
@@ -434,31 +398,6 @@ A measurable goal. Fixes the event when reached.
 - `NOTIFY_LISTENERS | FORCE_STATE`; no drops; `PistonBehavior.BLOCK`; not waterloggable.
 - It removes itself when `!EventManager.isActive(uid)`.
 - Every placed block is also cleaned up in the effect's `end`.
-
-### `actor` (ActorModule)
-
-```jsonc
-{"type": "actor",
- "species": "squirtle", "level": [5, 15],          // capped at the owner's party average
- "count": 1,                                       // caps: 3 per zone, 12 global
- "behaviour": "wander",                            // stay | wander | goto_door | goto_display | goto_register | goto_light | outside
- "resolve": ["shoo", "feed", "battle", "expire"], // shoo: empty hand xN; feed: cobblemon:*_berry; battle: owner only, level-capped
- "shooHits": 3,
- "closeDoor": false, "disable": "display", "registerDown": false, "lighting": -1,   // optional world locks while present
- "reward": {"onFeed": {"charity": 1, "loot": "tcgshop:events/berries"}}}            // positive actors only, capped
-```
-
-**Actor rules:**
-- **Always uncatchable**: the ball hit is cancelled.
-- `setInvulnerable(true)`.
-- `UNBATTLEABLE` unless the resolution is the owner's battle.
-- Tagged with `EVENT_TAG`, plus `"tcgshop_ev_" + uid`.
-- Registered in `EventState` before `spawnEntity`.
-- `setPersistent()` plus a `POKEMON_ENTITY_SAVE_TO_WORLD` cancel, so actors are never written to disk.
-- Purged on `ENTITY_LOAD` when not live.
-- Never respawned.
-- Removed in `end`.
-- `implicitRequires()` returns `Set.of("cobblemon")`.
 
 ---------------------------------------------------------------------------------------------------------
 

@@ -1,5 +1,6 @@
 package dev.tcgshop.client.screen.league;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -60,6 +61,9 @@ public final class DeckBuilderPanel {
         void setDirty(boolean dirty);
 
         void send(String action, @Nullable List<String> deck);
+
+        /** Saved-deck actions: action is deck_new / deck_copy / deck_delete / deck_rename / deck_active. */
+        void sendDeck(String action, String id, String name);
     }
 
     private interface Click { void run(int button, boolean shift); }
@@ -85,6 +89,17 @@ public final class DeckBuilderPanel {
     // filters
     private String query = "";
     private boolean focused;
+    /** Renaming the active saved deck: the name typed so far, and which deck it is for. */
+    private boolean renaming;
+    private String renameBuf = "", renameId = "";
+    private static final int RENAME_MAX = 40;
+    /** Saved decks as last sent by the server, the dropdown (open / scroll) and the rectangles it is drawn at. */
+    private record DeckRow(String id, String name, int count, boolean active) {}
+    private final List<DeckRow> deckRows = new ArrayList<>();
+    private boolean dropOpen;
+    private int dropScroll;
+    private int ddX, ddY, ddW, ddH, ddLX, ddLY, ddLW, ddLH;
+    private static final int DD_ROW = 13, DD_VISIBLE = 8;
     private int cat, sort, typeFilter = -1;
     private String setFilter = "";
     private boolean onlyAvail;
@@ -538,7 +553,8 @@ public final class DeckBuilderPanel {
             }));
         }
 
-        int top = py + 17, h = ph - 17;
+        drawDeckBar(ctx, L, px, py + 17, pw, mx, my);
+        int top = py + 33, h = ph - 33;
         int colW = Math.round((pw - 6) * 0.58f), dw = pw - 6 - colW, dx = px + colW + 6;
         String[] hover = {null};
         drawPool(ctx, L, s, px, top, colW, h, mx, my, hover);
@@ -570,6 +586,7 @@ public final class DeckBuilderPanel {
             ctx.drawString(tr(), line3, cx + 4, cy + 21, 0xFFFFD34D, false);
             m.popPose();
         }
+        drawDeckDropdown(ctx, px, pw, sy, sh, mx, my);
         // the phone draws this inside its scissor: the tooltip is handed to the screen, which paints it at the end
         if (tooltip != null) deferTooltip(tooltip);
     }
@@ -982,6 +999,7 @@ public final class DeckBuilderPanel {
     /** Click inside the editor. Returns true if it consumed it. */
     public boolean mouseClicked(double mx, double my, int button) {
         if (!shown()) return false;
+        if (dropOpen && !Ui.in(mx, my, ddX, ddY, ddW, ddH) && !Ui.in(mx, my, ddLX, ddLY, ddLW, ddLH)) dropOpen = false;
         boolean shift = Screen.hasShiftDown();
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
@@ -995,14 +1013,143 @@ public final class DeckBuilderPanel {
         return false;
     }
 
+    /**
+     * The saved decks in one row: a chip per deck (the active one is green, a click on another makes it active), and on
+     * the right + New / Copy / Rename / Delete for the active deck. Rename types into the row (Enter saves, Esc cancels).
+     */
+    private void drawDeckBar(GuiGraphics ctx, JsonObject L, int px, int y, int pw, int mx, int my) {
+        JsonArray decks = L.has("decks") && L.get("decks").isJsonArray() ? L.getAsJsonArray("decks") : new JsonArray();
+        deckRows.clear();
+        for (JsonElement el : decks) {
+            JsonObject d = el.getAsJsonObject();
+            deckRows.add(new DeckRow(d.get("id").getAsString(), d.get("name").getAsString(), d.get("count").getAsInt(),
+                    d.has("active") && d.get("active").getAsBoolean()));
+        }
+        DeckRow active = null;
+        for (DeckRow r : deckRows) if (r.active()) active = r;
+        final DeckRow act = active;
+
+        Component[] labels = {Component.translatable("tcgshop.decks.new"), Component.translatable("tcgshop.decks.copy"),
+                Component.translatable("tcgshop.decks.rename"), Component.translatable("tcgshop.decks.delete")};
+        String[] ids = {"new", "copy", "rename", "delete"};
+        boolean[] enabled = {true, act != null, act != null, act != null};
+        int bx = px + pw;
+        for (int i = labels.length - 1; i >= 0; i--) {
+            int w = tr().width(labels[i]) + 10;
+            bx -= w + 3;
+            Ui.button(ctx, bx, y, w, 13, labels[i], mx, my, enabled[i], 0xFF4A5470);
+            if (!enabled[i]) continue;
+            String id = ids[i];
+            String actName = act == null ? "" : act.name();
+            hits.add(new Hit(bx, y, w, 13, (b, sh2) -> {
+                if (b != 0) return;
+                click();
+                deckButton(id, act == null ? null : act.id(), actName);
+            }));
+        }
+
+        int x = px + 2, right = bx - 6;
+        if (renaming) {
+            int w = Math.max(40, right - x);
+            Ui.rounded(ctx, x, y, w, 13, 4, 0xEE0E1018);
+            Ui.roundedOutline(ctx, x, y, w, 13, 4, 0xFFFFFFFF);
+            String shown = renameBuf + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+            ctx.drawString(tr(), Ui.ellipsis(shown, w - 8), x + 4, y + 3, 0xFFFFFFFF, false);
+            dropOpen = false;
+            return;
+        }
+
+        // the dropdown: the active deck's full name is cut to fit the box; the list shows every name in full
+        String label = act == null ? Component.translatable("tcgshop.decks.none").getString()
+                : act.name() + " (" + act.count() + ")";
+        ddX = x; ddY = y;
+        ddW = Math.max(60, Math.min(190, right - x));
+        ddH = 13;
+        boolean btnHover = Ui.in(mx, my, ddX, ddY, ddW, ddH);
+        Ui.button(ctx, ddX, ddY, ddW, ddH, Component.literal(Ui.ellipsis(label + "  \u25BE", ddW - 8)), mx, my, true, 0xFF2A3446);
+        if (btnHover && act != null) tip(Component.literal(act.name()), mx, my);
+        hits.add(new Hit(ddX, ddY, ddW, ddH, (b, sh2) -> {
+            if (b != 0) return;
+            click();
+            dropOpen = !dropOpen;
+            dropScroll = 0;
+        }));
+    }
+
+    /** The open dropdown list: drawn last so it sits over the editor; rows choose the deck. */
+    private void drawDeckDropdown(GuiGraphics ctx, int px, int pw, int sy, int sh, int mx, int my) {
+        if (!dropOpen) return;
+        int rows = Math.max(1, deckRows.size());
+        int visible = Math.min(rows, DD_VISIBLE);
+        ddLW = Math.min(pw - 4, Math.max(ddW, 230));
+        ddLX = ddX;
+        ddLY = ddY + ddH + 1;
+        ddLH = visible * DD_ROW + 4;
+        if (ddLY + ddLH > sy + sh) ddLY = Math.max(sy, ddY - ddLH - 1); // no room below: open upwards
+        int maxScroll = Math.max(0, deckRows.size() - visible);
+        dropScroll = Mth.clamp(dropScroll, 0, maxScroll);
+
+        PoseStack m = ctx.pose();
+        m.pushPose();
+        m.translate(0, 0, 600); // above the card preview (400), which is drawn in the same pass
+        Ui.rounded(ctx, ddLX, ddLY, ddLW, ddLH, 4, 0xF2121826);
+        Ui.roundedOutline(ctx, ddLX, ddLY, ddLW, ddLH, 4, 0xFF5A6A90);
+        if (deckRows.isEmpty()) {
+            ctx.drawString(tr(), Component.translatable("tcgshop.decks.none"), ddLX + 4, ddLY + 4, 0xFF9AA6C0, false);
+        }
+        for (int i = 0; i < visible && dropScroll + i < deckRows.size(); i++) {
+            DeckRow r = deckRows.get(dropScroll + i);
+            int ry = ddLY + 2 + i * DD_ROW;
+            boolean hov = Ui.in(mx, my, ddLX + 2, ry, ddLW - 4, DD_ROW);
+            if (r.active()) ctx.fill(ddLX + 2, ry, ddLX + ddLW - 2, ry + DD_ROW, 0x663C8A4A);
+            else if (hov) ctx.fill(ddLX + 2, ry, ddLX + ddLW - 2, ry + DD_ROW, 0x553A4A6A);
+            String cnt = String.valueOf(r.count());
+            int nameW = ddLW - 4 - tr().width(cnt) - 14;
+            ctx.drawString(tr(), Ui.ellipsis(r.name(), nameW), ddLX + 6, ry + 3, r.active() ? 0xFFFFFFFF : 0xFFDDE3F0, false);
+            ctx.drawString(tr(), cnt, ddLX + ddLW - 6 - tr().width(cnt), ry + 3, 0xFFFFD34D, false);
+            if (hov && !r.name().equals(Ui.ellipsis(r.name(), nameW))) tip(Component.literal(r.name()), mx, my);
+            String id = r.id();
+            hits.add(new Hit(ddLX + 2, ry, ddLW - 4, DD_ROW, (b, sh2) -> {
+                if (b != 0) return;
+                click();
+                dropOpen = false;
+                host.sendDeck("deck_active", id, "");
+            }));
+        }
+        m.popPose();
+    }
+
+    private void deckButton(String id, @Nullable String activeId, String activeName) {
+        switch (id) {
+            case "new" -> host.sendDeck("deck_new", "", "");
+            case "copy" -> { if (activeId != null) host.sendDeck("deck_copy", activeId, ""); }
+            case "rename" -> {
+                if (activeId == null) return;
+                renaming = true;
+                renameId = activeId;
+                renameBuf = activeName;
+                focused = false;
+            }
+            default -> { if (activeId != null) host.sendDeck("deck_delete", activeId, ""); }
+        }
+    }
+
     public boolean mouseScrolled(double mx, double my, double v) {
         if (!shown()) return false;
+        if (dropOpen && Ui.in(mx, my, ddLX, ddLY, ddLW, ddLH)) {
+            dropScroll += v > 0 ? -1 : 1;
+            return true;
+        }
         if (Ui.in(mx, my, poolX, poolY, poolW, poolH)) { poolScroll -= v * 30; return true; }
         if (Ui.in(mx, my, deckX, deckY, deckW, deckH)) { deckScroll -= v * 20; return true; }
         return false;
     }
 
     public boolean charTyped(char chr) {
+        if (shown() && renaming) {
+            if (chr >= ' ' && chr != 127 && renameBuf.length() < RENAME_MAX) renameBuf += chr;
+            return true;
+        }
         if (!shown() || !focused) return false;
         if (chr >= ' ' && chr != 127 && query.length() < 40) {
             query += chr;
@@ -1014,6 +1161,20 @@ public final class DeckBuilderPanel {
     /** Keys: with the search box active it takes all of them (Esc / Enter close it); otherwise Ctrl+Z undoes and Ctrl+F searches. */
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!shown()) return false;
+        if (dropOpen && keyCode == GLFW.GLFW_KEY_ESCAPE) { dropOpen = false; return true; }
+        if (renaming) {
+            switch (keyCode) {
+                case GLFW.GLFW_KEY_BACKSPACE -> { if (!renameBuf.isEmpty()) renameBuf = renameBuf.substring(0, renameBuf.length() - 1); }
+                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+                    String n = renameBuf.trim();
+                    if (!n.isEmpty()) host.sendDeck("deck_rename", renameId, n);
+                    renaming = false;
+                }
+                case GLFW.GLFW_KEY_ESCAPE -> renaming = false;
+                default -> { }
+            }
+            return true;
+        }
         if (focused) {
             switch (keyCode) {
                 case GLFW.GLFW_KEY_BACKSPACE -> {

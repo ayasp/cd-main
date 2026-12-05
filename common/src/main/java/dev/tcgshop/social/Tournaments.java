@@ -272,7 +272,7 @@ public final class Tournaments extends SavedData {
     }
 
     private static void say(ServerPlayer p, ChatFormatting color, String key, Object... args) {
-        p.displayClientMessage(Component.translatable(key, args).withStyle(color), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable(key, args).withStyle(color));
     }
 
     private static Component money(long v) {
@@ -357,8 +357,8 @@ public final class Tournaments extends SavedData {
         for (ServerPlayer o : server.getPlayerList().getPlayers()) {
             if (o == host) continue;
             if (range > 0 && (o.level() != host.level() || o.distanceToSqr(host) > (double) range * range)) continue;
-            o.displayClientMessage(msg, false);
-            o.displayClientMessage(Component.literal("   ").append(join), false);
+            dev.tcgshop.phone.PhoneMessages.notice(o, msg);
+            dev.tcgshop.phone.PhoneMessages.notice(o, Component.literal("   ").append(join));
             o.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.6f, 1.2f);
         }
     }
@@ -598,8 +598,8 @@ public final class Tournaments extends SavedData {
             MutableComponent play = Component.translatable("tcgshop.tour.play_button").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tcgshop tourney play"))
                     .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("tcgshop.tour.play_hint"))));
-            p.displayClientMessage(Component.translatable("tcgshop.tour.match_ready", opp.name, SocialConfig.INSTANCE.tournamentMatchStartSeconds)
-                    .withStyle(ChatFormatting.GOLD).append(Component.literal("  ")).append(play), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.tour.match_ready", opp.name, SocialConfig.INSTANCE.tournamentMatchStartSeconds)
+                    .withStyle(ChatFormatting.GOLD).append(Component.literal("  ")).append(play));
             p.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.8f, 1.4f);
             PhoneApps.notice(p, "info", "tcgshop.tour.title", "tcgshop.tour.match_ready_short", opp.name);
             sync(p, true);
@@ -697,7 +697,7 @@ public final class Tournaments extends SavedData {
         for (UUID u : who) {
             ServerPlayer p = server.getPlayerList().getPlayer(u);
             if (p == null) continue;
-            p.displayClientMessage(Component.translatable(key, args).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable(key, args).withStyle(ChatFormatting.LIGHT_PURPLE));
             sync(p, true);
         }
     }

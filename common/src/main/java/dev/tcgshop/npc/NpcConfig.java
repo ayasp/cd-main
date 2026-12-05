@@ -118,7 +118,7 @@ public class NpcConfig {
     private void fillHelp() {
         _help.clear();
         _help.put("collector*", "A robbed Wandering Collector hunts you: he breaks blocks in his way (never shop blocks, bedrock, containers or block entities; hardness up to collectorMaxHardness; needs the mobGriefing gamerule) and places blocks to climb, at most collectorMaxBlockEdits per hunt, and puts everything back afterwards (collectorRestoreBlocks). He flies after you with an elytra and reappears about collectorTeleportDistance blocks from you when you teleport (collectorTeleportFollows times per hunt). A boss bar shows his health.");
-        _help.put("collector*PerTier", "Per phone tier (Basic..MasterBall Edition): how many of your cards fit in one collector trade, how many of his cards you can take in one trade, trades per visit, and charisma talks per visit (to talk him into a deal that is slightly below his acceptance threshold).");
+        _help.put("collector*PerTier", "Per phone tier (Basic..マスターボールエディション): how many of your cards fit in one collector trade, how many of his cards you can take in one trade, trades per visit, and charisma talks per visit (to talk him into a deal that is slightly below his acceptance threshold).");
         _help.put("engineer*", "CREATive Engineer (only with Create installed): every half day one online player is picked: engineerChance if they own a shop or stand near a village, engineerWanderChance for anyone else; he stays engineerStayTicks. engineerBasic: id -> price per stack of 64; engineerMachines: id -> price each. Unknown ids are skipped.");
     }
 

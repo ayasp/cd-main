@@ -232,7 +232,7 @@ public class FurnitureSellerEntity extends PathfinderMob implements TcgNpc {
         s.setHome(shop != null ? shop : pos);
         world.addFreshEntity(s);
         world.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 12, 0.4, 0.6, 0.4, 0.02);
-        p.displayClientMessage(Component.translatable("tcgshop.furn.arrived").withStyle(ChatFormatting.GOLD), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.furn.arrived").withStyle(ChatFormatting.GOLD));
         return null;
     }
 

@@ -32,24 +32,24 @@ public final class CollectorTheft {
     static void steal(TraderEntity t, ServerPlayer p) {
         if (!(t.level() instanceof ServerLevel w) || !t.isAlive() || p.isSpectator()) return;
         if (t.distanceToSqr(p) > STEAL_RANGE * STEAL_RANGE) {
-            p.displayClientMessage(Component.translatable("tcgshop.collector_theft.too_far").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.collector_theft.too_far").withStyle(ChatFormatting.GRAY));
             return;
         }
         ItemStack card = t.takeRandomStock();
         if (card.isEmpty()) {
-            p.displayClientMessage(Component.translatable("tcgshop.collector_theft.nothing").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.collector_theft.nothing").withStyle(ChatFormatting.GRAY));
             return;
         }
         Component name = card.getHoverName();
         p.getInventory().placeItemBackInInventory(card);
-        p.displayClientMessage(Component.translatable("tcgshop.collector_theft.stolen", name, t.getDisplayName()).withStyle(ChatFormatting.RED), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.collector_theft.stolen", name, t.getDisplayName()).withStyle(ChatFormatting.RED));
 
         MinecraftServer server = w.getServer();
         long fine = fine(server, p.getUUID());
         if (fine > 0) {
             long pay = Math.min(Math.max(0, CobbleDollarsBridge.getBalance(p)), fine);
             if (pay > 0) CobbleDollarsBridge.tryCharge(p, pay); // no debt: what cannot be paid is not owed
-            p.displayClientMessage(Component.translatable("tcgshop.collector_theft.fine", pay, fine).withStyle(ChatFormatting.GOLD), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.collector_theft.fine", pay, fine).withStyle(ChatFormatting.GOLD));
         }
         loseReputation(server, p.getUUID());
     }

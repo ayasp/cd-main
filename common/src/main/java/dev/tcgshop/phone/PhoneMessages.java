@@ -131,6 +131,12 @@ public final class PhoneMessages extends SavedData {
     /** Full form used by the phone systems (loan offers, player and NPC messages). Returns the stored message. */
     public static @Nullable Msg sendFull(MinecraftServer server, UUID to, String senderKey, String senderName, @Nullable UUID senderId,
                                          String contact, Component body, boolean gold, String kind, @Nullable CompoundTag extra) {
+        return sendFull(server, to, senderKey, senderName, senderId, contact, body, gold, kind, extra, true);
+    }
+
+    /** 1.5: notify = false keeps the mail but shows no pop-up on the phone (pack-opening achievements). */
+    public static @Nullable Msg sendFull(MinecraftServer server, UUID to, String senderKey, String senderName, @Nullable UUID senderId,
+                                         String contact, Component body, boolean gold, String kind, @Nullable CompoundTag extra, boolean notify) {
         if (server == null || to == null || body == null) return null;
         PhoneMessages st = get(server);
         Msg m = new Msg();
@@ -154,7 +160,7 @@ public final class PhoneMessages extends SavedData {
         trim(list, m.day);
         st.setDirty();
         ServerPlayer online = server.getPlayerList().getPlayer(to);
-        if (online != null) sync(online, m);
+        if (online != null) sync(online, notify ? m : null);
         return m;
     }
 
@@ -415,5 +421,14 @@ public final class PhoneMessages extends SavedData {
         });
         nbt.put("players", p);
         return nbt;
+    }
+
+    /**
+     * 1.4: a player-facing notice goes to the phone's message app (sender = 株式会社ポケモン, the system sender).
+     * Used in place of Player.displayClientMessage on the server, so every notice ends up in one place.
+     */
+    public static void notice(net.minecraft.world.entity.player.Player p, Component msg) {
+        if (p instanceof net.minecraft.server.level.ServerPlayer sp) send(sp.getServer(), sp.getUUID(), null, msg, false);
+        else p.displayClientMessage(msg, false);
     }
 }

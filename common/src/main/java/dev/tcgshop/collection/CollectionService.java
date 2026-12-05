@@ -45,6 +45,7 @@ public final class CollectionService {
         dev.masterball.api.platform.event.PlayerEvents.JOIN.register(CollectionService::forgetSent);
         dev.masterball.api.platform.event.PlayerEvents.LEAVE.register(CollectionService::forgetSent);
         dev.masterball.api.platform.event.ServerEvents.STOPPED.register(server -> SENT.clear());
+        dev.masterball.api.platform.event.ServerEvents.STOPPED.register(server -> dev.tcgshop.duel.DeckStore.forgetAll());
     }
 
     public static CardCollection playerData(ServerPlayer player) {
@@ -86,7 +87,7 @@ public final class CollectionService {
                 pd.legacyFresh.clear();
             }
             reg.setDirty();
-            player.displayClientMessage(Component.translatable("tcgshop.binder.bound").withStyle(ChatFormatting.GREEN), true);
+            dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.bound").withStyle(ChatFormatting.GREEN));
             return d;
         }
         if (!tag.owner().equals(player.getUUID())) return null;
@@ -146,14 +147,14 @@ public final class CollectionService {
             d = bind(player, stack);
             if (d == null) {
                 BinderTag tag = stack.get(TcgItems.BINDER_TAG);
-                player.displayClientMessage(Component.translatable("tcgshop.binder.foreign", tag == null ? "?" : tag.ownerName()).withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.foreign", tag == null ? "?" : tag.ownerName()).withStyle(ChatFormatting.RED));
                 return false;
             }
             OPEN.put(player.getUUID(), stack.get(TcgItems.BINDER_TAG).id());
         } else {
             UUID id = ownedBinderId(player);
             if (id == null) {
-                player.displayClientMessage(Component.translatable("tcgshop.binder.need").withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.need").withStyle(ChatFormatting.RED));
                 return false;
             }
             OPEN.put(player.getUUID(), id);
@@ -244,6 +245,21 @@ if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)
         sync(player);
     }
 
+    /** 1.5 (binder -> display): takes one plain copy of cardId out of the carried General Binder. EMPTY if there is none. */
+    public static ItemStack takeOneForDisplay(ServerPlayer player, String cardId) {
+        BinderData d = ownedBinder(player);
+        if (d == null || cardId == null || cardId.isEmpty() || cardId.startsWith("#")) return ItemStack.EMPTY;
+        ItemStack out = takeOut(d, cardId, 1);
+        if (!out.isEmpty()) { dirty(player); sync(player); }
+        return out;
+    }
+
+    /** 1.5 (binder -> display): the plain cards the carried General Binder holds, card id -> copies. */
+    public static java.util.Map<String, Integer> carriedPlainCounts(ServerPlayer player) {
+        BinderData d = ownedBinder(player);
+        return d == null ? java.util.Map.of() : new java.util.HashMap<>(d.counts);
+    }
+
     /** Takes up to n copies of that entry out of the binder (validated). EMPTY if there is nothing valid to take. */
     private static ItemStack takeOut(BinderData d, String key, int n) {
         if (n <= 0) return ItemStack.EMPTY;
@@ -288,8 +304,8 @@ if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)
             }
             taken += total - left;
         }
-        if (taken > 0) player.displayClientMessage(Component.translatable("tcgshop.binder.took_many", taken).withStyle(ChatFormatting.GREEN), true);
-        if (stayed > 0) player.displayClientMessage(Component.translatable("tcgshop.binder.inv_full", stayed).withStyle(ChatFormatting.RED), false);
+        if (taken > 0) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.took_many", taken).withStyle(ChatFormatting.GREEN));
+        if (stayed > 0) dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.binder.inv_full", stayed).withStyle(ChatFormatting.RED));
         dirty(player);
         sync(player);
     }
@@ -337,8 +353,8 @@ if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)
         }
         if (!newVariants.isEmpty()) CardAdvancements.credit(player, pd, d, newVariants);
         else if (filed > 0) CardAdvancements.rewardCompletedSets(player, pd, d); // 1.3.5: "deposit all" can complete a set too
-        player.displayClientMessage(filed > 0 ? Component.translatable("tcgshop.binder.deposited", filed).withStyle(ChatFormatting.GREEN)
-                : Component.translatable("tcgshop.binder.nothing_to_deposit").withStyle(ChatFormatting.GRAY), true);
+        dev.tcgshop.phone.PhoneMessages.notice(player, filed > 0 ? Component.translatable("tcgshop.binder.deposited", filed).withStyle(ChatFormatting.GREEN)
+                : Component.translatable("tcgshop.binder.nothing_to_deposit").withStyle(ChatFormatting.GRAY));
         dirty(player);
         sync(player);
     }
@@ -617,8 +633,6 @@ if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)
         java.util.Set<String> fresh;
         List<Long> stats;
         java.util.Set<String> wishlist;
-        List<String> titles;
-        String title;
         List<ItemStack> specials;
         List<Integer> specialCounts;
         boolean hasGeneral;
@@ -694,8 +708,6 @@ if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)
         List<Long> stats = List.of(pd.totalObtained, (long) pd.packsOpened, (long) pd.packsRuined, (long) pd.godPacks, (long) pd.credited.size(),
                 dev.tcgshop.EconomyConfig.INSTANCE.setCompleteMoney,
                 (long) (dev.tcgshop.advancement.CardAdvancements.masterBall() == null ? 0 : dev.tcgshop.EconomyConfig.INSTANCE.setCompleteMasterBalls));
-        List<String> titles = List.of(); // 1.5: titles removed
-        String title = pd.title == null ? "" : pd.title;
         boolean hasGeneral = d != null;
         Map<String, Integer> counts = d == null ? Map.of() : d.counts;
         java.util.Set<String> fresh = d == null ? java.util.Set.of() : d.fresh;
@@ -706,24 +718,21 @@ if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)
             boolean countsChanged = CollectionDelta.diff(s.counts, counts, put, removed);
             boolean freshChanged = CollectionDelta.diff(s.fresh, fresh, freshAdded, freshRemoved);
             boolean wishChanged = !s.wishlist.equals(pd.wishlist);
-            boolean titlesChanged = !s.titles.equals(titles);
             boolean specialsChanged = !CollectionDelta.sameSpecials(s.specials, s.specialCounts, specials, specialCounts);
-            if (!countsChanged && !freshChanged && !wishChanged && !titlesChanged && !specialsChanged
-                    && s.stats.equals(stats) && s.title.equals(title) && s.hasGeneral == hasGeneral) return; // A6-03: nothing new
+            if (!countsChanged && !freshChanged && !wishChanged && !specialsChanged
+                    && s.stats.equals(stats) && s.hasGeneral == hasGeneral) return; // A6-03: nothing new
             if (!full && Net.INSTANCE.canSend(player, dev.tcgshop.network.CollectionDeltaPayload.ID)) {
-                Net.INSTANCE.send(player, new dev.tcgshop.network.CollectionDeltaPayload(put, removed, freshAdded, freshRemoved, stats, title, hasGeneral,
-                        wishChanged ? List.copyOf(pd.wishlist) : null, titlesChanged ? new ArrayList<>(titles) : null,
+                Net.INSTANCE.send(player, new dev.tcgshop.network.CollectionDeltaPayload(put, removed, freshAdded, freshRemoved, stats, hasGeneral,
+                        wishChanged ? List.copyOf(pd.wishlist) : null,
                         specialsChanged ? copies(specials) : null, specialsChanged ? new ArrayList<>(specialCounts) : null));
                 CollectionDelta.apply(s.counts, put, removed);
                 CollectionDelta.apply(s.fresh, freshAdded, freshRemoved);
                 if (wishChanged) s.wishlist = new java.util.HashSet<>(pd.wishlist);
-                if (titlesChanged) s.titles = titles; // the payload got its own copy
                 if (specialsChanged) {
                     s.specials = copies(specials);
                     s.specialCounts = specialCounts;
                 }
                 s.stats = stats;
-                s.title = title;
                 s.hasGeneral = hasGeneral;
                 return;
             }
@@ -731,15 +740,13 @@ if (!dev.tcgshop.grading.Grading.isGradedOrDamaged(st)
         // full payload: first sync, another binder, a binder opened, or a client without the delta type. A6-08: snapshots,
         // never the live maps (the payload is encoded later on the network thread, or handed as it is to the integrated client)
         Net.INSTANCE.send(player, new CollectionSyncPayload(new HashMap<>(counts), List.copyOf(fresh), stats, List.copyOf(pd.wishlist),
-                new ArrayList<>(titles), title, copies(specials), new ArrayList<>(specialCounts), hasGeneral));
+                copies(specials), new ArrayList<>(specialCounts), hasGeneral));
         s.coll = true;
         s.binder = d;
         s.counts = new HashMap<>(counts);
         s.fresh = new java.util.HashSet<>(fresh);
         s.stats = stats;
         s.wishlist = new java.util.HashSet<>(pd.wishlist);
-        s.titles = titles;
-        s.title = title;
         s.specials = copies(specials);
         s.specialCounts = specialCounts;
         s.hasGeneral = hasGeneral;

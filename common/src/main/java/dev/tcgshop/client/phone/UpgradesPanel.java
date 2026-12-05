@@ -142,7 +142,7 @@ public final class UpgradesPanel {
                 long cost = PhoneClient.cost(i);
                 boolean armed = armedTier == i && now() - armedAt < 3;
                 boolean afford = balance() >= cost;
-                Component label = armed ? Component.translatable("tcgshop.phoneup.confirm") : Component.literal("₽ " + compact(cost));
+                Component label = armed ? Component.translatable("tcgshop.phoneup.confirm") : Component.literal(compact(cost));
                 Ui.button(ctx, bx, bby, bwBtn, 20, label, mouseX, mouseY, afford, armed ? 0xFF2E9C5A : accent);
                 if (afford && Ui.in(mouseX, mouseY, rx, y, rw, h)) {
                     sink.add(bx, Math.max(bby, y), bwBtn, Math.min(20, y + h - Math.max(bby, y)), () -> {
@@ -169,7 +169,7 @@ public final class UpgradesPanel {
                             PhoneClient.tierName(i), PriceService.format(cost)).getVisualOrderText()));
             } else {
                 LockIcon.draw(ctx, bx + bwBtn / 2 - 4 - tr.width(compact(PhoneClient.cost(i))) / 2 - 6, bby + 5, 10, 0xFF6A6F88);
-                ctx.drawString(tr, "₽ " + compact(PhoneClient.cost(i)), bx + bwBtn / 2 - tr.width(compact(PhoneClient.cost(i))) / 2 + 2, bby + 7, 0xFF8A8FA8, false);
+                ctx.drawString(tr, compact(PhoneClient.cost(i)), bx + bwBtn / 2 - tr.width(compact(PhoneClient.cost(i))) / 2 + 2, bby + 7, 0xFF8A8FA8, false);
             }
         }
         ctx.disableScissor();

@@ -184,7 +184,7 @@ public final class ThiefTiers {
                 owner.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 0.9f, 0.9f);
             }
         } else if (z.guard && GuardUpgrades.level(world.getServer(), z.id, GuardUpgrades.Stat.DETECTION) >= 3 && owner != null) {
-            owner.displayClientMessage(Component.translatable("tcgshop.robbery.radio", z.guardName).withStyle(ChatFormatting.GOLD), false);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.robbery.radio", z.guardName).withStyle(ChatFormatting.GOLD));
         }
     }
 
@@ -195,13 +195,13 @@ public final class ThiefTiers {
         if (tier == HEIST) {
             world.playSound(null, c.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 4f, 1f);
             Component bc = Component.translatable("tcgshop.heist.broadcast", z.ownerName, items, PriceService.format(value)).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
-            for (ServerPlayer p : world.getServer().getPlayerList().getPlayers()) p.displayClientMessage(bc, false);
+            for (ServerPlayer p : world.getServer().getPlayerList().getPlayers()) dev.tcgshop.phone.PhoneMessages.notice(p, bc);
             if (owner != null) title(owner, Component.translatable("tcgshop.heist.strike_title").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD),
                     Component.translatable("tcgshop.heist.strike_sub", items).withStyle(ChatFormatting.GOLD));
         } else if (owner != null) {
             title(owner, Component.translatable("tcgshop.robbery.strike_title").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
                     Component.translatable("tcgshop.robbery.strike_sub", items).withStyle(ChatFormatting.GOLD));
-            owner.displayClientMessage(Component.translatable("tcgshop.robbery.strike_chat", c.getDisplayName(), items, PriceService.format(value)).withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable("tcgshop.robbery.strike_chat", c.getDisplayName(), items, PriceService.format(value)).withStyle(ChatFormatting.RED));
         }
     }
 
@@ -219,12 +219,12 @@ public final class ThiefTiers {
         PhoneMessages.send(world.getServer(), z.owner, "tcgshop.msg.sender.security", Component.translatable(k, items, PriceService.format(value)), heist);
         ServerPlayer owner = world.getServer().getPlayerList().getPlayer(z.owner);
         if (owner != null) {
-            owner.displayClientMessage(Component.translatable(k, items, PriceService.format(value)).withStyle(foiled ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(owner, Component.translatable(k, items, PriceService.format(value)).withStyle(foiled ? ChatFormatting.GREEN : ChatFormatting.RED));
             if (foiled) {
                 dev.tcgshop.advancement.CardAdvancements.grant(owner, heist ? "stop_heist" : "stop_robbery");
                 if (heist) {
                     Component bc = Component.translatable("tcgshop.heist.foiled_broadcast", z.ownerName).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
-                    for (ServerPlayer p : world.getServer().getPlayerList().getPlayers()) p.displayClientMessage(bc, false);
+                    for (ServerPlayer p : world.getServer().getPlayerList().getPlayers()) dev.tcgshop.phone.PhoneMessages.notice(p, bc);
                 }
             }
         }

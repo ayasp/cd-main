@@ -38,12 +38,12 @@ public final class ShopProtection {
             if ((z == null || z.canManage(player.getUUID())) && state.getBlock() instanceof WideDoorBlock)
                 z = WideDoorBlock.foreignZone(sw, player, WideDoorBlock.partsOf(state, pos)); // 1.2: every size
             if (z != null && !z.canManage(player.getUUID())) {
-                player.displayClientMessage(Component.translatable("tcgshop.shop.protected", z.ownerName).withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.protected", z.ownerName).withStyle(ChatFormatting.RED));
                 return false;
             }
             // 1.2: the shop core stays the owner's: a partner can't break it (that would make the shop dormant)
             if (z != null && state.getBlock() instanceof ShopCoreBlock && pos.equals(z.core) && !z.owner.equals(player.getUUID())) {
-                player.displayClientMessage(Component.translatable("tcgshop.partner.core_owner_only", z.ownerName).withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.partner.core_owner_only", z.ownerName).withStyle(ChatFormatting.RED));
                 return false;
             }
             return true;
@@ -60,7 +60,7 @@ public final class ShopProtection {
             BlockEntity be = world.getBlockEntity(target);
             if (targetZone != null && !targetZone.canManage(player.getUUID()) && be instanceof Container && !(be instanceof ShopDisplayBlockEntity)
                     && !player.isShiftKeyDown()) {
-                player.displayClientMessage(Component.translatable("tcgshop.shop.protected", targetZone.ownerName).withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.protected", targetZone.ownerName).withStyle(ChatFormatting.RED));
                 return InteractionResult.FAIL;
             }
 
@@ -68,25 +68,25 @@ public final class ShopProtection {
             BlockPos place = new BlockPlaceContext(player, hand, held, hit).getClickedPos();
             ShopZones.Zone z = zones.at(place);
             if (z != null && !z.canManage(player.getUUID())) {
-                player.displayClientMessage(Component.translatable("tcgshop.shop.protected", z.ownerName).withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.protected", z.ownerName).withStyle(ChatFormatting.RED));
                 return InteractionResult.FAIL;
             }
             if (bi.getBlock() instanceof ShopFurniture sf && sf.shopOnly() && (z == null || !z.canManage(player.getUUID()))) {
-                player.displayClientMessage(Component.translatable("tcgshop.shop.furniture_outside").withStyle(ChatFormatting.RED), true);
+                dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.furniture_outside").withStyle(ChatFormatting.RED));
                 return InteractionResult.FAIL;
             }
             // 1.0: the Paper stall has room for a single selling display (home displays don't count)
             if (bi.getBlock() instanceof ShopDisplayBlock db && !db.home && z != null) {
                 int max = z.tierInfo().maxDisplays;
                 if (max > 0 && sellingDisplays(sw, z) >= max) {
-                    player.displayClientMessage(Component.translatable("tcgshop.shop.stall_display_limit",
-                            Component.translatable("tcgshop.shop.tier." + z.tierInfo().key), max).withStyle(ChatFormatting.RED), true);
+                    dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.stall_display_limit",
+                            Component.translatable("tcgshop.shop.tier." + z.tierInfo().key), max).withStyle(ChatFormatting.RED));
                     return InteractionResult.FAIL;
                 }
                 // ...and it must be a small one: few slots (EconomyConfig.stallMaxDisplaySlots) and no RGB display
                 if (max > 0 && !isSmallDisplay(db)) {
-                    player.displayClientMessage(Component.translatable("tcgshop.shop.stall_display_too_big",
-                            Component.translatable("tcgshop.shop.tier." + z.tierInfo().key), stallMaxSlots()).withStyle(ChatFormatting.RED), true);
+                    dev.tcgshop.phone.PhoneMessages.notice(player, Component.translatable("tcgshop.shop.stall_display_too_big",
+                            Component.translatable("tcgshop.shop.tier." + z.tierInfo().key), stallMaxSlots()).withStyle(ChatFormatting.RED));
                     return InteractionResult.FAIL;
                 }
             }

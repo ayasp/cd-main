@@ -26,7 +26,9 @@ public class PhoneConfig {
     /** Cost of each tier (index 0 = Basic, always free). */
     public long[] tierCosts = PhoneTier.DEFAULT_COSTS.clone();
     /** Max pack price (market USD) per tier 0..5; tier 6 has no limit. */
-    public double[] packUsdLimits = PhoneTier.DEFAULT_PACK_USD.clone();
+    public double[] packYenLimits = null;
+    /** Old key (USD, before 1.5): read once, turned into 円 (x 1,000), then cleared. */
+    public double[] packUsdLimits = null;
     /** Daily call of the top tier (Collector or Wholesaler). */
     public boolean callsEnabled = true;
     /** 1.1: phone tier from which the Furniture Seller can be called once per day (1 = Plus); above 6 = never. Absent in older files: 1. */
@@ -84,9 +86,9 @@ public class PhoneConfig {
     private void fillHelp() {
         _help.clear();
         _help.put("enabled", "false = no upgrades: everyone has the full phone.");
-        _help.put("tierCosts", "CobbleDollars cost of each tier: Basic, Plus, Pro, Ultra, Max, Elite, MasterBall Edition.");
-        _help.put("packUsdLimits", "Max pack price (market USD) of the sets you can buy at tiers 0..5 (boxes included). Tier 6 has no limit.");
-        _help.put("callsEnabled", "Daily call of the MasterBall Edition tier (Collector or Wholesaler).");
+        _help.put("tierCosts", "CobbleDollars cost of each tier: Basic, Plus, Pro, Ultra, Max, Elite, マスターボールエディション.");
+        _help.put("packYenLimits", "Max pack price (円) of the sets you can buy at tiers 0..5 (boxes included). Tier 6 has no limit.");
+        _help.put("callsEnabled", "Daily call of the マスターボールエディション tier (Collector or Wholesaler).");
         _help.put("furnitureCallMinTier", "Phone tier from which the Furniture Seller can be called once per Minecraft day (1 = Plus). 7 or more = never.");
         _help.put("legacyShopOwnerTier/legacyPlayerTier", "Starting tier for players who already had a shop / had already played before 0.9.");
         _help.put("legacyKeepsApps", "Players from before 0.9 keep all the apps they already had.");
@@ -94,7 +96,7 @@ public class PhoneConfig {
         _help.put("loansEnabled", "Wholesaler loans offered by phone message (from loanMinTier). false = no new offers.");
         _help.put("loanMinTier", "Minimum phone tier to get loan offers (2 = Pro).");
         _help.put("loanMaxAmount", "Hard cap of any loan offer.");
-        _help.put("loanAmountByTier", "Largest offer per phone tier (Basic..MasterBall Edition) with average credit; credit scales it x0.5..x1.5.");
+        _help.put("loanAmountByTier", "Largest offer per phone tier (Basic..マスターボールエディション) with average credit; credit scales it x0.5..x1.5.");
         _help.put("loanOfferGapDays", "Average in-game days between offers per phone tier; good credit x0.7, bad credit x1.6.");
         _help.put("loanTermDays", "In-game days to repay per phone tier.");
         _help.put("loanRateMin/loanRateMax", "Interest of the best / worst credit score (0.10 = 10%).");
@@ -113,9 +115,13 @@ public class PhoneConfig {
         if (tierCosts != null) for (int i = 1; i < Math.min(c.length, tierCosts.length); i++) c[i] = Math.max(0, Math.min(1_000_000_000_000L, tierCosts[i]));
         c[0] = 0;
         tierCosts = c;
-        double[] u = PhoneTier.DEFAULT_PACK_USD.clone();
-        if (packUsdLimits != null) for (int i = 0; i < Math.min(u.length, packUsdLimits.length); i++) u[i] = Math.max(0, packUsdLimits[i]);
-        packUsdLimits = u;
+        double[] u = PhoneTier.DEFAULT_PACK_YEN.clone();
+        double[] src = packYenLimits;
+        double mult = 1;
+        if (src == null && packUsdLimits != null) { src = packUsdLimits; mult = dev.tcgshop.pricing.PriceService.YEN_PER_USD; }
+        if (src != null) for (int i = 0; i < Math.min(u.length, src.length); i++) u[i] = Math.max(0, src[i] * mult);
+        packYenLimits = u;
+        packUsdLimits = null;
         legacyShopOwnerTier = Math.max(0, Math.min(PhoneTier.MAX_LEVEL, legacyShopOwnerTier));
         legacyPlayerTier = Math.max(0, Math.min(PhoneTier.MAX_LEVEL, legacyPlayerTier));
         boxMinTier = Math.max(0, Math.min(PhoneTier.MAX_LEVEL, boxMinTier));

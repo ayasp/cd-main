@@ -60,7 +60,7 @@ public final class BoxGloves {
         // review fix: a whole box (up to 16 = 576 packs, thousands of cards) is only opened straight into a General Binder;
         // a Personal Binder holds 25 and the rest would spill into the inventory and onto the ground in one tick
         if (dev.tcgshop.collection.CollectionService.ownedBinderId(p) == null) {
-            p.displayClientMessage(Component.translatable("tcgshop.box_gloves.need_binder").withStyle(ChatFormatting.RED), false);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.box_gloves.need_binder").withStyle(ChatFormatting.RED));
             return;
         }
         Item sealed = BoosterBox.sealedFor(set);

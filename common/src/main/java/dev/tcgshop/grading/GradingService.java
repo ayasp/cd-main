@@ -98,15 +98,15 @@ public final class GradingService extends SavedData {
             fee += service.fee(ShopServer.priceOf(st.copyWithCount(1), 1.0));
             if (valid.size() >= Grading.MAX_PER_ORDER) break;
         }
-        if (fakes > 0) p.displayClientMessage(Component.translatable("tcgshop.fake.grade_refused", fakes).withStyle(ChatFormatting.RED), false); // 1.3 (C4b)
+        if (fakes > 0) dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.fake.grade_refused", fakes).withStyle(ChatFormatting.RED)); // 1.3 (C4b)
         if (valid.isEmpty()) {
-            p.displayClientMessage(Component.translatable("tcgshop.grade.none_selected").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.grade.none_selected").withStyle(ChatFormatting.RED));
             return;
         }
         double evf = dev.tcgshop.events.EventManager.gradingFeeFactor(p, false); // 0.9 events: "expert visit"
         if (evf < 1) fee = Math.max(1, Math.round(fee * evf));
         if (!CobbleDollarsBridge.tryCharge(p, fee)) {
-            p.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(fee)).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.shop.no_money", PriceService.format(fee)).withStyle(ChatFormatting.RED));
             return;
         }
         if (evf < 1) dev.tcgshop.events.EventManager.gradingFeeFactor(p, true);
@@ -130,8 +130,8 @@ public final class GradingService extends SavedData {
         s.orders.computeIfAbsent(p.getUUID(), k -> new ArrayList<>()).add(o);
         s.setDirty();
         p.level().playSound(null, p.blockPosition(), SoundEvents.BOOK_PUT, SoundSource.PLAYERS, 1f, 1.2f);
-        p.displayClientMessage(Component.translatable("tcgshop.grade.sent", o.cards.size(), Component.translatable("tcgshop.grade.service." + service.key),
-                Component.literal(PriceService.format(fee)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.AQUA), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.grade.sent", o.cards.size(), Component.translatable("tcgshop.grade.service." + service.key),
+                Component.literal(PriceService.format(fee)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.AQUA));
         CardAdvancements.grant(p, "grade_send");
     }
 
@@ -159,11 +159,11 @@ public final class GradingService extends SavedData {
         }
         fee = (fee); // 1.3 (C3): the player's own Restoration lab
         if (valid.isEmpty()) {
-            p.displayClientMessage(Component.translatable("tcgshop.restore.none_selected").withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.restore.none_selected").withStyle(ChatFormatting.RED));
             return;
         }
         if (!CobbleDollarsBridge.tryCharge(p, fee)) {
-            p.displayClientMessage(Component.translatable("tcgshop.shop.no_money", PriceService.format(fee)).withStyle(ChatFormatting.RED), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.shop.no_money", PriceService.format(fee)).withStyle(ChatFormatting.RED));
             return;
         }
         ; // 1.3 (C6): VIP membership cashback
@@ -180,8 +180,8 @@ public final class GradingService extends SavedData {
         s.orders.computeIfAbsent(p.getUUID(), k -> new ArrayList<>()).add(o);
         s.setDirty();
         p.level().playSound(null, p.blockPosition(), SoundEvents.BOOK_PUT, SoundSource.PLAYERS, 1f, 0.9f);
-        p.displayClientMessage(Component.translatable("tcgshop.restore.sent_speed", o.cards.size(), Component.translatable("tcgshop.grade.service." + Grading.RESTORE_SPEEDS[speed]),
-                Component.literal(PriceService.format(fee)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.AQUA), false);
+        dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.restore.sent_speed", o.cards.size(), Component.translatable("tcgshop.grade.service." + Grading.RESTORE_SPEEDS[speed]),
+                Component.literal(PriceService.format(fee)).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.AQUA));
     }
 
     /** Restorer fee of one damaged card (from the value of the same card undamaged and ungraded), Standard speed. */
@@ -201,7 +201,7 @@ public final class GradingService extends SavedData {
         for (Order x : mine) if (x.id == id) o = x;
         if (o == null) return;
         if (now(p.getServer()) < o.ready) {
-            p.displayClientMessage(Component.translatable("tcgshop.grade.not_ready").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.grade.not_ready").withStyle(ChatFormatting.GRAY));
             return;
         }
         long[] va = new long[2];
@@ -224,7 +224,7 @@ public final class GradingService extends SavedData {
             mine.remove(o);
         }
         if (graded.isEmpty()) {
-            p.displayClientMessage(Component.translatable("tcgshop.grade.not_ready").withStyle(ChatFormatting.GRAY), true);
+            dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.grade.not_ready").withStyle(ChatFormatting.GRAY));
             return;
         }
         s.setDirty();
@@ -316,7 +316,7 @@ public final class GradingService extends SavedData {
                 o.notified = true;
                 s.setDirty();
                 if (done.add(p.getUUID())) {
-                    p.displayClientMessage(Component.translatable("tcgshop.grade.ready", o.cards.size()).withStyle(ChatFormatting.GREEN), false);
+                    dev.tcgshop.phone.PhoneMessages.notice(p, Component.translatable("tcgshop.grade.ready", o.cards.size()).withStyle(ChatFormatting.GREEN));
                     p.playNotifySound(SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 1f, 1.5f);
                 }
             }

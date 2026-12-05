@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * config/tcgshop-economy.json — all economy numbers that are not card/pack prices
- * (those come from the market data and from cobbleDollarsPerUsd in tcgshop.json).
+ * (those come from the market data; the exchange rate is fixed at 1 USD = 1,000 円).
  * Can be edited with the game running and applied with /tcgshop reload (clients receive the new values).
  */
 public class EconomyConfig {
@@ -58,7 +58,7 @@ public class EconomyConfig {
     // ---- 0.3: furniture (CobbleFurnies / plushies) and reputation
     public double furniturePriceMultiplier = 1.0, furnitureSellerFactor = 0.9, furnitureWholesalerFactor = 1.0, furniturePhoneFactor = 1.15;
     public double furnitureSellerBuyback = 0.5, furnitureOtherBuyback = 0.35;
-    public double furnitureSellerChance = 0.35;
+    public double furnitureSellerChance = 0.0875;
     /** Reputation: above repSoftCap there are diminishing returns (higher repTopExponent = harder to reach 100). */
     public int repSoftCap = 60;
     public double repTopExponent = 1.7;
@@ -85,7 +85,7 @@ public class EconomyConfig {
     public double customerDemand = 1.0;
 
     /** House duels by level (easy, normal, hard, champion): reward on win, penalty on loss in league. 1.3: rewards 100k / 200k / 400k / 800k. */
-    public long[] houseDuelRewards = {100_000, 200_000, 400_000, 800_000};
+    public long[] houseDuelRewards = {500, 2_000, 5_000, 20_000};
     public long[] houseDuelPenalties = {200, 400, 800, 1_500};
     /** 1.3 migration marker: houseDuelRewards moved from the old default {800, 1500, 3000, 6000}. Absent in old files = 0. */
     public int duelRewardsVersion = 0;
@@ -122,7 +122,7 @@ public class EconomyConfig {
     /** Chance per opened pack of a loot coin dropping. */
     public double lootCoinChancePerPack = 1 / 140.0;
     /** Locks the N sets with the most expensive pack: not sold nor found in chests, kits, Mystery Box or NPCs (0 = none). */
-    public int lockTopPackSets = 5;
+    public int lockTopPackSets = 0; // 1.6: off, the phone tiers unlock packs and boxes from the cheapest up instead
     /** Minimum shop tier to be able to BUY those sets on the phone and from the Wholesaler (wood, stone, iron, gold, diamond, emerald, netherite). */
     public String lockedPacksMinShopTier = "diamond";
     /** Chance, in any chest, of finding a pack from the locked sets (0.00001 = 0.001 %). */
@@ -165,7 +165,7 @@ public class EconomyConfig {
     public int uniqueCollectorPlayTicks = 60_000;
     public long uniqueCollectorOffer = 5_000;
     /** Extra Wholesaler visits for players without a shop: chance of each of the two extra rolls every half day. 0 = off. */
-    public double wholesalerNoShopChance = 0.35;
+    public double wholesalerNoShopChance = 0.0875;
     /** 1.0 migration marker: starterPackCount in tcgshop.json moved from the old default 3 to 5. Absent in old files = 0. */
     public int starterPacksVersion = 0;
 
@@ -185,24 +185,6 @@ public class EconomyConfig {
     public int tableChairRadius = 2;
     /** Without CobbleFurnies or Cozyhome installed, bottom-half stairs count as chairs (so the table stays usable). */
     public boolean tableStairsWithoutFurnitureMods = true;
-    /** Chance, every 5 s while you stand near a ready table in a shop, that a customer challenges you to a match. */
-    public double tableChallengeChance = 0.02;
-    /** Minimum seconds between two customer challenges to the same player. */
-    public int tableChallengeCooldownSeconds = 600;
-    /** Chance, every 5 s per free ready table in a visited shop, that two customers sit down to play a match. */
-    public double tableExhibitionChance = 0.025;
-    /** How long (seconds) two customers play at the table: random between min and max. */
-    public int tableExhibitionMinSeconds = 60, tableExhibitionMaxSeconds = 150;
-
-    // --- 1.0 Wandering Duelist (world/duelist; values are clamped where they are read) ---
-    /** Chance, every 30 s of daytime per eligible player (Overworld surface, outside shops), that the Wandering Duelist sets up nearby. 0 = off. */
-    public double duelistChance = 0.008;
-    /** Prize for beating him, and the most cash he takes when you lose (with no cash on you he takes one random inventory stack). */
-    public long duelistPrize = 10_000, duelistMaxTake = 50_000;
-    /** 1.0 beta 3: the stake is held when you accept; who carries cash must stake at least this much (no cash at all = the item rule). */
-    public long duelistMinStake = 1_000;
-    /** Minimum seconds between two Wandering Duelist encounters for the same player. */
-    public int duelistCooldownSeconds = 3_600;
 
     // --- 1.0 store discount event (shop/Discounts; values are clamped where they are read) ---
     /** Chance, once per Minecraft day (24,000 ticks), that one store item goes on sale. 0 = off. */
@@ -374,6 +356,27 @@ public class EconomyConfig {
     /** カードの世代倍率（1世代ごと）。パックと箱は2倍のまま、カードは1.75倍。 */
     public double cardGenerationMult = 1.75;
 
+    /**
+     * 1.6 (owner): single pack price of each generation, in 円 (index 0 = generation 1 ... index 9 = generation 10).
+     * 200 円 in generation 1 up to 2,000 円 in generation 10 (about ×1.29 per generation). It replaces the market price and
+     * box / 36 for every set that has a generation in setGeneration. packPriceByGenerationOn = false: the old pricing.
+     * A generation above the list uses the last value.
+     */
+    public boolean packPriceByGenerationOn = true;
+    public long[] packPriceByGeneration = {200, 260, 330, 430, 560, 720, 930, 1_200, 1_550, 2_000};
+
+    /**
+     * 1.6 (owner): card prices come from the pack price, not from the real market data. Base price of a card =
+     * pack price of its generation (packPriceByGeneration) × commonCardRatio (commons: 200 円 × 0.05 = 10 円 in
+     * generation 1, 2,000 円 × 0.05 = 100 円 in generation 10) × rarityMult[rarity] × the card's fixed variation.
+     * cardPriceByGenerationOn = false: the old pricing from the market data.
+     */
+    public boolean cardPriceByGenerationOn = true;
+    public double commonCardRatio = 0.05;
+    /** 1.6 (owner): a box costs packsPerBox × its single pack price (every set with a generation). false = the fixed box prices below. */
+    public boolean boxPriceFromPacks = true;
+    public int packsPerBox = 36;
+
     /** セットID → 世代番号（1 = Original Series、10 = Mega Evolution）。対応表にないセットは ×1。 */
     public java.util.Map<String, Integer> setGeneration = new java.util.LinkedHashMap<String, Integer>() {{
         // 1 Original Series（1999〜2000年）
@@ -406,7 +409,7 @@ public class EconomyConfig {
      */
     public java.util.Map<String, Double> rarityMult = new java.util.LinkedHashMap<String, Double>() {{
         // 捨て値（外れ）
-        put("common", 0.1); put("uncommon", 0.25); put("rare", 0.5);
+        put("common", 1.0); put("uncommon", 0.25); put("rare", 0.5);
         // 当たり
         put("holo_rare", 7.1); put("rare_holo_v", 59.0); put("rare_holo_vstar", 36.0); put("rare_holo_vmax", 24.0);
         put("rare_holo_ex", 3.4); put("rare_holo_gx", 8.5); put("double_rare", 78.0); put("pikachu_rare", 100.0);
@@ -441,9 +444,12 @@ public class EconomyConfig {
 
     private void fillHelp() {
         _help.clear();
+        _help.put("cardPriceByGeneration", "1.6: card prices ignore the real market data. Base price = the generation's single pack price (packPriceByGeneration) × commonCardRatio (0.05) × rarityMult[rarity] × the card's fixed variation. Sets without a generation count as generation 1. The daily market trend still applies. cardPriceByGenerationOn false = old pricing from the market data.");
+        _help.put("boxPriceFromPacks/packsPerBox", "1.6: a booster box costs packsPerBox (36) × the single pack price of its set, so every box follows the pack prices. false = the fixed box prices in sealedBoxPrices / the market data.");
+        _help.put("packPriceByGeneration", "1.6: single pack price in 円 for each generation (index 0 = generation 1 ... index 9 = generation 10; a later generation uses the last value). It replaces the market price and box / 36 for every set listed in setGeneration (box prices are not changed). packPriceByGenerationOn false = old pricing.");
         _help.put("achievementReward", "Money (in 円) paid when the player opens an achievement message. Achievements arrive as phone messages (subject = name, body = description). 0 = no reward.");
-        _help.put("aplicar", "Edit this file and run /tcgshop reload (operator) or restart. Card/pack prices are tuned with cobbleDollarsPerUsd in tcgshop.json or with a datapack.");
-        _help.put("itemPrices", "Fixed price of each furniture piece/tool/shop core (shop_core_*) in CobbleDollars.");
+        _help.put("aplicar", "Edit this file and run /tcgshop reload (operator) or restart. Card and pack prices come from the market data (fixed rate: 1 USD = 1,000 円) or a datapack.");
+        _help.put("itemPrices", "Fixed price of each furniture piece/tool/shop core (shop_core_*) in 円.");
         _help.put("oneShopPerPlayer", "1.0: a player can own only one shop until one of their shops is Amethyst or higher. Players who already own several keep them. false = no limit.");
         _help.put("maxShopsPerPlayer", "1.0: most shops a player may own in total, even from Amethyst on. Players who already own more keep them but cannot open another. 0 = no cap.");
         _help.put("stallMaxDisplaySlots", "1.0: the Paper stall only accepts one small selling display: at most this many slots, and never an RGB display.");
@@ -451,7 +457,7 @@ public class EconomyConfig {
         _help.put("phoneSellRate/wholesalerSellRate", "What they pay for your cards in quick-sell (0.5 = 50% of the value).");
         _help.put("pokeBallSellPrice/megaStoneSellPrice", "What the Wholesaler pays per Cobblemon Poke Ball, and what any trader (Wholesaler, Wandering Collector, Furniture Vendor) pays per Mega Stone. 0 = not bought. Vanilla items are priced in tcgshop-vanilla-prices.json.");
         _help.put("customerDemand", "Multiplier for customers arriving at your shop.");
-        _help.put("houseDuelRewards/houseDuelPenalties", "Reward and penalty of duels against the house per level: easy, normal, hard, champion. 1.3 defaults: rewards 100,000 / 200,000 / 400,000 / 800,000 (files that still had the old 800 / 1,500 / 3,000 / 6,000 are moved to them; customized values are kept). The reward is paid for a win against the house (friendly or League; the Wandering Duelist and tournaments pay their own prizes instead) for the first houseDuelDailyWins such wins per player per real day (UTC, friendly and League together; 0 = no limit); later wins pay nothing. The penalty only applies when losing a League match vs the AI. The difficulty in tcgshop.json can raise the rewards (Easy: income multiplier) but never lowers them.");
+        _help.put("houseDuelRewards/houseDuelPenalties", "Reward and penalty of duels against the house per level: easy, normal, hard, champion. 1.3 defaults: rewards 500 / 2,000 / 5,000 / 20,000 円 (files that still had the old 800 / 1,500 / 3,000 / 6,000 are moved to them; customized values are kept). The reward is paid for a win against the house (friendly or League; the Wandering Duelist and tournaments pay their own prizes instead) for the first houseDuelDailyWins such wins per player per real day (UTC, friendly and League together; 0 = no limit); later wins pay nothing. The penalty only applies when losing a League match vs the AI. The difficulty in tcgshop.json can raise the rewards (Easy: income multiplier) but never lowers them.");
         _help.put("pvpHouseBonus/pvpHouseBonusDailyWins", "1.3: when a League match between two players ends with a winner (phone queue or play table; not friendly challenges nor tournament matches), the house pays the winner pvpHouseBonus, for at most pvpHouseBonusDailyWins such wins per player per real day (UTC; counted in the League save). Anti-farming: at most pvpHouseBonusPerOpponent of those paid wins per day against the same opponent, and only if the match reached pvpHouseBonusMinTurns turns and lasted pvpHouseBonusMinMinutes real minutes (an early concede pays nothing). The difficulty in tcgshop.json can raise it (Easy: income multiplier) but never lowers it. pvpHouseBonus or pvpHouseBonusDailyWins 0 = off.");
         _help.put("lockTopPackSets", "The N sets with the most expensive sealed pack (e.g. Base Set) cannot be obtained: not from shops, chests, the starter kit, the Mystery Box or NPCs. 0 = off. Ones you already own are not touched.");
         _help.put("lockedPacksMinShopTier", "Shop tier you need to buy the locked sets on the phone and from the Wholesaler.");
@@ -466,7 +472,7 @@ public class EconomyConfig {
         _help.put("uniqueCollector*", "1.0: one-time unique collector. After uniqueCollectorPlayTicks of play time (60,000 = 2.5 Minecraft days) he visits once and offers uniqueCollectorOffer for one card you own.");
         _help.put("wholesalerNoShopChance", "1.0: players without a shop get two extra Wholesaler rolls every half Minecraft day with this chance each. 0 = off.");
         _help.put("gradingBaseFees/gradingValuePct", "Grading cost per card: fixed + % of the value (economy, standard, express).");
-        _help.put("restore*/damagedValueFactor", "1.2: Grade-Breaking Pliers crack a slab below Grade 5.0 into a partially damaged card worth damagedValueFactor of the undamaged card (at most 0.39). The Card Restorer (phone, CobbleGrade app, Restore tab) charges restoreBaseFee + restoreValuePct of the undamaged value per card and takes restoreHours in-game hours. It returns the card graded with a new certificate: the grade is rolled like normal grading (the owner whole-grade table of its print era, 2016 or earlier = old, with a random decimal) and if that roll is below the grade the slab had, the card keeps the cracked grade instead (never worse). restoreHighChance and restoreHighChanceOld are legacy keys and no longer change anything. 1.3 speeds (picked in the Restore tab): Economy takes restoreEconomyHours, Standard restoreHours, Express restoreExpressHours, and the fee is multiplied by restoreSpeedFeeMult (economy, standard, express; default x0.7 / x1 / x2). The difficulty in tcgshop.json multiplies the fees (costs).");
+        _help.put("restore*/damagedValueFactor", "1.2: Grade-Breaking Pliers crack a slab below Grade 5.0 into a partially damaged card worth damagedValueFactor of the undamaged card (at most 0.39). The Card Restorer (phone, グレード app, Restore tab) charges restoreBaseFee + restoreValuePct of the undamaged value per card and takes restoreHours in-game hours. It returns the card graded with a new certificate: the grade is rolled like normal grading (the owner whole-grade table of its print era, 2016 or earlier = old, with a random decimal) and if that roll is below the grade the slab had, the card keeps the cracked grade instead (never worse). restoreHighChance and restoreHighChanceOld are legacy keys and no longer change anything. 1.3 speeds (picked in the Restore tab): Economy takes restoreEconomyHours, Standard restoreHours, Express restoreExpressHours, and the fee is multiplied by restoreSpeedFeeMult (economy, standard, express; default x0.7 / x1 / x2). The difficulty in tcgshop.json multiplies the fees (costs).");
         _help.put("repSoftCap/repTopExponent", "Above repSoftCap reputation has diminishing returns (higher exponent = harder to reach 100).");
         _help.put("repRiseRate/repMaxRisePerUpdate/repFallRate", "How fast reputation moves toward its target each minute: fraction of the gap when rising (with a points cap) and when falling.");
         _help.put("repSalesForMax", "Sales needed to be able to reach reputation 100 (before that there is a lower ceiling). 0 = no sales ceiling.");
@@ -474,8 +480,7 @@ public class EconomyConfig {
         _help.put("repPremiumSealedBonus", "Multiplier on the accepted markup for packs, boxes and the Mystery Box.");
         _help.put("repPenaltyBelow/repPenaltyMax", "Below that reputation customers want below-market prices (down to -repPenaltyMax at reputation 0).");
         _help.put("fiveStarMood", "Mood a customer needs to leave 5 stars (starts at 3; a good purchase adds 2-3).");
-        _help.put("table*", "1.0: the play table needs tableChairsRequired chairs (CobbleFurnies or any modded seat) within tableChairRadius blocks. With chairs, customers may challenge you (tableChallengeChance every 5 s, tableChallengeCooldownSeconds between challenges) or two of them sit and play a match for a while (tableExhibitionChance every 5 s).");
-        _help.put("duelist*", "1.0: Wandering Duelist. During the day, every 30 s, each player on the Overworld surface outside a shop has duelistChance of a pro player setting up a play table and two chairs on flat natural ground nearby (duelistCooldownSeconds between encounters; needs CobbleDollars). He challenges you to one Hard real-TCG match. On accept he holds your stake: all the cash you carry up to duelistMaxTake (at least duelistMinStake, or no cash at all). Win = the stake back + duelistPrize; lose = he keeps the stake, or one random inventory stack if you carried no cash; a draw or a match that never starts = the stake back. Then he packs up and vanishes.");
+        _help.put("table*", "1.0: the play table needs tableChairsRequired chairs (CobbleFurnies or any modded seat) within tableChairRadius blocks before anyone can play at it.");
         _help.put("uniqueCustomerChance", "1.0: chance that an arriving customer is one of the 10 unique customers (rainbow names, own lines). The excellent customer (Don Aurelio) and the known thief (Vinnie Vex) are rarer; none comes twice the same day.");
         _help.put("armedThieves", "1.0: popular shops (reputation, tier, sales) attract better thieves. Armed robbers (Copper tier+) and heist crews (Gold tier+, empty every display) are very rare; armedThiefChanceMult scales their chance, robberyCooldownDays / heistCooldownDays space them out. Kill them before they escape to get the stock back.");
         _help.put("guardUpgradeCostMult", "1.0: price multiplier of the guard upgrades (armor, weapon, training, detection; sneak + right-click your guard).");
@@ -494,7 +499,7 @@ public class EconomyConfig {
         _help.put("npcsIgnoredByMobs", "1.2: hostile mobs (zombies, skeletons, raiders... and other mods' mobs) never target or hurt the mod's NPCs (customers, staff, collectors, traders, scalpers...). Players' tamed pets are not affected. false = vanilla behaviour.");
         _help.put("maxTipPerCustomer", "1.1: hard cap of what a single customer can tip in total (checkout tip, tip inside a deal and the event tip), after every multiplier. Never above 50,000.");
         _help.put("salesHistoryMax", "1.3.5: most lines the sales history of each shop keeps (sales and buys, phone Shop app > History); the oldest are dropped. 50-20,000.");
-        _help.put("sealedBoxPrices", "1.3.5: fixed market price in CobbleDollars of a set's sealed booster box, by set id (sridge = Skyridge, aquapolis = Aquapolis, baseset = Base Set; default 12,671,937 each). It ignores the daily market trend and the data price; customers pay it at market, the Wholesaler / phone sell it times wholesalerBuyFactor / phoneBuyFactor, and sealed cases are priced from it. Remove a set (or set 0) to price its box from the data again.");
+        _help.put("sealedBoxPrices", "1.3.5: fixed market price in 円 of a set's sealed booster box, by set id (sridge = Skyridge, aquapolis = Aquapolis, baseset = Base Set; default 12,671,937 each). It ignores the daily market trend and the data price; customers pay it at market, the Wholesaler / phone sell it times wholesalerBuyFactor / phoneBuyFactor, and sealed cases are priced from it. Remove a set (or set 0) to price its box from the data again.");
         _help.put("sealedPackPriceAs", "1.3.5: set id -> set id whose single booster pack price (and daily trend) it copies, so those packs always cost the same (default: none). One hop only. Ignored for sets with a fixed box price while sealedPackFromBox is true.");
         _help.put("sealedPackFromBox", "1.3.5: true (default) = a set listed in sealedBoxPrices sells its single packs at exactly box price / 36 (Skyridge, Aquapolis and Base Set: 351,998 each), with no daily trend, so opening a box and selling its 36 packs never makes a profit. false = those packs are priced from the data (or sealedPackPriceAs) again.");
         _help.put("thiefBaseChance/thiefRepAdd1-4/thiefGuardReduce/thiefDetectorReduce",
@@ -506,7 +511,7 @@ public class EconomyConfig {
         _help.put("charm*", "1.1: when a customer's first offer is already good for you, haggling makes them leave; instead you can tell a joke, give a compliment, tell a story or make small talk (charmChance* base success, + up to charmCharismaBonus at charisma 20, plus or minus by personality). Success raises the tip (or lowers a seller's price); charmMaxPerDeal attempts per deal (+1 from charisma 10), each option once.");
         _help.put("decorDifficulty", "1.1: how much decor the shop's decoration liking needs (Manager Goggles bar, decor tooltips). 1 = default, 2 = twice as much.");
         _help.put("statue*", "1.1: luxury statues (Furniture Vendor exclusives) in the shop: +statueSpawnBonusPerTier customer arrivals and +statueBuyBonusPerTier buy chance per tier of the best statue; statueExtraBuyChance (+0.03 per tier) that a buyer looks for one more item; statueMissingRemarkChance that a customer mentions the shop has no statue.");
-        _help.put("setComplete*", "1.1: reward the first time each set is complete in your binders (1.3.5: every card of the set across all your General Binders and carried Personal Binders; each set pays once per player, every new set you complete pays again): setCompleteMoney CobbleDollars and setCompleteMasterBalls Master Balls (Cobblemon). Only cards the player got from the game (pack pulls, NPC gifts) count, so a set traded between accounts pays once. Unpaid money (no CobbleDollars) is kept and paid later. 0 = none.");
+        _help.put("setComplete*", "1.1: reward the first time each set is complete in your binders (1.3.5: every card of the set across all your General Binders and carried Personal Binders; each set pays once per player, every new set you complete pays again): setCompleteMoney 円 and setCompleteMasterBalls Master Balls (Cobblemon). Only cards the player got from the game (pack pulls, NPC gifts) count, so a set traded between accounts pays once. Unpaid money (no 円) is kept and paid later. 0 = none.");
         _help.put("scalperShop*", "1.1: from scalperShopMinTier (default stone) a Scalper may walk into your open shop while you are there (scalperShopVisitChance per half day) and offer an overpriced pack. Saying no makes him leave grumbling; he still attacks if he sees you opening packs. 0 = off.");
         _help.put("discount*","1.0: very rare sale. Once per Minecraft day, with discountDailyChance, one phone store / Wholesaler item gets 10, 30 or 50% off (discountWeights; packs, boxes and the Mystery Box never get 50%) for discountMinDays-discountMaxDays days. Cheap items are much more likely (discountPriceExponent).");
     }
@@ -549,6 +554,10 @@ public class EconomyConfig {
             if (java.util.Arrays.equals(c.houseDuelRewards, new long[]{800, 1_500, 3_000, 6_000})) c.houseDuelRewards = new long[]{100_000, 200_000, 400_000, 800_000};
             c.duelRewardsVersion = 1;
         }
+        if (c.duelRewardsVersion < 2) { // 1.5: AI prizes are 500 / 2,000 / 5,000 / 20,000 円; only the 1.3 defaults move
+            if (java.util.Arrays.equals(c.houseDuelRewards, new long[]{100_000, 200_000, 400_000, 800_000})) c.houseDuelRewards = new long[]{500, 2_000, 5_000, 20_000};
+            c.duelRewardsVersion = 2;
+        }
         if (c.shopTiersVersion < 1) { // the Wood shop is now 10×10 and costs 10,000; old default 15,000
 
             if (c.itemPrices.getOrDefault("tcgshop:shop_core_wood", 15_000L) == 15_000L) c.itemPrices.put("tcgshop:shop_core_wood", 10_000L);
@@ -580,7 +589,7 @@ public class EconomyConfig {
         Map<String, Long> merged = new LinkedHashMap<>(ShopServer.defaultFixedPrices());
         for (Map.Entry<String, Long> e : itemPrices.entrySet()) if (e.getValue() != null) merged.put(e.getKey(), Math.max(0, e.getValue()));
         itemPrices = merged;
-        houseDuelRewards = len(houseDuelRewards, new long[]{100_000, 200_000, 400_000, 800_000});
+        houseDuelRewards = len(houseDuelRewards, new long[]{500, 2_000, 5_000, 20_000});
         houseDuelPenalties = len(houseDuelPenalties, new long[]{200, 400, 800, 1_500});
         gradingBaseFees = len(gradingBaseFees, new long[]{2_500, 6_000, 15_000});
         if (gradingValuePct == null || gradingValuePct.length != 3) gradingValuePct = new double[]{0.03, 0.06, 0.10};
@@ -719,6 +728,11 @@ public class EconomyConfig {
         cardGenerationMult = Math.max(1, cardGenerationMult);
         if (setGeneration == null) setGeneration = new java.util.LinkedHashMap<>();
         setGeneration.values().removeIf(g -> g == null || g < 1);
+        commonCardRatio = clamp(commonCardRatio, 0, 1);
+        packsPerBox = Math.max(1, Math.min(1000, packsPerBox));
+        if (packPriceByGeneration == null) packPriceByGeneration = new long[0];
+        for (int i = 0; i < packPriceByGeneration.length; i++)
+            packPriceByGeneration[i] = Math.max(1, Math.min(1_000_000_000L, packPriceByGeneration[i])); // 1.6: at least 1 円
         if (rarityMult == null) rarityMult = new java.util.LinkedHashMap<>();
         rarityMult.replaceAll((k, v) -> v == null ? 1.0 : Math.max(0, v)); // 負の値は0に直す
         if (_help == null) _help = new LinkedHashMap<>();

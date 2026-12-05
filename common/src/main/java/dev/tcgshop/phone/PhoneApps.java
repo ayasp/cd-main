@@ -49,7 +49,6 @@ public final class PhoneApps {
         else if (a.startsWith("tour_")) dev.tcgshop.social.Tournaments.handle(p, d); // 1.2: Tournaments app
         else if (a.startsWith("raise_")) dev.tcgshop.shop.StaffRaises.handle(p, d); // 1.2: staff raise requests (Messages app)
         else if (a.equals("empire") || a.startsWith("emp_")) ; // 1.3: Empire app (late game)
-        else if (a.equals("park") || a.startsWith("park_")) ; // 1.3 (C7): Park app (theme park)
     }
 
     private static void tick(MinecraftServer server) {
